@@ -9,6 +9,8 @@ import { pressDir, ico, anyIco, cardCfg, label, dot, camStream, uico, customActi
 import { name } from "./model.js";
 import { field, select, selectDoms, text, check } from "./settings.js";
 import { keypad } from "./extras.js";
+import { AIR, airRate } from "./air-quality.js";
+export { AIR_CLASSES } from "./air-quality.js";
 
 const Cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 const fmt = (v, d = 1) => v == null ? "–" : v.toLocaleString(locale(), { maximumFractionDigits: d });
@@ -107,10 +109,6 @@ export function todoPopup(p, pop, wrap, li, modes) {
 }
 
 /* =========================================================== air quality =========================================================== */
-export const AIR_CLASSES = ["carbon_dioxide", "volatile_organic_compounds", "volatile_organic_compounds_parts", "pm25", "pm10", "pm1", "aqi", "nitrogen_dioxide", "ozone"];
-const AIR = { carbon_dioxide: { l: "CO₂", good: 800, mid: 1200 }, volatile_organic_compounds: { l: "VOC", good: 300, mid: 1000 }, volatile_organic_compounds_parts: { l: "VOC", good: 220, mid: 660 }, pm25: { l: "PM2.5", good: 12, mid: 35 }, pm10: { l: "PM10", good: 25, mid: 50 }, pm1: { l: "PM1", good: 10, mid: 25 }, aqi: { l: "AQI", good: 50, mid: 100 }, nitrogen_dioxide: { l: "NO₂", good: 40, mid: 100 }, ozone: { l: "O₃", good: 60, mid: 120 } };
-/** 0 good · 1 so-so · 2 bad */
-const airRate = (dc, v) => v == null ? 0 : dc === "humidity" ? (v >= 30 && v <= 60 ? 0 : v >= 25 && v <= 70 ? 1 : 2) : v <= AIR[dc].good ? 0 : v <= AIR[dc].mid ? 1 : 2;
 const RATE = () => [t("Goed"), t("Matig"), t("Slecht")];
 /** the readings of a room: the air sensors plus its humidity, each with a rating */
 export function airReadings(p, r) {

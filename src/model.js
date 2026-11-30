@@ -3,6 +3,7 @@
 import { slug, roomSlug, domain, num, isOn, unavailable, isDown, daysUntil, atHome } from "./util.js";
 import { t, locale } from "./i18n.js";
 import { isWashDataState, washDataParts } from "./integrations/washdata.js";
+import { headerReadings } from "./header-sensors.js";
 /** an area picture as HA stores it is its 512 px preview (/api/image/serve/<id>/512x512): stretched over a whole screen it is
  *  blurred and blocky, so the background takes the uploaded original from the same place (#194, coasting24) */
 const fullPic = u => u ? u.replace(/^(\/api\/image\/serve\/[^/]+\/)\d+x\d+$/, "$1original") : u;
@@ -160,6 +161,7 @@ export function buildRooms(hass, config) {
       temp: pg.temperature ? num(hass.states[pg.temperature]?.state) : avg(ents.temp),   // Page settings → Temperature / Humidity
       tempId: pg.temperature || null, humId: pg.humidity || null,
       hum: pg.humidity ? num(hass.states[pg.humidity]?.state) : avg(ents.hum),
+      headerSensors: headerReadings(hass, pg.headerSensors),
       motion: latest(ents.motion),
       motionOn: ents.motion.filter(e => !config.home?.bannerSensors || config.home.bannerSensors.includes(e.id)).some(e => isOn(e.state)),
       lightsOn: ents.lights.filter(e => isOn(e.state)).length,
@@ -232,6 +234,7 @@ export function buildHome(hass, config, rooms, notifications = []) {
     weather: pick(hass, h.weather, "weather"),
     temp: h.temperature ? num(hass.states[h.temperature]?.state) : (temps.length ? temps.reduce((a, b) => a + b, 0) / temps.length : null),
     hum: h.humidity ? num(hass.states[h.humidity]?.state) : (hums.length ? hums.reduce((a, b) => a + b, 0) / hums.length : null),
+    headerSensors: headerReadings(hass, h.headerSensors),
     lights, lightsOn: lights.filter(e => isOn(e.state)),
     doors, doorsOpen: doors.filter(e => isOn(e.state)),
     windows, windowsOpen: windows.filter(e => isOn(e.state)),

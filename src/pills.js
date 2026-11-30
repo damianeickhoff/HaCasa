@@ -10,6 +10,7 @@ import { dragRows } from "./drag.js";
 import { condFields } from "./settings.js";
 import { iconInput } from "./iconpicker.js";
 import { options, entityIds, numericIds, serviceNames } from "./lists.js";
+import { sensorThreshold } from "./sensor-threshold.js";
 
 export const BUILTIN_PILLS = { lights: { name: "Lampen", icon: "mdi:lightbulb-outline" }, doors: { name: "Deuren & ramen", icon: "mdi:door" }, attention: { name: "Aandacht", icon: "mdi:alert-circle-outline" } };
 const isTpl = s => /\{[{%]/.test(s || "");
@@ -33,7 +34,7 @@ function builtinState(id, h) {
   if (id === "attention") return h.attention.length ? { svg: "sparkles", on: true, text: `${h.attention.length} ${h.attention.length === 1 ? t("melding") : t("meldingen")}`, pop: "attention" } : null;
   return null;
 }
-const stateText = (p, s) => s ? (unavailable(s) ? t("Onbereikbaar") : String(p.hass.formatEntityState?.(s) ?? s.state)) : "";
+const stateText = (p, s, unit = false) => s ? (unavailable(s) ? t("Onbereikbaar") : String(p.hass.formatEntityState?.(s) ?? `${s.state}${unit && s.attributes.unit_of_measurement ? ` ${s.attributes.unit_of_measurement}` : ""}`)) : "";
 
 /** Tap "Lijst" (list): the entities a pill stands for — domains (comma list), an area, a label and states (comma list), all
  *  optional and combined; groups, hidden entities and diagnostic / config entities stay out. Shown in a popup with an
@@ -68,7 +69,8 @@ function resolve(p, key, x, h, preview) {
   const s = x.entity ? p.hass.states[x.entity] : null, m = x.tap === "list" ? pillMatches(p, x) : null;
   if (m && !m.length && !isTpl(x.text)) return preview ? { text: x.text || t("niets"), icon: anyIco(x.icon || "mdi:format-list-bulleted"), cond: true } : null;   // a list pill only shows while something matches
   const rendered = p.templates?.[tplKey(key, x)]?.state;
-  const text = isTpl(x.text) ? (rendered != null && String(rendered).trim() !== "" ? String(rendered) : preview ? x.text : "") : (x.text || (m ? listText(p, x, m) : stateText(p, s)));
+  let text = isTpl(x.text) ? (rendered != null && String(rendered).trim() !== "" ? String(rendered) : preview ? x.text : "") : (x.text || (m ? listText(p, x, m) : stateText(p, s)));
+  if (x.showValue && x.text && String(text).trim() && s) text = `${text} ${stateText(p, s, true)}`;
   if (!String(text).trim()) return preview ? { text: t("Nieuwe pil"), icon: anyIco(x.icon || "mdi:information-outline"), cond: true } : null;
   const on = x.active === "always" ? true : x.active === "never" ? false : m ? m.length > 0 : !!s && isOn(s);
   const def = x.entity ? () => p.moreInfo(x.entity) : null;
@@ -81,10 +83,11 @@ export function renderPills(p, key, h, { list, preview = false } = {}) {
   const out = [];
   for (const x of list || pillList(p, key)) {
     if (x.hidden) continue;
-    const cond = condHiddenBy(p, x, tplKey(key, x));
+    const threshold = sensorThreshold(x, p.hass.states);
+    const cond = condHiddenBy(p, x, tplKey(key, x)) || !threshold.visible;
     if (cond && !preview) continue;
     const r = resolve(p, key, x, h, preview); if (!r) continue;
-    out.push({ ...r, cond: cond || r.cond, id: x.id });
+    out.push({ ...r, on: threshold.configured ? threshold.visible : r.on, cond: cond || r.cond, id: x.id });
   }
   const admin = !!p.hass?.user?.is_admin;
   if (!out.length && (preview || !admin)) return preview ? html`<div class="pills"><span class="none">${t("Geen pillen zichtbaar")}</span></div>` : nothing;
@@ -150,6 +153,7 @@ export function pillEditor(p, pop, key, d, upd) {
       ${b ? row(t("Tonen"), seg(x, "onlyActive", [[undefined, t("altijd")], [true, t("alleen als er iets aan of open is")]], undefined))
         : html`${row(t("Tekst"), inp(x, "text", t("bv. Wasmachine {{ states('sensor.wasmachine') }}")), t("vaste tekst of Jinja; leeg = de staat van de entiteit"))}
           ${row(t("Entiteit"), html`<input type="text" list="hcn-pill-entities" .value=${x.entity || ""} placeholder="switch.x" @change=${e => patch(x.id, { entity: e.target.value || undefined })}>`, t("optioneel: voor de tekst, tikken en oplichten"))}
+          ${row(t("Waarde bij tekst"), seg(x, "showValue", [[undefined, t("uit")], [true, t("aan")]], undefined), t("voeg de actuele entiteitswaarde toe aan de tekst"))}
           ${row(t("Oplichten"), seg(x, "active", [["", t("als de entiteit aan is")], ["always", t("altijd")], ["never", t("nooit")]]))}`}
       ${row(t("Tikken"), seg(x, "tap", b ? [["", t("details openen")], ["nav", t("naar pagina")], ["none", t("niets")]] : [["", x.entity ? t("Home Assistant-dialoog") : t("niets")], ...(x.entity ? [["toggle", t("schakelen")]] : []), ["list", t("lijst")], ["nav", t("naar pagina")], ...(x.entity ? [["none", t("niets")]] : [])]))}
       ${x.tap === "list" && !b ? html`
@@ -165,6 +169,9 @@ export function pillEditor(p, pop, key, d, upd) {
         ${row(t("Nu"), html`<span class="sub">${t("{n} entiteiten", { n: pillMatches(p, x).length })}</span>`, t("tekst leeg = het aantal, bv. 3 open; zonder treffers is de pil verborgen"))}` : nothing}
       ${x.tap === "nav" ? row(t("Pagina"), inp(x, "path", "/hacasa/keuken"), t("een pad in Home Assistant, bv. /hacasa/keuken of /config")) : nothing}
       <div class="sh" style="margin-top:12px">${t("Zichtbaar")}</div>
+      ${!b ? html`${[ ["thresholdBelow", t("Ondergrens")], ["thresholdAbove", t("Bovengrens")] ].map(([field, label]) => row(label, html`<input type="number" step="any" aria-label=${label} .value=${String(x[field] ?? "")} @change=${e => patch(x.id, { [field]: e.target.value === "" ? undefined : Number(e.target.value) })}>`))}
+        <div class="sub">${t("leeg = geen grens; toon onder de ondergrens OF boven de bovengrens, in de eenheid van de entiteit. Andere voorwaarden gelden ook.")}</div>
+        ${!sensorThreshold(x, p.hass.states).valid ? html`<div role="alert">${t("Gebruik geldige getallen en een ondergrens kleiner dan de bovengrens.")}</div>` : nothing}` : nothing}
       ${condFields(x, ch => patch(x.id, ch), mode, (v, ch) => p.openPopup({ ...pop, pillVis: v, draft: { ...d, pills: list.map(y => y.id === x.id ? { ...y, ...ch } : y) } }), row, t("leeg = altijd zichtbaar"), "hcn-pill-entities")}
       <div class="modes n2" style="margin-top:10px"><button class="on" @click=${() => p.openPopup({ ...pop, pill: undefined, pillVis: undefined, draft: d })}>${t("Klaar")}</button>
         ${b ? html`<button @click=${() => p.openPopup({ ...pop, pill: undefined, pillVis: undefined, draft: { ...d, pills: list.map(y => y.id === x.id ? { id: x.id, hidden: x.hidden } : y) } })}>${t("Herstel")}</button>`
