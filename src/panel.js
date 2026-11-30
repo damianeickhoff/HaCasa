@@ -19,6 +19,7 @@ import { isHidden, pressDir, label, cardCfg, APPLIANCE_ACTIVE, applianceIcon, co
 import { wxIcon, wxDefs } from "./sky.js";
 import { renderPills, pillTemplates } from "./pills.js";
 import { iconPicker } from "./iconpicker.js";
+import { loadBrandIcons } from "./custom-brand-icons.js";
 import { quickRow, watchTriggers, presetCard, selfUpdate } from "./features.js";
 import { searchBar, openFor } from "./search.js";
 import { graphCard } from "./graph.js";
@@ -239,7 +240,14 @@ class HacasaNova extends LitElement {
   showToast(msg, ms = 4000, cls = "") { this.toast = msg; this.toastCls = cls; this.toastOut = false; clearTimeout(this._toastT); clearTimeout(this._toastT2); this._toastT = setTimeout(() => { this.toastOut = true; this.requestUpdate(); this._toastT2 = setTimeout(() => { this.toast = null; }, 260); }, ms); }
   openPopup(pop) { this.popup = pop; }
   /** open the icon picker over everything; `set` gets the chosen "mdi:…" (or undefined for no icon) */
-  pickIcon(cur, set, ph) { this.iconPick = { cur, set, ph, q: "" }; this.updateComplete.then(() => this.shadowRoot?.querySelector(".ipick input")?.focus()); }
+  pickIcon(cur, set, ph) { this.iconPick = { cur, set, ph, q: "", src: typeof cur === "string" && cur.startsWith("phu:") ? "phu" : "" }; this.loadIconBrands(); this.updateComplete.then(() => this.renderRoot?.querySelector(".ipick input")?.focus()); }
+  async loadIconBrands() {
+    if (!this.iconPick) return;
+    const request = Symbol(); this._iconBrandRequest = request;
+    this.iconPick = { ...this.iconPick, brand: { status: "loading", names: [] } };
+    const brand = await loadBrandIcons();
+    if (this.iconPick && this._iconBrandRequest === request) this.iconPick = { ...this.iconPick, brand };
+  }
   /** navigate inside the panel: hash in card mode, history otherwise */
   nav(path) { if (this.hashMode) location.hash = "#" + (path || "/"); else navigate(path); }
   go(room) { this.drawer = false; this.nav(`${this.basePath()}/${room ? encodeURIComponent(room.slug) : ""}`); this.scrollStrip(0); }
