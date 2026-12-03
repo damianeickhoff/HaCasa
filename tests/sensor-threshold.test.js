@@ -4,7 +4,7 @@ import { sensorThreshold } from "../src/sensor-threshold.js";
 
 const threshold = (state, config = {}) => sensorThreshold({ entity: "sensor.test", ...config }, { "sensor.test": { state } });
 
-test("absent thresholds preserve visibility including unavailable legacy pills", () => {
+test("absent bounds leave numeric-state validation to the header caller", () => {
   for (const state of ["1200", "unknown", "unavailable", undefined]) {
     assert.deepEqual(threshold(state), { configured: false, valid: true, visible: true });
     assert.equal(threshold(state, { thresholdBelow: "", thresholdAbove: null }).configured, false);
@@ -32,7 +32,7 @@ test("invalid, missing and non-numeric states never produce threshold alerts", (
 
 test("invalid bounds fail closed without rewriting saved settings", () => {
   for (const config of [{ thresholdAbove: "bad" }, { thresholdAbove: Infinity }, { thresholdBelow: true }, { thresholdBelow: " " }, { thresholdBelow: 60, thresholdAbove: 30 }, { thresholdBelow: 30, thresholdAbove: 30 }]) {
-    const pill = Object.freeze({ entity: "sensor.test", ...config });
-    assert.deepEqual(sensorThreshold(pill, {}), { configured: true, valid: false, visible: false });
+    const sensor = Object.freeze({ entity: "sensor.test", ...config });
+    assert.deepEqual(sensorThreshold(sensor, {}), { configured: true, valid: false, visible: false });
   }
 });

@@ -55,24 +55,44 @@ test("header and ordinary pills are independent", async ({ page }) => {
   await expect(co2Text(page)).toHaveCount(0);
 });
 
-test("old header entity settings migrate without a duplicate pill", async ({ page }) => {
-  await page.evaluate(config => window.setPills([{ ...config, placement: "header", text: "CO₂", showValue: true, thresholdAbove: 800 }]), co2);
-  await expect(co2Text(page)).toHaveText("940 ppm CO₂");
-  await expect(row(page)).not.toContainText("CO₂");
-  await expect.poll(() => page.evaluate(() => window.panel.config.home.headerSensors[0]?.entity)).toBe(co2.entity);
+test("legacy pill fields do not migrate into the native header or override ordinary pills", async ({ page }) => {
+  await page.evaluate(config => window.setPills([{ ...config, placement: "header", text: "Gewone pil", showValue: true, thresholdAbove: 999999 }]), co2);
+  await expect(co2Text(page)).toHaveCount(0);
+  await expect(row(page)).toContainText("Gewone pil");
+  await expect(row(page)).not.toContainText("940");
+  expect(await page.evaluate(() => window.panel.config.home.headerSensors)).toBeUndefined();
 });
 
-test("loading old user settings persists the native migration under the same fork key", async ({ page }) => {
-  await page.evaluate(async config => {
-    const old = { setupDone: true, kept30: true, hintSeen: true, language: "nl", rooms: ["living_room"], pages: { home: { pills: [{ ...config, placement: "header", text: "CO₂", thresholdAbove: 800 }] } } };
-    localStorage.setItem("mock:hacasa_nova_dev", JSON.stringify(old));
+test("loading native settings leaves stored configuration unchanged", async ({ page }) => {
+  const saved = await page.evaluate(async config => {
+    const settings = { setupDone: true, kept30: true, hintSeen: true, language: "nl", rooms: ["living_room"], home: { headerSensors: [config] }, pages: {} };
+    const serialized = JSON.stringify(settings);
+    localStorage.setItem("mock:hacasa_nova_dev", serialized);
     await Object.getPrototypeOf(window.panel).loadUser.call(window.panel);
     await window.panel.updateComplete;
+    return { before: serialized, after: localStorage.getItem("mock:hacasa_nova_dev") };
   }, co2);
   await expect(co2Text(page)).toHaveText("940 ppm CO₂");
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("mock:hacasa_nova_dev")));
-  expect(saved.home.headerSensors[0]).toMatchObject({ entity: co2.entity, thresholdAbove: 800 });
-  expect(saved.pages.home.pills).toEqual([]);
+  expect(saved.after).toBe(saved.before);
+});
+
+test("ordinary pill editor no longer offers header-extension controls", async ({ page }) => {
+  await page.evaluate(async config => {
+    await window.setPills([{ ...config, text: "Gewone pil" }]);
+    window.panel.openPopup({ type: "pilledit", key: "home", pill: config.id });
+  }, co2);
+  await expect(page.locator(".popup")).toBeVisible();
+  await expect(page.getByText("Waarde bij tekst", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("spinbutton", { name: /Ondergrens|Bovengrens/ })).toHaveCount(0);
+});
+
+test("header formatting follows the panel language rather than the HA language", async ({ page }) => {
+  await page.evaluate(async config => {
+    window.panel.hass = { ...window.panel.hass, language: "en" };
+    await window.setState("1234.56");
+    await window.setHeaderSensors([config]);
+  }, co2);
+  await expect(co2Text(page)).toHaveText("1234,56 ppm CO₂");
 });
 
 test("automatic humidity and room model work without weather", async ({ page }) => {

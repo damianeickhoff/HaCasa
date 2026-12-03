@@ -18,7 +18,6 @@ import { fetchEvents, fetchHistory, nextEvent, applianceState, applianceEnd } fr
 import { isHidden, pressDir, label, cardCfg, APPLIANCE_ACTIVE, applianceIcon, condHiddenBy, deviceHidden, anyIco, wxDays } from "./cards.js";
 import { wxIcon, wxDefs } from "./sky.js";
 import { renderPills, pillTemplates } from "./pills.js";
-import { migrateHeaderSensors } from "./header-sensors.js";
 import { iconPicker } from "./iconpicker.js";
 import { quickRow, watchTriggers, presetCard, selfUpdate } from "./features.js";
 import { searchBar, openFor } from "./search.js";
@@ -117,13 +116,9 @@ class HacasaNova extends LitElement {
       u = { ...mergeConfig(this.fileConfig, u || {}), importedAt: new Date().toISOString(), setupDone: true };
       try { await saveUserConfig(this.hass, u); console.info("[hacasa-nova] config.json imported into the user settings"); } catch (e) { console.warn("[hacasa-nova] could not store the imported config.json", e); }
     }
-    const migrated = migrateHeaderSensors(u);
-    if (migrated !== u) {
-      try { await saveUserConfig(this.hass, migrated); } catch (error) { console.warn("[hacasa-nova] header settings migration could not be stored", error); }
-    }
-    this.userConfig = migrated; this.applyConfig();
+    this.userConfig = u; this.applyConfig();
   }
-  applyConfig() { this.config = migrateHeaderSensors(mergeConfig(DEFAULT_CONFIG, this.cardConfig, this.userConfig)); this.subscribeTemplates(); if (this.userConfig && !this._tplMigrated) { this._tplMigrated = true; this.migrateTemplates(); } }
+  applyConfig() { this.config = mergeConfig(DEFAULT_CONFIG, this.cardConfig, this.userConfig); this.subscribeTemplates(); if (this.userConfig && !this._tplMigrated) { this._tplMigrated = true; this.migrateTemplates(); } }
   /** settings as a downloadable JSON file (the old config.json role) */
   exportSettings() {
     const blob = new Blob([JSON.stringify(this.userConfig || {}, null, 2)], { type: "application/json" });

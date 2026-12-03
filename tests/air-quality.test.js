@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { AIR, AIR_CLASSES, airRate, airQualityRule } from "../src/air-quality.js";
-import { headerReadings } from "../src/header-sensors.js";
+import { headerReadings } from "./helpers/header-module.js";
 
 const readings = (deviceClass, value, overrides = {}) => headerReadings({ language: "en", states: { "sensor.air": { state: String(value), attributes: { device_class: deviceClass } } } }, [{ entity: "sensor.air", ...overrides }]);
 
