@@ -1,0 +1,31 @@
+name: Attention settings
+
+on:
+  push:
+    branches: ["pr/**", "feature/attention-settings"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run i18n:check
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: attention-settings-screenshots
+          path: test-results/**/attention-settings-*.png
+          if-no-files-found: ignore
