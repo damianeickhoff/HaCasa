@@ -1,6 +1,15 @@
 // English. Keys are the Dutch text used in the source; see src/i18n.js for how to add a language.
 export const meta = { name: "English", locale: "en-GB" };
 export default {
+  "Sensorwaarden naast temperatuur en luchtvochtigheid. Luchtkwaliteit wordt automatisch beoordeeld zoals op de luchtkwaliteitskaart.": "Sensor readings alongside temperature and humidity. Air quality is automatically rated like the air quality card.",
+  "Automatisch volgens de luchtkwaliteitskaart: alleen zichtbaar bij Matig of Slecht.": "Automatic air quality card rating: only visible when Moderate or Poor.",
+  "Extra kopwaarden": "Additional header readings",
+  "leeg = de naam van de meting": "empty = the measurement name",
+  "toon onder de ondergrens OF boven de bovengrens, in de eenheid van de sensor": "show below the lower OR above the upper threshold, in the sensor's unit",
+  "Kopwaarde toevoegen": "Add header reading",
+  "Ondergrens": "Lower threshold",
+  "Bovengrens": "Upper threshold",
+  "Gebruik geldige getallen en een ondergrens kleiner dan de bovengrens.": "Use valid numbers and a lower threshold smaller than the upper threshold.",
   // states and short words
   "Aan": "On", "Uit": "Off", "Open": "Open", "Dicht": "Closed", "Onbereikbaar": "Unavailable", "Onreachable": "Unavailable", "Offline": "Offline", "Live": "Live",
   "Alles dicht": "All closed", "Alles uit": "All off", "Alles aan": "All on", "Alle lampen uit": "All lights off", "Alle lampen zijn al uit": "All lights are already off",
