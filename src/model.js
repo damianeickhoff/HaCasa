@@ -1,6 +1,7 @@
 // Turns the Home Assistant registries + states into the panel's room/home model.
 // Rooms = areas. An entity belongs to an area directly or through its device.
 import { slug, roomSlug, domain, num, isOn, unavailable, isDown, daysUntil, atHome } from "./util.js";
+import { detectionType, roomDetections } from "./detections.js";
 import { t, locale } from "./i18n.js";
 import { isWashDataState, washDataParts } from "./integrations/washdata.js";
 /** an area picture as HA stores it is its 512 px preview (/api/image/serve/<id>/512x512): stretched over a whole screen it is
@@ -9,7 +10,6 @@ const fullPic = u => u ? u.replace(/^(\/api\/image\/serve\/[^/]+\/)\d+x\d+$/, "$
 
 const DOOR = ["door", "garage_door", "opening", "garage"];
 const WINDOW = ["window"];
-const MOTION = ["motion", "occupancy", "presence"];
 const AIR = ["carbon_dioxide", "volatile_organic_compounds", "volatile_organic_compounds_parts", "pm25", "pm10", "pm1", "aqi", "nitrogen_dioxide", "ozone"];
 const APPLIANCE_RE = /(was|wash|droger|dryer|vaatwas|dish|oven|koffie|coffee|magnetron|microwave|airfryer|stofzuig|pomp|pump|boiler|warmtepomp|heatpump)/i;
 
@@ -61,7 +61,7 @@ function classify(list, config = {}, hass = {}) {
     else if (d === "binary_sensor") {
       const k = config.cards?.[e.id]?.kind;                                 // card setting "Soort" wins over the device class
       if (k ? k === "door" : DOOR.includes(dc)) r.doors.push(e); else if (k ? k === "window" : WINDOW.includes(dc)) r.windows.push(e);
-      else if (k ? k === "motion" : MOTION.includes(dc)) r.motion.push(e); else r.other.push(e);
+      else if (detectionType(e, config)) r.motion.push(e); else r.other.push(e);
     } else if (d === "sensor") {
       if (dc === "temperature") r.temp.push(e); else if (dc === "humidity") r.hum.push(e);
       else if (dc === "battery") r.battery.push(e);
@@ -151,6 +151,7 @@ export function buildRooms(hass, config) {
     const ents = classify([...own, ...extra], config, hass);
     ents.media = linkMedia(hass, ents.media, config, new Set(config.pages?.[a.area_id]?.add || []), players);
     const s = roomSlug(a.name, a.area_id), pg = config.pages?.[a.area_id] || {};
+    const detections = roomDetections(ents.motion, config, a.area_id);
     return {
       id: a.area_id, name: pg.title || a.name, slug: s, floor: a.floor_id || null,
       image: pg.image || fullPic(a.picture) || (config.roomImage || "").replace("{slug}", s),
@@ -161,7 +162,8 @@ export function buildRooms(hass, config) {
       tempId: pg.temperature || null, humId: pg.humidity || null,
       hum: pg.humidity ? num(hass.states[pg.humidity]?.state) : avg(ents.hum),
       motion: latest(ents.motion),
-      motionOn: ents.motion.filter(e => !config.home?.bannerSensors || config.home.bannerSensors.includes(e.id)).some(e => isOn(e.state)),
+      detections,
+      motionOn: detections.some(group => group.active),
       lightsOn: ents.lights.filter(e => isOn(e.state)).length,
     };
   });

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="nl">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HaCasa feature integration fixture</title>
+<style>html,body{margin:0;height:100%;background:#222}</style>
+<script type="module">
+  import { makeHass } from "../dev/mock-hass.js";
+
+  await import("../dist-dev/hacasa-nova-dev.js");
+
+  const panel = document.createElement("hacasa-nova-dev");
+  panel.loadConfig = async () => {};
+  panel.loadUser = async () => {};
+  panel._userLoaded = true;
+  panel.hass = makeHass(() => { panel.hass = { ...panel.hass }; });
+  window.templateCallbacks = new Map();
+  const subscribe = panel.hass.connection.subscribeMessage;
+  panel.hass.connection.subscribeMessage = (callback, message) => {
+    if (message.type !== "render_template") return subscribe(callback, message);
+    window.templateCallbacks.set(message.template, callback);
+    return Promise.resolve(() => window.templateCallbacks.delete(message.template));
+  };
+  panel.hass.formatEntityState = state => `${state.state}${state.attributes.unit_of_measurement ? " " + state.attributes.unit_of_measurement : ""}`;
+  panel.userConfig = { setupDone: true, kept30: true, hintSeen: true, noMotion: true, language: "nl", rooms: ["living_room"], pages: {} };
+  panel.applyConfig();
+  panel.route = { path: "/", prefix: "" };
+  document.body.append(panel);
+  window.panel = panel;
+  window.setPills = async (pills, key = "home") => {
+    panel.userConfig = { ...panel.userConfig, pages: { ...panel.userConfig.pages, [key]: { pills } } };
+    panel.applyConfig();
+    await panel.updateComplete;
+  };
+  window.setHeaderSensors = async (sensors, key = "home") => {
+    panel.userConfig = key === "home" ? { ...panel.userConfig, home: { ...panel.userConfig.home, headerSensors: sensors } }
+      : { ...panel.userConfig, pages: { ...panel.userConfig.pages, [key]: { ...panel.userConfig.pages[key], headerSensors: sensors } } };
+    panel.applyConfig();
+    await panel.updateComplete;
+  };
+  window.setState = async (state, entity = "sensor.living_room_co2") => {
+    panel.hass = { ...panel.hass, states: { ...panel.hass.states, [entity]: { ...panel.hass.states[entity], state } } };
+    await panel.updateComplete;
+  };
+</script>
+</html>

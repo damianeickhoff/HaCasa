@@ -425,7 +425,8 @@ export const styles = css`
   /* ===== motion banner ===== */
   .banner{position:absolute;left:0;right:0;bottom:0;padding:17px 20px;text-align:center;font-size:12px;text-transform:uppercase;letter-spacing:2px;font-weight:700;background:rgba(255,255,255,.1);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);display:flex;justify-content:center;align-items:center;gap:10px;transform:translateY(100%);transition:transform .5s var(--ease);z-index:4}
   .banner.show{transform:translateY(0)}
-  .banner img.ico{width:16px;height:16px}
+  .banner img.ico{width:16px;height:16px;flex-shrink:0}
+  .banner .detection-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
   /* ===== popups ===== */
   .overlay{position:fixed;inset:0;z-index:50;background:rgba(20,20,20,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center}
