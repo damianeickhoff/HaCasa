@@ -2,6 +2,7 @@
 // frontend user-data storage (frontend/set_user_data). config.json stays the base; user data overrides it.
 // The page is split into tabs (left) so each topic stays small.
 import { t, locale, LANGUAGES } from "./i18n.js";
+import { detectionTypeFields, detectionSensorFields } from "./detection-settings.js";
 import { html, nothing } from "lit";
 import { domain, slug, roomSlug, SUFFIX, VERSION } from "./util.js";
 import { QUICK_TYPES, QUICK_DOMAINS, triggerCandidates, selfUpdate } from "./features.js";
@@ -137,7 +138,7 @@ export function renderSettings(p) {
   const quick = d.home?.quick || [], setQuick = (i, k, v) => setHome("quick", quick.map((x, j) => j === i ? { ...x, [k]: v } : x));
   const scenes = ofDomains(hass, "scene"), chosen = d.home?.scenes || null;
   const calendars = ofDomains(hass, "calendar");
-  const motion = p.rooms.flatMap(r => r.ents.motion.map(e => ({ ...e.state, entity_id: e.id, room: r })));
+  const motion = p.rooms.flatMap(r => r.ents.motion.map(e => ({ ...e.state, attributes: e.state?.attributes || {}, entity_id: e.id, room: r })));
 
   const dirty = stripped(d) !== stripped(p.config);
   const sec = (title, meta, body) => html`<section class="pcard"><h2>${title}${meta ? html`<small>${meta}</small>` : nothing}</h2>${body}</section>`;
@@ -218,6 +219,7 @@ export function renderSettings(p) {
 
     meldingen: html`
       ${sec(t("Bewegingsbalk"), t("welke sensoren de balk onderaan tonen"), html`${motion.length ? chips(motion, d.home?.bannerSensors || null, motion.map(m => m.entity_id), l => setHome("bannerSensors", l), s => html`<small style="opacity:.6"> · ${s.room.name}</small>`) : html`<small>${t("Geen bewegingssensoren in de kamers")}</small>`}`)}
+      ${sec(t("Detectietypes"), "", html`${detectionTypeFields(d.home?.detectionTypes, undefined, types => setHome("detectionTypes", types))}${detectionSensorFields(p, d.home, kinds => setHome("detectionKinds", kinds))}`)}
       ${sec(t("Deurbel / camera-popup"), t("opent de camera als een sensor afgaat"), html`
         ${field(t("Camera"), select(hass, "camera", d.home?.doorbell?.camera, v => setBell("camera", v), { empty: t("uit") }))}
         ${field(t("Seconden"), number(d.home?.doorbell?.seconds ?? 30, v => setBell("seconds", v)), t("daarna sluit de popup vanzelf"))}
