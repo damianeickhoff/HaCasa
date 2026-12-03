@@ -45,7 +45,7 @@ const WORDS = {
 };
 const MAX = 240;
 /** a query as words, each with its translations; an icon matches when every word (or one of its translations) occurs */
-const parse = q => { q = String(q || "").toLowerCase().replace(/^(mdi|hacasa):/, "").trim(); const words = q.split(/[\s_-]+/).filter(Boolean);
+const parse = q => { q = String(q || "").trim().toLowerCase().replace(/^(mdi|hacasa|phu):/, "").trim(); const words = q.split(/[\s_-]+/).filter(Boolean);
   return { q, words, joined: words.join("-"), alts: words.map(w => [w, ...(WORDS[w] || "").split(" ").filter(Boolean)]) }; };
 const score = (name, { joined, words }) => name === joined ? 0 : name.startsWith(joined) ? 1 : name.includes(joined) ? 2 : words.every(w => name.includes(w)) ? 3 : 4;
 
@@ -88,6 +88,14 @@ export function searchOwn(q) {
   return all.filter(x => pq.alts.every(a => a.some(w => x.w.includes(w)))).sort((a, b) => score(a.f, pq) - score(b.f, pq) || a.n.localeCompare(b.n)).map(x => x.n);
 }
 
+export function searchBrandIcons(q, names = []) {
+  const pq = parse(q);
+  const hits = names.filter(name => pq.alts.every(alternatives => alternatives.some(word => name.toLowerCase().includes(word))));
+  if (pq.q) hits.sort((left, right) => score(left.toLowerCase(), pq) - score(right.toLowerCase(), pq) || left.length - right.length || left.localeCompare(right));
+  const limit = pq.q ? MAX : 48;
+  return { list: hits.slice(0, limit), total: hits.length, limit };
+}
+
 /** an icon field: the text field with a button after it that shows the current icon and opens the picker; `set` receives the new value or undefined */
 export const iconInput = (p, v, set, ph = "mdi:shape-outline") => html`<span class="icin">
   <input type="text" .value=${v || ""} placeholder=${ph} @change=${e => set(e.target.value.trim() || undefined)}>
@@ -97,10 +105,13 @@ export const iconInput = (p, v, set, ph = "mdi:shape-outline") => html`<span cla
 /** the overlay (panel.iconPick = { cur, set, ph, q, src: "" | "hacasa" | "mdi" }) */
 export function iconPicker(p) {
   const ip = p.iconPick; if (!ip) return nothing;
-  const src = ip.src || "", close = () => { p.iconPick = null; };
-  const own = src === "mdi" ? [] : searchOwn(ip.q), res = src === "hacasa" ? { list: [], total: 0 } : searchIcons(ip.q);
+  const prefix = /^(mdi|hacasa|phu):/i.exec(String(ip.q || "").trim())?.[1].toLowerCase();
+  const src = prefix || ip.src || "", close = () => { p.iconPick = null; };
+  const own = !src || src === "hacasa" ? searchOwn(ip.q) : [];
+  const res = !src || src === "mdi" ? searchIcons(ip.q) : { list: [], total: 0 };
+  const brand = searchBrandIcons(ip.q, ip.brand?.names);
   const pick = v => { ip.set(v); close(); };
-  const cur = ip.cur || "", first = own.length ? "hacasa:" + own[0] : res.list.length && !res.popular ? "mdi:" + res.list[0] : null;
+  const cur = ip.cur || "", first = own.length ? "hacasa:" + own[0] : res.list.length && !res.popular ? "mdi:" + res.list[0] : (!src || src === "phu") && brand.list.length ? "phu:" + brand.list[0] : null;
   const cell = (v, label) => html`<button class=${v === cur ? "on" : ""} title=${v} @click=${() => pick(v)}>${anyIco(v)}<span>${label}</span></button>`;
   const count = n => n.toLocaleString();
   return html`<div class="ipick" @click=${close} @keydown=${e => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}>
@@ -113,15 +124,18 @@ export function iconPicker(p) {
         <button class="ipx" title=${t("Sluiten")} @click=${close}><ha-icon icon="mdi:close"></ha-icon></button>
       </div>
       <div class="ipmeta">
-        <div class="seg">${[["", t("Alles")], ["hacasa", "HaCasa"], ["mdi", "MDI"]].map(([v, l]) => html`<button class=${src === v ? "on" : ""} @click=${() => { p.iconPick = { ...ip, src: v }; }}>${l}</button>`)}</div>
+        <div class="seg">${[["", t("Alles")], ["hacasa", "HaCasa"], ["mdi", "MDI"], ["phu", "CBI"]].map(([v, l]) => html`<button class=${src === v ? "on" : ""} title=${v === "phu" ? "Custom Brand Icons" : l} @click=${() => { p.iconPick = { ...ip, src: v, q: String(ip.q || "").trim().replace(/^(mdi|hacasa|phu):/i, "") }; }}>${l}</button>`)}</div>
         <span></span>
         ${ip.cur ? html`<button class="none" @click=${() => pick(undefined)}><ha-icon icon="mdi:close-circle-outline"></ha-icon>${t("Geen icoon")}</button>` : nothing}
       </div>
       <div class="ipscroll">
-        ${src !== "mdi" ? html`<div class="iphd"><b>HaCasa</b><span>${own.length ? t("{n} iconen in de stijl van het paneel", { n: own.length }) : t("Niets gevonden")}</span></div>
+        ${!src || src === "hacasa" ? html`<div class="iphd"><b>HaCasa</b><span>${own.length ? t("{n} iconen in de stijl van het paneel", { n: own.length }) : t("Niets gevonden")}</span></div>
           ${own.length ? html`<div class="ipgrid">${own.map(n => cell("hacasa:" + n, n.replace(/_/g, " ")))}</div>` : nothing}` : nothing}
-        ${src !== "hacasa" ? html`<div class="iphd"><b>Material Design Icons</b><span>${res.popular ? t("Veelgebruikt · typ om alle {n} iconen te doorzoeken", { n: count(res.total) }) : res.total ? (res.total > MAX ? t("{n} gevonden · de eerste {m}", { n: count(res.total), m: MAX }) : t("{n} gevonden", { n: res.total })) : t("Niets gevonden; probeer een Engels woord")}</span></div>
+        ${!src || src === "mdi" ? html`<div class="iphd"><b>Material Design Icons</b><span>${res.popular ? t("Veelgebruikt · typ om alle {n} iconen te doorzoeken", { n: count(res.total) }) : res.total ? (res.total > MAX ? t("{n} gevonden · de eerste {m}", { n: count(res.total), m: MAX }) : t("{n} gevonden", { n: res.total })) : t("Niets gevonden; probeer een Engels woord")}</span></div>
           ${res.list.length ? html`<div class="ipgrid">${res.list.map(n => cell("mdi:" + n, n.replace(/-/g, " ")))}</div>` : nothing}` : nothing}
+        ${!src || src === "phu" ? html`<section class="ipbrand"><div class="iphd"><b>Custom Brand Icons</b><span>${ip.brand?.status === "ready" ? (brand.total > brand.limit ? t("{n} gevonden · de eerste {m}", { n: count(brand.total), m: brand.limit }) : t("{n} gevonden", { n: brand.total })) : ip.brand?.status === "loading" ? t("Laden…") : t("Iconenpakket niet beschikbaar")}</span></div>
+          ${ip.brand?.status === "ready" ? html`<div class="ipgrid">${brand.list.map(name => cell("phu:" + name, name.replace(/-/g, " ")))}</div>` : ip.brand?.status === "loading" ? nothing : html`<p class="ipnotice">${ip.brand?.status === "error" ? t("De iconencatalogus kon niet worden geladen. Controleer of alle bestanden van het iconenpakket aanwezig zijn.") : t("Installeer Custom Brand Icons en laad het pakket via frontend.extra_module_url.")}</p><button class="ipretry" @click=${() => p.loadIconBrands()}>${t("Opnieuw laden")}</button>`}
+        </section>` : nothing}
       </div>
     </div>
   </div>`;
@@ -141,13 +155,15 @@ export const iconPickerStyles = `
   .ipbox .iph input:focus{border-color:var(--line-on)}
   .ipbox .ipx{width:38px;height:38px;flex:none;border:1px solid var(--line);border-radius:50%;background:rgba(255,255,255,.08);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0}
   .ipbox .ipx ha-icon{--mdc-icon-size:18px}
-  .ipbox .ipmeta{display:flex;align-items:center;gap:10px;padding:0 18px 10px;font-size:12px;color:var(--fg-3);font-weight:600}
+  .ipbox .ipmeta{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:0 18px 10px;font-size:12px;color:var(--fg-3);font-weight:600}
   .ipbox .ipmeta>span{flex:1}
   .ipbox .ipmeta .seg button{height:30px;padding:0 12px;font-size:10px}
   .ipbox .ipmeta button.none{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 9px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer}
   .ipbox .ipmeta button.none ha-icon{--mdc-icon-size:15px}
   .ipbox .ipscroll{flex:1;overflow-y:auto;padding:0 14px 16px;overscroll-behavior:contain}
-  .ipbox .iphd{display:flex;align-items:baseline;gap:10px;margin:12px 4px 8px;font-size:12px;color:var(--fg-3);font-weight:600}
+  .ipbox .iphd{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin:12px 4px 8px;font-size:12px;color:var(--fg-3);font-weight:600}
+  .ipbox .ipnotice{margin:8px 4px;font-size:12px;color:var(--fg-3);line-height:1.5}
+  .ipbox .ipretry{margin:4px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:rgba(255,255,255,.08);color:inherit;cursor:pointer;font:inherit;font-size:12px}
   .ipbox .iphd b{font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:var(--fg-2);font-weight:700}
   .ipbox .ipgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}
   .ipbox .ipgrid button{height:78px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;border:1px solid transparent;border-radius:var(--r-sm);background:rgba(255,255,255,.05);color:#fff;font:inherit;cursor:pointer;padding:6px 4px;min-width:0}
