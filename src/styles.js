@@ -884,10 +884,13 @@ export const styles = css`
     .card.group .gtiles button{height:40px}
     .card.group.tiles.lane{
       grid-template-areas:"i c" "n n" "s s" "l l";
-      grid-template-rows:max-content max-content minmax(0,1fr) 24px;
+      grid-template-rows:max-content max-content minmax(0,1fr) 28px;
+      padding-bottom:8px;
     }
     .card.group.tiles.lane .n{display:block;white-space:nowrap;text-overflow:ellipsis}
-    .card.group.lane .gtiles{margin:2px 0 0}
+    .card.group.tiles.lane .lbl{height:28px}
+    .card.group.tiles.lane .lbl.steps button{height:28px}
+    .card.group.lane .gtiles{margin:0}
     .card.group.lane .gtiles button{height:30px}
     .card.group .gtiles button small{display:none}
     .card.group .glist{gap:3px;margin-top:4px}
