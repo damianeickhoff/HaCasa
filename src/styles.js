@@ -293,6 +293,8 @@ export const styles = css`
   .airflow-toggle[aria-checked="true"]::before{transform:translateX(15px)}
   /* the rail: + at the top, − at the bottom, drag the filled part to set the temperature */
   .card.climate .c{right:calc(var(--rw) + var(--cp) + 12px)}
+  .card.climate:not(.climate-detail):not(.has-climate-rail){padding-right:var(--cp)}
+  .card.climate:not(.has-climate-rail) .c,.card.climate:not(.has-climate-rail) .ctl.row{right:var(--cp)}
   .card.climate .rail{position:absolute;top:var(--cp);bottom:var(--cp);right:var(--cp);width:var(--rw);border-radius:999px;background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.08);touch-action:none;user-select:none;overflow:hidden;--kh:calc(var(--rw) - 12px)}
   /* the white knob sits inside the top of the grey fill, not on its edge: the fill reaches from the bottom to just past the knob */
   .card.climate .rail i{position:absolute;left:3px;right:3px;bottom:3px;height:calc(var(--kh) + 6px + (100% - var(--kh) - 12px) * var(--v) / 100);border-radius:999px;background:rgba(255,255,255,.22);pointer-events:none;transition:height .15s}
@@ -869,8 +871,6 @@ export const styles = css`
     .card.climate:not(.climate-detail) .n{display:none}
     .card.climate:not(.climate-detail) .lbl{height:auto;align-self:start}
     .card.climate.has-climate-modes{padding-bottom:calc(var(--modes-height) + var(--cp))}
-    .card.climate:not(.climate-detail):not(.has-climate-rail){padding-right:var(--cp)}
-    .card.climate:not(.has-climate-rail) .c,.card.climate:not(.has-climate-rail) .ctl.row{right:var(--cp)}
     .card.climate .lbl{font-size:9px;letter-spacing:1.4px;text-transform:uppercase;font-weight:600;margin-top:0}
     .card.climate .lbl .tg,.card.climate .lbl .tg+.dt,.card.climate .lbl .lng{display:none}
     .card.climate .lbl ha-icon{--mdc-icon-size:12px;margin-right:3px}
