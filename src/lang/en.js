@@ -1,6 +1,10 @@
 // English. Keys are the Dutch text used in the source; see src/i18n.js for how to add a language.
 export const meta = { name: "English", locale: "en-GB" };
 export default {
+  "Geef elke knop een naam en kies een icoon en entiteit. Tik na het opslaan op de knop om de actie uit te voeren.": "Name each button and choose an icon and entity. After saving, tap a button to run its action.",
+  "Knoppen in het voorbeeld voeren geen acties uit.": "Preview buttons do not run actions.",
+  "Laat Actie leeg voor de standaardactie: een lamp of schakelaar schakelen, een script starten of een automatisering uitvoeren.": "Leave Action blank to use the default: toggle a light or switch, start a script, or run an automation.",
+  "Actiekaart": "Actions card", "knoppen voor apparaten, scripts en automatiseringen": "buttons for devices, scripts and automations",
   // states and short words
   "Aan": "On", "Uit": "Off", "Open": "Open", "Dicht": "Closed", "Onbereikbaar": "Unavailable", "Onreachable": "Unavailable", "Offline": "Offline", "Live": "Live",
   "Alles dicht": "All closed", "Alles uit": "All off", "Alles aan": "All on", "Alle lampen uit": "All lights off", "Alle lampen zijn al uit": "All lights are already off",

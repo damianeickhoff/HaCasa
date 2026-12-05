@@ -17,7 +17,7 @@ import { defaultsForm, DEFAULT_TYPES } from "./defaults.js";
 import { LANGUAGES } from "./i18n.js";
 import { fetchHistory } from "./extras2.js";
 import { washDataButtons, washDataRows } from "./integrations/washdata.js";
-import { addPopup, hiddenPopup, canEdit, isBuiltin, TPL_ASK, groupCandidates, hoursLabel } from "./edit.js";
+import { actionCardEditor, addPopup, hiddenPopup, canEdit, isBuiltin, TPL_ASK, groupCandidates, hoursLabel } from "./edit.js";
 import { templateOf, pressDir, lightState, addedCard } from "./cards.js";
 import { GRAPH_HOURS } from "./graph.js";
 import { iconInput } from "./iconpicker.js";
@@ -567,6 +567,7 @@ export function renderPopup(p, pop) {
         <ul>${m.map(row)}</ul>`);
     }
     case "add": return addPopup(p, pop);
+    case "actionCard": return actionCardEditor(p, pop);
     case "hidden": return hiddenPopup(p, pop);
     case "cardcfg": return wrap(roomName, p.pageCards(p.room?.id || "home").find(c => c.key === pop.key)?.label || ({ ev: t("Auto"), garden: t("Tuin"), todo: t("Lijst") })[pop.key] || pop.key, "", nothing);
     case "value": {
