@@ -870,7 +870,8 @@ export const styles = css`
     }
     .card.climate:not(.climate-detail) .n{display:none}
     .card.climate:not(.climate-detail) .lbl{height:auto;align-self:start}
-    .card.climate.has-climate-modes{padding-bottom:calc(var(--modes-height) + var(--cp))}
+    .card.climate.has-climate-modes{--bt:28px;padding-bottom:calc(var(--modes-height) + var(--cp))}
+    .card.climate .ctl.row{bottom:8px}
     .card.climate .lbl{font-size:9px;letter-spacing:1.4px;text-transform:uppercase;font-weight:600;margin-top:0}
     .card.climate .lbl .tg,.card.climate .lbl .tg+.dt,.card.climate .lbl .lng{display:none}
     .card.climate .lbl ha-icon{--mdc-icon-size:12px;margin-right:3px}
