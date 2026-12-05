@@ -362,6 +362,7 @@ export function climateCard(p, s, title = t("Verwarming"), detail = false) {
   const on = s.state !== "off" && !un, step = s.attributes.target_temp_step || 0.5;
   const set = (d) => ev => { ev.stopPropagation(); if (target != null) p.call("climate", "set_temperature", { entity_id: s.entity_id, temperature: +Math.max(lo, Math.min(hi, target + d)).toFixed(1) }); };
   const modes = (s.attributes.hvac_modes || []).filter(mode => detail || (!cfg.noMode && !cfg.hiddenClimateModes?.includes(mode)));
+  const hasRail = !un && target != null;
   const hasModes = !un && modes.length > 0;
   const MI = { off: "mdi:power", heat: "mdi:fire", cool: "mdi:snowflake", auto: "mdi:autorenew", heat_cool: "mdi:autorenew", dry: "mdi:water-percent", fan_only: "mdi:fan" };
   const presets = !cfg.noPreset ? (s.attributes.preset_modes || []) : [];
@@ -373,7 +374,7 @@ export function climateCard(p, s, title = t("Verwarming"), detail = false) {
   const modeButtons = hasModes ? html`<div class=${detail ? "climate-mode-row" : "ctl row climate-mode-row"} @click=${ev => ev.stopPropagation()}>
       ${modes.map(m => html`<button class=${classMap({ mode: true, on: s.state === m })} data-mode=${m} title=${climateModeLabel(m)} aria-label=${climateModeLabel(m)} aria-pressed=${s.state === m} @click=${() => p.call("climate", "set_hvac_mode", { entity_id: s.entity_id, hvac_mode: m })}><ha-icon icon=${MI[m] || "mdi:thermostat"}></ha-icon></button>`)}
     </div>` : nothing;
-  return html`<div class=${classMap({ card: true, climate: true, "climate-detail": detail, "has-climate-modes": !detail && hasModes, on, unavailable: un, heating: s.attributes.hvac_action === "heating", cooling: s.attributes.hvac_action === "cooling", noname: !!cfg.hideName, nostate: !!cfg.hideState })}
+  return html`<div class=${classMap({ card: true, climate: true, "climate-detail": detail, "has-climate-rail": hasRail, "has-climate-modes": !detail && hasModes, on, unavailable: un, heating: s.attributes.hvac_action === "heating", cooling: s.attributes.hvac_action === "cooling", noname: !!cfg.hideName, nostate: !!cfg.hideState })}
       ${detail ? nothing : pressDir(p, pressFor(p, s.entity_id, null, () => p.openPopup({ type: "climate", s })))}>
     ${un ? ua() : nothing}<i class="hglow"></i>
     <div class="i">${icoFor(p, s.entity_id, "mdi:radiator", "heating")}</div>
@@ -381,7 +382,7 @@ export function climateCard(p, s, title = t("Verwarming"), detail = false) {
     <div class="s big">${un ? t("Onbereikbaar") : cur != null ? tw(`${cur.toFixed(1)}${unit}`) : target != null ? tw(`${target.toFixed(1)}°`) : s.state}</div>
     <div class="n">${title}</div>
     ${detail ? nothing : modeButtons}
-    ${!un && target != null ? html`<div class="rail" style="--v:${v.toFixed(1)}" @pointerdown=${ev => railDrag(ev, lo, hi, step, target, setTo)}>
+    ${hasRail ? html`<div class="rail" style="--v:${v.toFixed(1)}" @pointerdown=${ev => railDrag(ev, lo, hi, step, target, setTo)}>
       <button class="up" aria-label="+" @click=${set(step)}>+</button><i></i><b data-v=${target.toFixed(1)}></b><button class="dn" aria-label="−" @click=${set(-step)}>−</button>
     </div>` : nothing}
     <div class="lbl"><span>${climateFoot(p, s, cur != null ? target : null, cfg.bottom)}</span></div>

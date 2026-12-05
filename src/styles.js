@@ -815,7 +815,6 @@ export const styles = css`
     .card .subc{display:none}
     .card .lbl.mob{display:flex}
     .card.climate{--bt:26px;--rw:34px;padding-right:calc(var(--rw) + var(--cp) + 10px);padding-bottom:var(--cp)}
-    .card.climate.has-climate-modes:not(.climate-detail){height:calc(var(--card-h) + var(--modes-height));padding-bottom:calc(var(--modes-height) + var(--cp))}
     .card.climate .c{right:calc(var(--rw) + var(--cp) + 8px)}
     .card.climate .rail button{display:none}
     .card.climate .rail b{font-size:9px}
@@ -861,7 +860,17 @@ export const styles = css`
     .card .ctl button ha-icon{--mdc-icon-size:18px}
     .card .ctl.modes{display:none}
     .card.wide{padding-right:52px}
-    .card.climate{grid-template-areas:"i c" ". ." "s s" "n n" ". ." "l l"}
+    .card.climate.climate-detail{grid-template-areas:"i c" ". ." "s s" "n n" ". ." "l l"}
+    .card.climate:not(.climate-detail){
+      grid-template-areas:"i c" "s s" "l l";
+      grid-template-rows:26px max-content minmax(0,1fr);
+      row-gap:3px;
+    }
+    .card.climate:not(.climate-detail) .n{display:none}
+    .card.climate:not(.climate-detail) .lbl{height:auto;align-self:start}
+    .card.climate.has-climate-modes{padding-bottom:calc(var(--modes-height) + var(--cp))}
+    .card.climate:not(.climate-detail):not(.has-climate-rail){padding-right:var(--cp)}
+    .card.climate:not(.has-climate-rail) .c,.card.climate:not(.has-climate-rail) .ctl.row{right:var(--cp)}
     .card.climate .lbl{font-size:9px;letter-spacing:1.4px;text-transform:uppercase;font-weight:600;margin-top:0}
     .card.climate .lbl .tg,.card.climate .lbl .tg+.dt,.card.climate .lbl .lng{display:none}
     .card.climate .lbl ha-icon{--mdc-icon-size:12px;margin-right:3px}
