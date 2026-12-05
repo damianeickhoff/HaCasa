@@ -1,6 +1,13 @@
 // English. Keys are the Dutch text used in the source; see src/i18n.js for how to add a language.
 export const meta = { name: "English", locale: "en-GB" };
 export default {
+  "Sensoren bewerken": "Edit sensors",
+  "sensoren toevoegen of verbergen": "Add or hide sensors",
+  "Vink een sensor aan om die op deze pagina te tonen.": "Select a sensor to show it on this page.",
+  "Geen sensoren gevonden": "No sensors found",
+  "Verwijder {n}": "Remove {n}",
+  "Sensoren zoeken": "Search sensors",
+  "Sensor toevoegen": "Add sensor",
   // states and short words
   "Aan": "On", "Uit": "Off", "Open": "Open", "Dicht": "Closed", "Onbereikbaar": "Unavailable", "Onreachable": "Unavailable", "Offline": "Offline", "Live": "Live",
   "Alles dicht": "All closed", "Alles uit": "All off", "Alles aan": "All on", "Alle lampen uit": "All lights off", "Alle lampen zijn al uit": "All lights are already off",
