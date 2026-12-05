@@ -1,6 +1,7 @@
 // English. Keys are the Dutch text used in the source; see src/i18n.js for how to add a language.
 export const meta = { name: "English", locale: "en-GB" };
 export default {
+  "Tik op een sensor om die te verbergen of weer te tonen.": "Tap a sensor to hide or show it.",
   "Sensoren bewerken": "Edit sensors",
   "sensoren toevoegen of verbergen": "Add or hide sensors",
   "Vink een sensor aan om die op deze pagina te tonen.": "Select a sensor to show it on this page.",
