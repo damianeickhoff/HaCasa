@@ -76,9 +76,13 @@ export const ofDomains = (hass, doms) => {
  *  "not saved" check instead of twice per render */
 const _stripped = new WeakMap();
 const stripped = o => { if (!o || typeof o !== "object") return JSON.stringify(o); let v = _stripped.get(o); if (v === undefined) { v = JSON.stringify(o, (k, x) => x === undefined ? undefined : x); _stripped.set(o, v); } return v; };
-export const select = (hass, dom, v, on, { empty = t("automatisch"), filter = null } = {}) => {
+export const select = (hass, dom, v, on, { empty = t("automatisch"), filter = null, resetOnChange = false } = {}) => {
   const all = ofDomains(hass, dom), opts = filter ? all.filter(filter) : all;
-  return html`<select @change=${e => on(e.target.value || null)}><option value="">${empty}</option>${opts.map(s => html`<option value=${s.entity_id} ?selected=${s.entity_id === v}>${s.attributes.friendly_name || s.entity_id}</option>`)}</select>`;
+  return html`<select @change=${e => {
+    const value = e.currentTarget.value || null;
+    if (resetOnChange) e.currentTarget.value = "";
+    on(value);
+  }}><option value="">${empty}</option>${opts.map(s => html`<option value=${s.entity_id} ?selected=${s.entity_id === v}>${s.attributes.friendly_name || s.entity_id}</option>`)}</select>`;
 };
 export const selectDoms = (hass, doms, v, on, empty = t("kies")) => {
   const opts = ofDomains(hass, doms);
@@ -179,6 +183,7 @@ export function renderSettings(p) {
       <ul class="rooms">${["home", ...p.rooms.map(r => r.id)].map(key => { const pc = d.pages?.[key] || {}; const n = (pc.hidden || []).length, o = (pc.order || []).length, tk = Object.values(pc.ticker || {}).filter(v => v === false).length;
         return html`<li class="on"><span>${pageName(key)}<small>${[pc.title && t("titel: {t}", { t: pc.title }), pc.image && t("eigen foto"), n && t("{n} verborgen", { n }), o && t("eigen volgorde"), tk && t("{n} meldingen uit", { n: tk }), (pc.lines || []).length && t("{n} eigen regels", { n: pc.lines.length })].filter(Boolean).join(" · ") || t("standaard")}</small></span>
           <button @click=${() => p.openPopup({ type: "page", key })}>${t("Instellen")}</button>${Object.keys(pc).length ? html`<button title=${t("Herstel")} @click=${() => { const pages = { ...d.pages }; delete pages[key]; set("pages", pages); }}>×</button>` : nothing}</li>`; })}</ul>
+      <ul class="rooms"><li class="on"><span>${t("Sensoren")}</span><button @click=${() => p.openPopup({ type: "sensorPageSettings" })}>${t("Instellen")}</button></li></ul>
       <div class="hint">${t("Sneller: houd de titel van een pagina ingedrukt.")}</div>`),
 
     kamers: sec(t("Kamers"), t("{n} zichtbaar · volgorde = navigatie", { n: selected.length }) + " · " + t("Meer staat altijd achteraan"), html`

@@ -523,6 +523,12 @@ export const styles = css`
   .popup .form input[type=checkbox]{width:auto;justify-self:start;accent-color:#fff}
   .popup .sub{font-size:14px;opacity:.75;margin-bottom:18px}
   .popup ul{list-style:none;display:flex;flex-direction:column;gap:4px;margin-top:18px}
+  .sensor-page-settings .sensor-page-selection{max-height:42vh;overflow:auto;scrollbar-width:thin}
+  .sensor-page-settings .sensor-page-selection li{display:flex;justify-content:space-between;gap:8px}
+  .sensor-page-selection .ohide{flex:none;padding:4px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:inherit;cursor:pointer;--mdc-icon-size:16px}
+  .sensor-page-selection label{display:flex;align-items:center;gap:12px;flex:1;min-width:0;cursor:pointer}
+  .sensor-page-selection label span{overflow-wrap:anywhere}
+  .sensor-page-selection input{flex:none}
   .popup li{border-radius:var(--r-sm);display:grid;grid-template-columns:30px 1fr max-content;gap:16px;align-items:center;padding:14px 16px;background:rgba(255,255,255,.08);border:1px solid var(--line);font-size:15px;font-weight:600}
   .popup li.on{background:rgba(255,255,255,.3);border-color:var(--line-on)}
   .popup li.tap{cursor:pointer;user-select:none;-webkit-user-select:none}
