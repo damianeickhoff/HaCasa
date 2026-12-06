@@ -1,6 +1,10 @@
 // English. Keys are the Dutch text used in the source; see src/i18n.js for how to add a language.
 export const meta = { name: "English", locale: "en-GB" };
 export default {
+  "Verjaardagen": "Birthdays",
+  "De kaart verschijnt zodra er een verjaardag in de gekozen periode valt.": "The card appears when a birthday falls within the selected period.",
+  "Dagen vooruit": "Days ahead",
+  "0 toont alleen vandaag": "0 shows today only",
   // states and short words
   "Aan": "On", "Uit": "Off", "Open": "Open", "Dicht": "Closed", "Onbereikbaar": "Unavailable", "Onreachable": "Unavailable", "Offline": "Offline", "Live": "Live",
   "Alles dicht": "All closed", "Alles uit": "All off", "Alles aan": "All on", "Alle lampen uit": "All lights off", "Alle lampen zijn al uit": "All lights are already off",

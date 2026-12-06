@@ -6,7 +6,7 @@ import { classMap } from "lit/directives/class-map.js";
 import { icon, isOn, unavailable, num, relTime, shortDate, sinceText, domain } from "./util.js";
 import { name, deviceName } from "./model.js";
 import { washDataQuiet } from "./integrations/washdata.js";
-import { applianceState, applianceEnd, eventWhen, eventDay, eventTime, nextEvent } from "./extras2.js";
+import { applianceState, applianceEnd, eventDate, eventWhen, eventDay, eventTime, nextEvent } from "./extras2.js";
 import { spark } from "./extras3.js";
 import { tw } from "./motion.js";
 import { sky, feelsLike, precipUnit, precipText } from "./sky.js";
@@ -674,10 +674,19 @@ export function findCard(p, key, exceptPage) {
   } finally { p._noAdded = false; }
 }
 
+function birthdayCard(p, events, next) {
+  const later = events.filter(ev => ev !== next && ev.end > new Date()).slice(0, 2);
+  return html`<div class=${classMap({ card: true, hassub: later.length > 0 })} ${pressDir(p, { tap: () => p.openPopup({ type: "birthdays" }) })}>
+    <div class="i"><ha-icon icon="mdi:cake-variant-outline"></ha-icon></div>
+    <div class="n">${next.summary}</div><div class="s">${eventDate(next)}</div>
+    ${later.length ? html`<div class="subc">${later.map(ev => html`<div><b>${eventDate(ev, true)}</b><span>${ev.summary}</span></div>`)}</div>
+      <div class="lbl mob"><span>${eventDate(later[0], true)}${dot()}${later[0].summary}</span></div>` : nothing}</div>`;
+}
+
 /** cards the home view shows by itself: attention, weather, household, and security / agenda when the entities exist.
     Everything else (thermostat, waste, scenes, energy, list, timers, car, solar, garden, a media player …) is picked through Add card and
     lives in pages.home.add, so the bin in edit mode removes it again. Groups, graphs and template cards made for the home view stay. */
-const HOME_DEFAULT = ["attention", "weather", "people", "security", "agenda"];
+const HOME_DEFAULT = ["attention", "weather", "people", "security", "agenda", "birthdays"];
 export function homeCards(p, h, all = false) {
   const list = homeAllCards(p, h);
   if (all) return list;
@@ -723,6 +732,8 @@ function homeAllCards(p, h) {
     <div class="i">${ico("mdi:calendar-blank-outline", "calendar")}</div>
     <div class="n">${ev ? ev.summary : t("Niets gepland")}</div><div class="s">${ev ? eventWhen(ev) : t("vandaag en morgen")}</div>
     ${later.length ? html`<div class="subc">${later.map(x => html`<div><b>${when(x)}</b><span>${x.summary}</span></div>`)}</div><div class="lbl mob"><span>${later[0].allDay ? when(later[0]).replace(t("hele dag"), "").trim() || t("Vandaag") : when(later[0])}${dot()}${later[0].summary}</span></div>` : nothing}</div>`); }
+  const birthday = nextEvent(p.birthdayEvents || []);
+  if (birthday) add("birthdays", t("Verjaardagen"), birthdayCard(p, p.birthdayEvents, birthday));
   for (const g of (p.config.groups || []).filter(g => (!g.room || g.room === "home") && g.members?.length)) add("group:" + g.id, g.name || t("Groep"), groupCard(p, g));
   for (const g of (p.config.graphs || []).filter(g => (!g.room || g.room === "home") && g.entity)) add("graph:" + g.id, g.name || t("Grafiek"), graphCard(p, g));
   // template cards placed on the home view
