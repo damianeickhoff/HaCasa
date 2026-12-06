@@ -551,19 +551,63 @@ export function renderPopup(p, pop) {
     case "group": {
       const g = pop.g, m = groupMembers(p, g), on = m.filter(x => x.on).length, light = groupKind(g) === "light";
       const svc = id => id.split(".")[0] === "input_boolean" ? "input_boolean" : id.split(".")[0] === "light" ? "light" : id.split(".")[0] === "fan" ? "fan" : "switch";
-      // brightness: one slider for the whole group ("all", the average of the lit members) or one under every dimmable light ("each")
-      const dimIds = light ? m.filter(x => lightCaps(x.s).dim).map(x => x.id) : [], each = pop.sliders === "each", lit = m.filter(x => x.on && dimIds.includes(x.id));
+      const dimIds = light ? m.filter(x => lightCaps(x.s).dim).map(x => x.id) : [];
+      const tunable = light ? m.filter(x => !unavailable(x.s) && lightCaps(x.s).ct).map(x => ({
+        id: x.id,
+        min: x.s.attributes.min_color_temp_kelvin || (x.s.attributes.max_mireds ? Math.round(1e6 / x.s.attributes.max_mireds) : 2000),
+        max: x.s.attributes.max_color_temp_kelvin || (x.s.attributes.min_mireds ? Math.round(1e6 / x.s.attributes.min_mireds) : 6500),
+        kelvin: x.s.attributes.color_temp_kelvin || (x.s.attributes.color_temp ? Math.round(1e6 / x.s.attributes.color_temp) : null),
+        on: x.on,
+      })) : [];
+      const temperatures = new Map(tunable.map(x => [x.id, x]));
+      const temp = tunable.length > 0 && pop.lightControl === "temperature", each = pop.sliders === "each";
+      const lit = m.filter(x => x.on && dimIds.includes(x.id));
       const avg = lit.length ? Math.round(lit.reduce((a, x) => a + lightState(x.s).pct, 0) / lit.length) : 0;
+      const clampKelvin = (value, { min, max }) => Math.min(max, Math.max(min, value));
+      const temperatureSlider = (range, name, set) => html`<input type="range" class="ct" aria-label=${name}
+        min=${range.min} max=${range.max} .value=${String(clampKelvin(range.kelvin ?? range.min, range))}
+        @pointerdown=${e => e.stopPropagation()} @click=${e => e.stopPropagation()} @change=${e => set(e.target.valueAsNumber)}>`;
+      const setTemperature = (lights, kelvin) => {
+        const targets = new Map();
+        for (const lamp of lights) {
+          const value = clampKelvin(kelvin, lamp);
+          if (!targets.has(value)) targets.set(value, []);
+          targets.get(value).push(lamp.id);
+        }
+        for (const [value, ids] of targets) p.call("light", "turn_on", { entity_id: ids, color_temp_kelvin: value });
+      };
+      const temperatureGroup = () => {
+        const commonMin = Math.max(...tunable.map(x => x.min)), commonMax = Math.min(...tunable.map(x => x.max));
+        const active = tunable.filter(x => x.on && x.kelvin != null);
+        const kelvin = active.length ? Math.round(active.reduce((sum, x) => sum + x.kelvin, 0) / active.length) : null;
+        // With no shared adjustable range, use the full span and clamp each light to its limits.
+        const range = commonMin < commonMax ? { min: commonMin, max: commonMax, kelvin }
+          : { min: Math.min(...tunable.map(x => x.min)), max: Math.max(...tunable.map(x => x.max)), kelvin };
+        return html`<span>${t("Kleurtemperatuur")}</span><b>${kelvin == null ? "–" : clampKelvin(kelvin, range) + " K"}</b>
+          ${temperatureSlider(range, t("Kleurtemperatuur"), value => setTemperature(tunable, value))}`;
+      };
       // hold on a member: its own popup (light, fan or switch), with an arrow back to the group
       const ent = x => p.rooms.flatMap(r => r.ents.all).find(e => e.id === x.id) || { id: x.id, state: x.s };
       const open = x => p.openPopup({ type: x.id.startsWith("light.") ? "light" : x.id.startsWith("fan.") ? "fan" : "switch", e: ent(x), back: pop });
-      const row = x => html`<li class=${classMap({ on: x.on, tap: true, dim: each && dimIds.includes(x.id) })} ${pressDir(p, { tap: () => p.call(svc(x.id), "toggle", { entity_id: x.id }), hold: () => open(x) })}>
-        <img class="ico" src=${icon(x.id.startsWith("light.") ? "lamp" : x.id.startsWith("fan.") ? "fan" : "plug")} alt=""><div>${x.name}</div><span class="st">${x.on ? (dimIds.includes(x.id) && x.on ? `${lightState(x.s).pct}%` : t("Aan")) : t("Uit")}</span>
-        ${each && dimIds.includes(x.id) ? html`<div class="slider"><input type="range" min="1" max="100" .value=${String(lightState(x.s).pct)} @change=${e => p.call("light", "turn_on", { entity_id: x.id, brightness_pct: +e.target.value })}></div>` : nothing}</li>`;
+      const row = x => {
+        const lamp = temperatures.get(x.id);
+        const hasSlider = each && (temp ? !!lamp : dimIds.includes(x.id));
+        let status = x.on ? t("Aan") : t("Uit");
+        if (x.on && temp && lamp?.kelvin) status = lamp.kelvin + " K";
+        if (x.on && !temp && dimIds.includes(x.id)) status = lightState(x.s).pct + "%";
+        return html`<li class=${classMap({ on: x.on, tap: true, dim: hasSlider })} ${pressDir(p, { tap: () => p.call(svc(x.id), "toggle", { entity_id: x.id }), hold: () => open(x) })}>
+        <img class="ico" src=${icon(x.id.startsWith("light.") ? "lamp" : x.id.startsWith("fan.") ? "fan" : "plug")} alt=""><div>${x.name}</div><span class="st">${status}</span>
+        ${hasSlider ? html`<div class="slider">${temp ? temperatureSlider(lamp, `${t("Kleurtemperatuur")} · ${x.name}`, value => setTemperature([lamp], value)) : html`<input type="range" min="1" max="100" .value=${String(lightState(x.s).pct)} @change=${e => p.call("light", "turn_on", { entity_id: x.id, brightness_pct: +e.target.value })}>`}</div>` : nothing}</li>`;
+      };
       return wrap(g.name, on ? t("{n} van {m} aan", { n: on, m: m.length }) : t("Alles uit"), t("tik op een onderdeel om te schakelen, houd vast voor details"), html`
         <div class="modes n2"><button @click=${() => m.forEach(x => p.call(svc(x.id), "turn_on", { entity_id: x.id }))}>${t("Alles aan")}</button><button @click=${() => m.forEach(x => p.call(svc(x.id), "turn_off", { entity_id: x.id }))}>${t("Alles uit")}</button></div>
-        ${dimIds.length ? html`<div class="prow"><span>${t("Helderheid")}</span><div class="seg">${[["all", t("samen")], ["each", t("per lamp")]].map(([v, l]) => html`<button class=${(pop.sliders || "all") === v ? "on" : ""} @click=${() => p.openPopup({ ...pop, sliders: v })}>${l}</button>`)}</div>
-          ${each ? nothing : html`<span>${lit.length ? t("{n} lampen aan", { n: lit.length }) : t("Alles uit")}</span><b>${avg}%</b><input type="range" min="1" max="100" .value=${String(avg)} @change=${e => p.call("light", "turn_on", { entity_id: dimIds, brightness_pct: +e.target.value })}>`}</div>` : nothing}
+        ${tunable.length ? html`<div class="seg two" style="margin-top:16px" role="group" aria-label=${t("Licht")}>
+          ${[["brightness", t("Helderheid")], ["temperature", t("Kleurtemperatuur")]].map(([v, label]) => {
+            const selected = (v === "temperature") === temp;
+            return html`<button class=${selected ? "on" : ""} aria-pressed=${String(selected)} @click=${() => p.openPopup({ ...pop, lightControl: v })}>${label}</button>`;
+          })}</div>` : nothing}
+        ${dimIds.length ? html`<div class="prow"><span>${t(temp ? "Kleurtemperatuur" : "Helderheid")}</span><div class="seg">${[["all", t("samen")], ["each", t("per lamp")]].map(([v, l]) => html`<button class=${(pop.sliders || "all") === v ? "on" : ""} @click=${() => p.openPopup({ ...pop, sliders: v })}>${l}</button>`)}</div>
+          ${each ? nothing : temp ? temperatureGroup() : html`<span>${lit.length ? t("{n} lampen aan", { n: lit.length }) : t("Alles uit")}</span><b>${avg}%</b><input type="range" min="1" max="100" .value=${String(avg)} @change=${e => p.call("light", "turn_on", { entity_id: dimIds, brightness_pct: +e.target.value })}>`}</div>` : nothing}
         <ul>${m.map(row)}</ul>`);
     }
     case "add": return addPopup(p, pop);
