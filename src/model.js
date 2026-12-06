@@ -151,15 +151,17 @@ export function buildRooms(hass, config) {
     const ents = classify([...own, ...extra], config, hass);
     ents.media = linkMedia(hass, ents.media, config, new Set(config.pages?.[a.area_id]?.add || []), players);
     const s = roomSlug(a.name, a.area_id), pg = config.pages?.[a.area_id] || {};
+    const tempId = pg.temperature === "none" ? null : pg.temperature || null;
+    const humId = pg.humidity === "none" ? null : pg.humidity || null;
     return {
       id: a.area_id, name: pg.title || a.name, slug: s, floor: a.floor_id || null,
       image: pg.image || fullPic(a.picture) || (config.roomImage || "").replace("{slug}", s),
       // photo file named after the area name, or else after the area id (stays put when the area is renamed)
       images: pg.image || a.picture || !config.roomImage ? null : [...new Set([s, slug(a.area_id)])].map(x => config.roomImage.replace("{slug}", x)),
       ents,
-      temp: pg.temperature ? num(hass.states[pg.temperature]?.state) : avg(ents.temp),   // Page settings → Temperature / Humidity
-      tempId: pg.temperature || null, humId: pg.humidity || null,
-      hum: pg.humidity ? num(hass.states[pg.humidity]?.state) : avg(ents.hum),
+      temp: tempId ? num(hass.states[tempId]?.state) : avg(ents.temp),   // Page settings → Temperature / Humidity
+      tempId, humId,
+      hum: humId ? num(hass.states[humId]?.state) : avg(ents.hum),
       motion: latest(ents.motion),
       motionOn: ents.motion.filter(e => !config.home?.bannerSensors || config.home.bannerSensors.includes(e.id)).some(e => isOn(e.state)),
       lightsOn: ents.lights.filter(e => isOn(e.state)).length,
@@ -230,8 +232,8 @@ export function buildHome(hass, config, rooms, notifications = []) {
     alarm: pick(hass, h.alarm, "alarm_control_panel"),
     climate: pick(hass, h.climate, "climate"),
     weather: pick(hass, h.weather, "weather"),
-    temp: h.temperature ? num(hass.states[h.temperature]?.state) : (temps.length ? temps.reduce((a, b) => a + b, 0) / temps.length : null),
-    hum: h.humidity ? num(hass.states[h.humidity]?.state) : (hums.length ? hums.reduce((a, b) => a + b, 0) / hums.length : null),
+    temp: h.temperature && h.temperature !== "none" ? num(hass.states[h.temperature]?.state) : (temps.length ? temps.reduce((a, b) => a + b, 0) / temps.length : null),
+    hum: h.humidity && h.humidity !== "none" ? num(hass.states[h.humidity]?.state) : (hums.length ? hums.reduce((a, b) => a + b, 0) / hums.length : null),
     lights, lightsOn: lights.filter(e => isOn(e.state)),
     doors, doorsOpen: doors.filter(e => isOn(e.state)),
     windows, windowsOpen: windows.filter(e => isOn(e.state)),
