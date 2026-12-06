@@ -580,4 +580,5 @@ export default {
   "Fase": "Faza",
   "Verwacht verbruik": "Przewidywane zużycie",
   "Gestopt": "Zatrzymano",
+  "Prestatiemodus": "Tryb wydajności", "voor een trage wandtablet: geen live vervaging achter de kaarten, de foto staat stil": "dla wolnego tabletu ściennego: bez rozmycia na żywo za kartami, zdjęcie stoi w miejscu",
 };

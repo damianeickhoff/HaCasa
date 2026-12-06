@@ -1372,4 +1372,5 @@ export default {
   "Fase": "Phase",
   "Verwacht verbruik": "Consommation prévue",
   "Gestopt": "Arrêté",
+  "Prestatiemodus": "Mode performance", "voor een trage wandtablet: geen live vervaging achter de kaarten, de foto staat stil": "pour une tablette murale lente : pas de flou en direct derrière les cartes, la photo reste immobile",
 };

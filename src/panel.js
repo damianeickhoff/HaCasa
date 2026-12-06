@@ -1,5 +1,6 @@
 // HaCasa Nova: a Home Assistant custom panel (panel_custom) that builds a home view and one
 // page per area, straight from the area/device/entity registries.
+import { blurredBg } from "./perf.js";
 import { t, locale, setLang, setTimeFormat, pickLang, inText, timeOpts, hourLabel } from "./i18n.js";
 import { setPlugTimer } from "./plugtimer.js";
 import { LitElement, html, nothing } from "lit";
@@ -182,7 +183,7 @@ class HacasaNova extends LitElement {
     { const sc = this.cardScale(); if (!sc) { this.style.removeProperty("--u"); this.style.removeProperty("--cz"); } else if (!this.classList.contains("rows2")) { this.style.setProperty("--u", sc.u1 + "px"); this.style.setProperty("--cz", sc.u1); } }   // card size for pages and popups too
     if (this.config.font === "system") this.style.setProperty("--font", SYSTEM_FONT); else this.style.removeProperty("--font");   // Settings → General → Font
     if (setTimeFormat(this.hass.locale, this.config.timeFormat)) this.now = clock();   // a changed time format shows at once, not at the next tick
-    const still = !!this.config.noMotion || matchMedia("(prefers-reduced-motion: reduce)").matches; this.classList.toggle("still", still); setMotion(!still);
+    const still = !!this.config.noMotion || matchMedia("(prefers-reduced-motion: reduce)").matches; this.classList.toggle("still", still); this.classList.toggle("calm", !!this.config.perfMode); setMotion(!still);
     if (changed.has("popup")) { const was = changed.get("popup"); if (was && !this.popup) ghost(this, ".overlay", "pop-out", 200); else if (was?.menu && this.popup && !this.popup.menu && this.popup.type === was.type) ghost(this, ".pmenu", "menu-out", 170, (c, el) => { const r = el.getBoundingClientRect(); c.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;right:auto;bottom:auto;width:${r.width}px`; }); }
     if (!this._userLoaded) { this._userLoaded = true; this.loadUser(); this.subscribeTemplates(); }
     if (!this._unsubNotif && this.isConnected) { const sub = subscribeNotifications(this.hass, list => { this.notifications = list; }); this._unsubNotif = () => Promise.resolve(sub).then(f => typeof f === "function" && f()).catch(() => {}); }
@@ -222,6 +223,32 @@ class HacasaNova extends LitElement {
     if (this._viewSwitch) { this._viewSwitch = false; requestAnimationFrame(() => { this.style.transform = "translateZ(0)"; requestAnimationFrame(() => { this.style.transform = ""; }); }); }
     afterRender(this);
     this.fitRooms(); this.stripEnd();
+    this._perf();
+  }
+
+  /** performance mode (perf.js): a blurred bitmap of the current photo behind the row's cards instead of live blur.
+   *  Rebuilt when the photo or the panel size changes; until it is ready (or if the browser cannot make it) the live
+   *  blur stays. */
+  _perf() {
+    const bg = this.config.perfMode ? this.renderRoot.querySelector(".bg:not(.out)") : null;
+    if (!bg) { this._perfKey = null; this.classList.remove("perf"); return; }
+    // the bitmap is anchored to the screen (fixed attachment): it only needs to know where the photo is on screen
+    const r = bg.getBoundingClientRect(), at = `${Math.round(r.left)}px ${Math.round(r.top)}px`, size = `${Math.round(r.width)}px ${Math.round(r.height)}px`;
+    if (this._perfAt !== at + size) {
+      this._perfAt = at + size; this.style.setProperty("--bgat", at); this.style.setProperty("--bgsize", size);
+      // the same numbers one by one: a zoomed card (the card scale, --cz) lays its fixed background out in its own zoomed px
+      for (const [k, v] of [["--bgx", r.left], ["--bgy", r.top], ["--bgw", r.width], ["--bgh", r.height]]) this.style.setProperty(k, Math.round(v) + "px");
+    }
+    const key = `${bg.className}|${bg.getAttribute("style")}|${size}`;
+    if (key === this._perfKey) return;
+    this._perfKey = key;
+    blurredBg(bg).then(css => {
+      if (this._perfKey !== key) return;   // a newer photo or size is already on its way
+      if (!css) { this.classList.remove("perf"); return; }
+      const old = this._perfUrl; this._perfUrl = css.match(/^url\("(blob:[^"]+)"\)/)?.[1] || null;
+      this.style.setProperty("--bgblur", css); this.classList.add("perf");
+      if (old) setTimeout(() => URL.revokeObjectURL(old), 1000);   // after the new one has painted
+    }).catch(e => { console.warn("[hacasa-nova] performance mode: no blurred background", e); if (this._perfKey === key) this.classList.remove("perf"); });
   }
 
   /* ---------- actions ---------- */

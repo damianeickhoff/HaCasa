@@ -149,7 +149,8 @@ const toggleOrPopup = (p, id, toggle, popup) => pressFor(p, id, toggle, popup);
 export const dot = () => html`<i class="dt"></i>`;
 const Cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 export const ua = () => html`<span class="ua" title=${t("Onbereikbaar")}><ha-icon icon="mdi:alert-circle-outline"></ha-icon></span>`;
-/** card background tint for a coloured light (rgb or colour temperature) */
+/** card background tint for a coloured light (rgb or colour temperature): bg, the layers over the card's live blur, and
+ *  flat, the same as one colour (the light's colour at 8 % over white at 40 %), for performance mode */
 function lightTint(s) {
   const a = s?.attributes || {}, mode = a.color_mode;
   let rgb = null;
@@ -158,7 +159,8 @@ function lightTint(s) {
   else if (!mode && a.rgb_color) rgb = a.rgb_color;
   if (!rgb) return null;
   const [r, g, b] = rgb;
-  return `linear-gradient(135deg, rgba(${r},${g},${b},.08), rgba(${r},${g},${b},.08)), rgba(255,255,255,.4)`;
+  const al = .08 + .4 * .92, mix = c => Math.round((c * .08 + 255 * .4 * .92) / al);
+  return { bg: `linear-gradient(135deg, rgba(${r},${g},${b},.08), rgba(${r},${g},${b},.08)), rgba(255,255,255,.4)`, flat: `rgba(${mix(r)},${mix(g)},${mix(b)},${al.toFixed(3)})` };
 }
 /* ---------- light card bottom: brightness steps, colour dots or today's usage (per-card setting "bottom") ---------- */
 const TONES = [["#ffb46e", 2700, "warm wit"], ["#fff2e0", 4000, "neutraal wit"], ["#cfe3ff", 5500, "koel wit"]];
@@ -221,7 +223,7 @@ export function lightCard(p, e) {
   const pct = on ? Math.round((s.attributes.brightness || 255) / 2.55) : 0;
   const dim = s?.attributes?.supported_color_modes?.some(m => m !== "onoff");
   const tint = on && !cardCfg(p, e.id).noColor ? lightTint(s) : null;
-  return html`<div class=${classMap({ card: true, light: true, vs: !!dim, on, unavailable: un, tinted: !!tint, acts: hasActs(p, e.id), ...infoCls(cardCfg(p, e.id)) })} style=${tint ? `background:${tint}` : ""}
+  return html`<div class=${classMap({ card: true, light: true, vs: !!dim, on, unavailable: un, tinted: !!tint, acts: hasActs(p, e.id), ...infoCls(cardCfg(p, e.id)) })} style=${tint ? `--tint:${tint.bg};--tintc:${tint.flat}` : ""}
       ${pressDir(p, toggleOrPopup(p, e.id, () => p.call("light", "toggle", { entity_id: e.id }), () => p.openPopup({ type: "light", e })))}>
     ${un ? ua() : nothing}
     <div class="i">${icoFor(p, e.id, "mdi:lightbulb-outline", lightIcon(s))}</div>

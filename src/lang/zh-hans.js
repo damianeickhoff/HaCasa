@@ -1389,4 +1389,5 @@ export default {
   "Fase": "阶段",
   "Verwacht verbruik": "预计用电",
   "Gestopt": "已停止",
+  "Prestatiemodus": "性能模式", "voor een trage wandtablet: geen live vervaging achter de kaarten, de foto staat stil": "适用于较慢的壁挂平板：卡片后面不实时模糊，照片保持静止",
 };
