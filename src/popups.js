@@ -601,12 +601,14 @@ export function renderPopup(p, pop) {
       };
       return wrap(g.name, on ? t("{n} van {m} aan", { n: on, m: m.length }) : t("Alles uit"), t("tik op een onderdeel om te schakelen, houd vast voor details"), html`
         <div class="modes n2"><button @click=${() => m.forEach(x => p.call(svc(x.id), "turn_on", { entity_id: x.id }))}>${t("Alles aan")}</button><button @click=${() => m.forEach(x => p.call(svc(x.id), "turn_off", { entity_id: x.id }))}>${t("Alles uit")}</button></div>
-        ${tunable.length ? html`<div class="seg two" style="margin-top:16px" role="group" aria-label=${t("Licht")}>
-          ${[["brightness", t("Helderheid")], ["temperature", t("Kleurtemperatuur")]].map(([v, label]) => {
-            const selected = (v === "temperature") === temp;
-            return html`<button class=${selected ? "on" : ""} aria-pressed=${String(selected)} @click=${() => p.openPopup({ ...pop, lightControl: v })}>${label}</button>`;
-          })}</div>` : nothing}
-        ${dimIds.length ? html`<div class="prow"><span>${t(temp ? "Kleurtemperatuur" : "Helderheid")}</span><div class="seg">${[["all", t("samen")], ["each", t("per lamp")]].map(([v, l]) => html`<button class=${(pop.sliders || "all") === v ? "on" : ""} @click=${() => p.openPopup({ ...pop, sliders: v })}>${l}</button>`)}</div>
+        ${dimIds.length ? html`<div class="prow light-group-controls">
+          ${tunable.length ? html`<div class="seg light-group-icons" role="group" aria-label=${g.name}>
+            ${[["brightness", t("Helderheid"), "mdi:brightness-6"], ["temperature", t("Kleurtemperatuur"), "mdi:thermometer"]].map(([v, label, icon]) => {
+              const selected = (v === "temperature") === temp;
+              return html`<button class=${selected ? "on" : ""} title=${label} aria-label=${label} aria-pressed=${String(selected)} @click=${() => p.openPopup({ ...pop, lightControl: v })}><ha-icon icon=${icon}></ha-icon></button>`;
+            })}
+          </div>` : html`<span>${t("Helderheid")}</span>`}
+          <div class="seg">${[["all", t("samen")], ["each", t("per lamp")]].map(([v, l]) => html`<button class=${(pop.sliders || "all") === v ? "on" : ""} @click=${() => p.openPopup({ ...pop, sliders: v })}>${l}</button>`)}</div>
           ${each ? nothing : temp ? temperatureGroup() : html`<span>${lit.length ? t("{n} lampen aan", { n: lit.length }) : t("Alles uit")}</span><b>${avg}%</b><input type="range" min="1" max="100" .value=${String(avg)} @change=${e => p.call("light", "turn_on", { entity_id: dimIds, brightness_pct: +e.target.value })}>`}</div>` : nothing}
         <ul>${m.map(row)}</ul>`);
     }
