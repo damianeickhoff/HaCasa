@@ -254,6 +254,23 @@ export function makeHass(onChange) {
         return Promise.resolve({ [id]: [0, 1.5, 3, 4.2, 6, 7.1, 9, 9.8].map((h, i) => ({ s: "heat", a: { hvac_action: i % 2 ? "idle" : "heating" }, lu: (st + h * 3600000) / 1000 })).filter(x => x.lu * 1000 < now) }); }
       if (msg.type === "history/history_during_period") { const now = Date.now(); return Promise.resolve({ [msg.entity_ids[0]]: [3, 5, 8, 13].flatMap(h => [{ s: "on", lu: (now - h * 3600000) / 1000 }, { s: "off", lu: (now - h * 3600000 + (h === 8 ? 150 : 35) * 60000) / 1000 }]) }); }
       if (msg.type === "recorder/statistics_during_period") { const h = new Date().getHours(); const start = new Date(); start.setHours(0, 0, 0, 0); return Promise.resolve({ [msg.statistic_ids[0]]: Array.from({ length: h + 1 }, (_, i) => ({ start: new Date(start.getTime() + i * 36e5).toISOString(), change: +(0.1 + Math.abs(Math.sin(i / 3)) * 0.9).toFixed(2) })) }); }
+      // media sources with pictures: "My media" with folders and loose photos (the photo page); pictures are drawn SVGs
+      if (msg.type === "media_source/browse_media" || msg.type === "media_source/resolve_media") {
+        const id = String(msg.media_content_id || ""), MS = "media-source://media_source/local", pic = (t, k) => ({ title: t.split("/").pop(), media_class: "image", media_content_type: "image/jpeg", media_content_id: `${MS}/${t}`, can_play: true, can_expand: false, thumbnail: null });
+        const dir = (t, path) => ({ title: t, media_class: "directory", media_content_type: "", media_content_id: `${MS}/${path}`, can_play: false, can_expand: true, thumbnail: null });
+        const tree = { ".": [dir("Holiday 2024", "Holiday 2024"), dir("Family", "Family"), ...["_A644286.jpg", "_A644572.jpg", "_A645686.jpg", "sunset_beach.jpg", "garden.png", "snow.webp", "lake.jpg", "city.jpg", "forest.jpg"].map(pic)],
+          "Holiday 2024": Array.from({ length: 14 }, (_, k) => pic(`Holiday 2024/IMG_${2401 + k}.jpg`)), Family: [dir("Christmas", "Family/Christmas"), ...Array.from({ length: 6 }, (_, k) => pic(`Family/family_${k + 1}.jpg`))],
+          "Family/Christmas": Array.from({ length: 5 }, (_, k) => pic(`Family/Christmas/xmas_${k + 1}.jpg`)) };
+        if (msg.type === "media_source/resolve_media" && /^(lake|city|forest)\.jpg$/.test(id.slice(MS.length + 1))) return Promise.resolve({ url: "/dev/photos/" + id.slice(MS.length + 1), mime_type: "image/jpeg" });   // real JPEGs with EXIF / XMP / IPTC (dev/photos)
+        if (msg.type === "media_source/resolve_media") { const name = id.slice(MS.length + 1); let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
+          const wide = h % 3 !== 0, w = wide ? 1600 : 1000, hh = wide ? 1000 : 1500;
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${hh}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h},55%,55%)"/><stop offset="1" stop-color="hsl(${(h + 70) % 360},60%,22%)"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="${w * .7}" cy="${hh * .3}" r="${hh * .12}" fill="rgba(255,255,255,.55)"/><path d="M0 ${hh * .8} L${w * .3} ${hh * .55} L${w * .55} ${hh * .75} L${w * .8} ${hh * .5} L${w} ${hh * .7} V${hh} H0Z" fill="rgba(0,0,0,.35)"/><text x="40" y="${hh - 40}" font-family="sans-serif" font-size="48" fill="#fff">${name.replace(/&/g, "&amp;")}</text></svg>`;
+          return Promise.resolve({ url: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg), mime_type: "image/svg+xml" }); }
+        if (id === "media-source://") return Promise.resolve({ title: "Media", media_content_id: id, can_expand: true, children: [{ title: "My media", media_class: "app", media_content_id: "media-source://media_source", can_expand: true }, { title: "Camera", media_class: "app", media_content_id: "media-source://camera", can_expand: true }] });
+        if (id === "media-source://camera") return Promise.resolve({ title: "Camera", media_content_id: id, children: [] });
+        const path = id === "media-source://media_source" ? "." : id.slice(MS.length + 1) || ".";
+        return Promise.resolve({ title: path === "." ? "media" : path.split("/").pop(), media_content_id: id, can_expand: true, children: tree[path] || [] });
+      }
       if (msg.type === "frontend/get_user_data") return Promise.resolve({ value: JSON.parse(localStorage.getItem("mock:" + msg.key) || "null") });
       if (msg.type === "frontend/set_user_data") { localStorage.setItem("mock:" + msg.key, JSON.stringify(msg.value)); if (msg.key === "core") hass.userData = msg.value; return Promise.resolve({}); }
       return Promise.resolve({ response: {} });
