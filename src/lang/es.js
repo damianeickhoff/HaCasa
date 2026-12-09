@@ -291,4 +291,8 @@ export default {
   "Verwijder {n}": "Quitar {n}",
   "Geen sensoren gevonden": "No se encontraron sensores",
   "knoppen voor apparaten, scripts en automatiseringen": "botones para dispositivos, scripts y automatizaciones",
+  "Verjaardagen": "Cumpleaños",
+  "De kaart verschijnt zodra er een verjaardag in de gekozen periode valt.": "La tarjeta aparece cuando hay un cumpleaños en el periodo elegido.",
+  "Dagen vooruit": "Días por delante",
+  "0 toont alleen vandaag": "0 muestra solo hoy",
 };

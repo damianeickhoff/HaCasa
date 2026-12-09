@@ -618,4 +618,8 @@ export default {
   "Verwijder {n}": "Usuń {n}",
   "Geen sensoren gevonden": "Nie znaleziono czujników",
   "knoppen voor apparaten, scripts en automatiseringen": "przyciski do urządzeń, skryptów i automatyzacji",
+  "Verjaardagen": "Urodziny",
+  "De kaart verschijnt zodra er een verjaardag in de gekozen periode valt.": "Karta pojawia się, gdy w wybranym okresie wypadają urodziny.",
+  "Dagen vooruit": "Dni do przodu",
+  "0 toont alleen vandaag": "0 pokazuje tylko dziś",
 };

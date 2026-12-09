@@ -186,7 +186,7 @@ A live snapshot that refreshes every few seconds without flicker; tap for the st
 </figure>
 </div>
 
-Waste pickups work with the Afvalbeheer and Afvalwijzer integrations and any sensor with a date. Attention, Weather, Household, Security and Agenda are on the home view by default; the thermostat, waste, scenes and energy cards are added through *Add card*.
+Waste pickups work with the Afvalbeheer and Afvalwijzer integrations and any sensor with a date. Attention, Weather, Household, Security and Agenda are on the home view by default; so is **Birthdays** once you pick one or more birthday calendars under Settings → Calendar & waste (it only shows when a birthday falls in the next 30 days, or the number of days you set); the thermostat, waste, scenes and energy cards are added through *Add card*.
 
 ## More home view cards
 

@@ -1410,4 +1410,8 @@ export default {
   "Verwijder {n}": "Supprimer {n}",
   "Geen sensoren gevonden": "Aucun capteur trouvé",
   "knoppen voor apparaten, scripts en automatiseringen": "boutons pour appareils, scripts et automatisations",
+  "Verjaardagen": "Anniversaires",
+  "De kaart verschijnt zodra er een verjaardag in de gekozen periode valt.": "La carte apparaît dès qu'un anniversaire tombe dans la période choisie.",
+  "Dagen vooruit": "Jours à l'avance",
+  "0 toont alleen vandaag": "0 n'affiche qu'aujourd'hui",
 };

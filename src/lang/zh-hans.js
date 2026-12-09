@@ -1427,4 +1427,8 @@ export default {
   "Verwijder {n}": "移除 {n}",
   "Geen sensoren gevonden": "未找到传感器",
   "knoppen voor apparaten, scripts en automatiseringen": "用于设备、脚本和自动化的按钮",
+  "Verjaardagen": "生日",
+  "De kaart verschijnt zodra er een verjaardag in de gekozen periode valt.": "所选时间段内有生日时，卡片就会出现。",
+  "Dagen vooruit": "提前天数",
+  "0 toont alleen vandaag": "0 只显示今天",
 };

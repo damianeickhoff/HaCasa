@@ -567,4 +567,8 @@ export default {
   "Verwijder {n}": "{n} entfernen",
   "Geen sensoren gevonden": "Keine Sensoren gefunden",
   "knoppen voor apparaten, scripts en automatiseringen": "Tasten für Geräte, Skripte und Automatisierungen",
+  "Verjaardagen": "Geburtstage",
+  "De kaart verschijnt zodra er een verjaardag in de gekozen periode valt.": "Die Karte erscheint, sobald ein Geburtstag in den gewählten Zeitraum fällt.",
+  "Dagen vooruit": "Tage im Voraus",
+  "0 toont alleen vandaag": "0 zeigt nur heute",
 };
