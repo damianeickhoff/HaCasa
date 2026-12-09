@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.2.0-beta.8 (beta)
 
 - **Media library (#286).** Recently added movies and series from Plex, Jellyfin or Emby as a home card and a page of its own, with filters, search and playing on your devices. Settings → Media. Thanks coasting24!
 - **Music (#287).** Your Music Assistant library as a home card and a page: what's playing, the queue, albums, playlists, artists, radio and podcasts, and grouping speakers. Thanks coasting24!
