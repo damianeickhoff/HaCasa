@@ -19,6 +19,7 @@ import { mlibStyles } from "./integrations/medialib.js";
 import { muStyles } from "./integrations/musiclib.js";
 import { phoStyles } from "./integrations/photolib.js";
 import { liveStyles } from "./livephoto.js";
+import { weatherInfoStyles } from "./weather-info.js";
 
 // Started from our own Homio-style mockup; scoped to the panel host.
 export const styles = css`
@@ -1057,5 +1058,6 @@ export const styles = css`
   ${unsafeCSS(muStyles)}
   ${unsafeCSS(phoStyles)}
   ${unsafeCSS(liveStyles)}
+  ${unsafeCSS(weatherInfoStyles)}
   ${unsafeCSS(headerSettingsStyles)}
 `;

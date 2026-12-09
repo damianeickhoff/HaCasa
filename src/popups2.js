@@ -10,6 +10,7 @@ import { label, mediaView, canPower, condText, condIcon, condSvg, ico, cardCfg, 
 import { liveTick } from "./cards2.js";
 import { energyFlow } from "./cards2.js";
 import { calendarBody, whenText } from "./calendar.js";
+import { outsideSources, warnBlock, pollenToday, kleenexPollen, uvAqi, POLLEN_WORD, UV_WORD, AQI_WORD } from "./weather-info.js";
 import { sky, wxIcon, feelsLike, precipUnit, precipText } from "./sky.js";
 
 const hm = d => new Date(d).toLocaleTimeString(locale(), timeOpts());
@@ -59,6 +60,7 @@ const rainLine = r => { if (!r) return ""; const step = r.minutes / r.pts.length
   let end = wet[0]; while (wet.includes(end + 1)) end++;
   const from = wet[0] * step, len = Math.round((end + 1 - wet[0]) * step);
   return from < (r.minute ? 10 : 30) ? t("Regen nu, nog ongeveer {m} min", { m: len }) : t("Regen vanaf {t}, ongeveer {m} min", { t: hm(Date.now() + from * 60000), m: len }); };
+const SCROLLED = new WeakSet();   // popups already scrolled to their focus
 export function weatherPopup(p, pop, ui) {
   const home = p.home, w = home.weather, a = w.attributes, fc = pop.forecast || [], dfc = (pop.dailyForecast || []).slice(0, 7);
   const hourly = fc.filter(f => f.datetime && (new Date(f.datetime) - Date.now()) < 36e5 * 30 && new Date(f.datetime) > Date.now() - 36e5).slice(0, 8);
@@ -69,18 +71,24 @@ export function weatherPopup(p, pop, ui) {
   const lo = Math.min(...dfc.map(f => num(f.templow) ?? num(f.temperature) ?? 0)), hi = Math.max(...dfc.map(f => num(f.temperature) ?? 0)), span = Math.max(1, hi - lo);
   const bearing = b => typeof b === "number" ? [t("N"), t("NO"), t("O"), t("ZO"), t("Z"), t("ZW"), t("W"), t("NW")][Math.round(b / 45) % 8] : b;
   const sun = home.sun, feels = feelsLike(a);
+  // warnings on top, pollen below the week, UV and air quality among the figures (weather-info.js)
+  const src = outsideSources(p), pollen = pollenToday(p, src), kpollen = kleenexPollen(p, src), { uv, aqi } = uvAqi(p, src, w);
   const kpis = [
-    feels != null ? { v: Math.round(feels) + "°", u: "", n: t("Voelt als") } : null,
+    feels != null ? { k: "feels", v: Math.round(feels) + "°", u: "", n: t("Voelt als") } : null,
     a.wind_speed != null ? { v: Math.round(a.wind_speed), u: `${a.wind_speed_unit || t("km/u")}${a.wind_bearing != null ? " " + bearing(a.wind_bearing) : ""}`, n: t("Wind") } : null,
     a.humidity != null ? { v: Math.round(a.humidity), u: "%", n: t("Vocht") } : null,
     a.pressure != null ? { v: a.pressure_unit === "inHg" ? num(a.pressure).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(a.pressure), u: a.pressure_unit || "hPa", n: t("Luchtdruk") } : null,
-    a.uv_index != null ? { v: a.uv_index, u: "", n: t("UV-index") } : null,
-    sun ? { v: hm(sun.attributes.next_rising), u: "", n: t("Zonsopkomst") } : null,
+    uv != null ? { k: "uv", v: Math.round(uv), u: UV_WORD(uv), n: t("UV-index") } : null,
+    aqi != null ? { k: "aqi", v: Math.round(aqi), u: AQI_WORD(aqi), n: t("Luchtkwaliteit") } : null,
+    sun ? { k: "rise", v: hm(sun.attributes.next_rising), u: "", n: t("Zonsopkomst") } : null,
     sun ? { v: hm(sun.attributes.next_setting), u: "", n: t("Zonsondergang") } : null,
     a.visibility != null ? { v: a.visibility, u: a.visibility_unit || "km", n: t("Zicht") } : null,
-  ].filter(Boolean).slice(0, 6);
+  ].filter(Boolean).slice(0, 9);
   const head = html`<div class="wxhd"><div><b>${Math.round(num(a.temperature) ?? 0)}°${dot()}${condText(w.state)}</b><span>${[feels != null ? t("Voelt als {v}", { v: Math.round(feels) + "°" }) : null, rainLine(rain) || null].filter(Boolean).map((x, i) => html`${i ? dot() : nothing}${x}`)}${pop.loading && !feels ? t("Laden…") : nothing}</span></div></div>`;
+  // opened from the warning line: scroll to that part once and let it light up
+  if (pop.focus && !SCROLLED.has(pop)) { SCROLLED.add(pop); setTimeout(() => { const el = p.renderRoot.querySelector(`.popup [data-sec="${pop.focus}"]`); if (!el) return; el.scrollIntoView({ block: "center", behavior: "smooth" }); el.classList.add("secflash"); setTimeout(() => el.classList.remove("secflash"), 1600); }, 350); }
   return ui.wrap(t("Weer"), html`<div class="skybg">${sky(p, w.state, "popup")}</div>${head}`, "", html`
+    ${warnBlock(p, src)}
     ${rain ? html`<div class="prow" style="margin-top:4px"><span>${rain.minute ? t("Komende 2 uur") : t("Komende uren")}</span><b>${rain.unit}/h</b></div>
       <div class="rain">${rain.pts.map((v, i) => { const at = hm(Date.now() + (i + .5) * rain.minutes / rain.pts.length * 60000); return html`<i class=${pop.rainSel === i ? "sel" : ""} style=${`height:${Math.max(4, v / rmax * 100)}%`} data-tip=${`${at} · ${fmt(v, rain.unit === "in" ? 2 : 1)} ${rain.unit}/h`} @click=${() => p.openPopup({ ...pop, rainSel: pop.rainSel === i ? undefined : i })}></i>`; })}</div>
       <div class="bars-x">${[0, .25, .5, .75, 1].map(f => html`<span>${f ? hm(Date.now() + f * rain.minutes * 60000) : t("nu")}</span>`)}</div>` : nothing}
@@ -90,7 +98,19 @@ export function weatherPopup(p, pop, ui) {
       <div class="wk">${dfc.map(f => { const d = new Date(f.datetime), isT = d.toDateString() === todayKey, l = num(f.templow), h = num(f.temperature);
         return html`<div class=${classMap({ wd: true, today: isT })}><span>${isT ? t("Vandaag") : d.toLocaleDateString(locale(), { weekday: "short" }).replace(".", "")}</span>${wxIcon(f.condition, 22)}<span class="lo">${l != null ? Math.round(l) + "°" : ""}</span><div class="range"><i style=${`left:${((l ?? h) - lo) / span * 100}%;width:${Math.max(4, ((h ?? l) - (l ?? h)) / span * 100)}%`}></i></div><span class="hi">${h != null ? Math.round(h) + "°" : ""}</span><em>${prob(f)}</em></div>`; })}</div>` : nothing}
     ${!hourly.length && !dfc.length ? html`<div class="sub">${pop.loading ? t("Laden…") : t("Geen verwachting beschikbaar")}</div>` : nothing}
-    ${kpis.length ? html`<div class="wkpi">${kpis.map(k => html`<div><b>${k.v}<small>${k.u}</small></b><span>${k.n}</span></div>`)}</div>` : nothing}`, "wxsky");
+    ${pollen.length ? html`<div class="prow"><span>${t("Pollen")}</span><b>${t("vandaag")} · ${t("morgen")}</b></div>
+      <div class="pollen" data-sec="pollen">${pollen.map(x => html`<span>${x.name}</span><b class=${x.today >= 1.5 ? "hot" : ""}>${x.today > 0 ? POLLEN_WORD(x.today) : "–"}</b><em>${x.tomorrow > 0 ? POLLEN_WORD(x.tomorrow) : "–"}</em>`)}</div>` : nothing}
+    ${kpis.length || kpollen.length ? html`<div class=${kpollen.length ? "wkpi kc" : "wkpi"}>${kpis.map(k => html`<div data-sec=${`kpi-${k.k}`}><b>${k.v}<small>${k.u}</small></b><span>${k.n}</span></div>`)}
+      ${kpollen.map((card, index) => html`<div class="pollen-card" data-sec=${index === 0 && !pollen.length ? "pollen" : `pollen-k${index}`}>
+        <div class="pollen-summary"><b class=${card.today >= 1.5 ? "hot" : ""}>${POLLEN_WORD(card.today)}</b><span class="pollen-title">${t("Pollen")} · ${card.name}</span>
+          <p class="pollen-forecast">${t("morgen")}: <em class=${card.tomorrow >= 1.5 ? "hot" : ""}>${POLLEN_WORD(card.tomorrow)}</em></p>
+        </div>
+        ${card.details.length ? html`<div class="pollen-details" tabindex="0" role="region" aria-label=${`${t("Pollen")} · ${card.name}`}>
+          <small class="pollen-days">${t("vandaag")} · ${t("morgen")}</small>
+          ${card.details.map(detail => html`<p class="pollen-detail"><strong title=${detail.name}>${detail.name}</strong><small aria-label=${`${detail.name}: ${t("vandaag")} ${POLLEN_WORD(detail.today)}, ${t("morgen")} ${POLLEN_WORD(detail.tomorrow)}`}><em class=${detail.today >= 1.5 ? "hot" : ""}>${POLLEN_WORD(detail.today)}</em> · <em class=${detail.tomorrow >= 1.5 ? "hot" : ""}>${POLLEN_WORD(detail.tomorrow)}</em></small></p>`)}
+        </div>` : nothing}
+      </div>`)}
+    </div>` : nothing}`, "wxsky");
 }
 
 /* =========================================================== energy =========================================================== */
