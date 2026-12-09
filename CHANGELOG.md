@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.2.0-beta.7 (beta)
 
 - **Birthday card (#282).** Pick your birthday calendars under Settings → Calendar & waste → *Birthdays* and how many days ahead to look (30 by default). The card shows the next birthday and the two after it, and only appears when there is one coming up. Thanks MartijnThomas!
 - **Theme without card-mod (#236, #154).** The photo is one variable, `hacasa-photo`, and the theme works without card-mod: the photo then sits behind your dashboards and the cards are a darker glass. With card-mod it looks the same as before. Thanks justin3636!
