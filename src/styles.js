@@ -847,13 +847,18 @@ export const styles = css`
     .card .s.big{font-size:22px}
     .card .seg{padding:2px}
     .card .seg button{height:24px;padding:0 9px;font-size:9px}
-    .card.media{padding:var(--cp) var(--cp) 44px}
-    .card.media .prog{margin-top:6px}   /* keeps clear of the buttons below */
+    .card.media{
+      grid-template-areas:"i c" "n n" "s s" "l l";
+      grid-template-rows:max-content max-content max-content minmax(0,1fr);
+      padding:var(--cp) var(--cp) 38px;
+    }
+    .card.media .n{display:block;white-space:nowrap;text-overflow:ellipsis}
+    .card.media .prog{margin-top:4px}
     .card.appart .appi{display:none !important}
     .card.appart::before{left:0;box-shadow:none;background:rgba(20,20,24,.35)}
     .card.art::before{left:0;box-shadow:none;background:rgba(20,20,24,.5)}
-    .card.media .ctl{left:var(--cp);right:var(--cp);bottom:10px;gap:4px}
-    .card.media .ctl button{height:30px}
+    .card.media .ctl{left:var(--cp);right:var(--cp);bottom:8px;gap:4px}
+    .card.media .ctl button{height:28px}
     .card .slider{height:6px}
     .card.vs{padding-right:calc(var(--cp) + 20px)}
     .card.vs .c{right:calc(var(--cp) + 20px)}
@@ -877,6 +882,16 @@ export const styles = css`
     .card.scenes .s button{height:40px}
     .card.scenes .s button small{display:none}
     .card.group .gtiles button{height:40px}
+    .card.group.tiles.lane{
+      grid-template-areas:"i c" "n n" "s s" "l l";
+      grid-template-rows:max-content max-content minmax(0,1fr) 28px;
+      padding-bottom:8px;
+    }
+    .card.group.tiles.lane .n{display:block;white-space:nowrap;text-overflow:ellipsis}
+    .card.group.tiles.lane .lbl{height:28px}
+    .card.group.tiles.lane .lbl.steps button{height:28px}
+    .card.group.lane .gtiles{margin:0}
+    .card.group.lane .gtiles button{height:30px}
     .card.group .gtiles button small{display:none}
     .card.group .glist{gap:3px;margin-top:4px}
     .card.group .glist div{font-size:11px}
