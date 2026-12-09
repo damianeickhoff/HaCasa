@@ -94,7 +94,7 @@ Artwork as the card background, title and artist, and previous / play-pause / ne
 </figure>
 </div>
 
-The current temperature big, the name below it, and a rail on the right to drag the target up and down (the knob shows the target). Under the name: the target, plus one extra item you pick under **Bottom line** in the card settings: humidity or the active preset (automatic), the time spent heating today, the outside temperature (from the weather entity), or nothing. On phones only that extra item is shown, at the bottom. HVAC modes sit in a row at the bottom. The popup lists every room's temperature.
+The current temperature big, the name below it, and a rail on the right to drag the target up and down (the knob shows the target). Under the name: the target, plus one extra item you pick under **Bottom line** in the card settings: humidity or the active preset (automatic), the time spent heating today, the outside temperature (from the weather entity), or nothing. On phones only that extra item is shown, at the bottom. HVAC modes sit in one row. Use **Visible modes** in the card settings to choose which buttons appear on the card. The detail popup keeps all available modes and shows fan speed, vertical swing and horizontal swing when the device supports them. Use **Room temperature** to show a separate temperature sensor on the card and in the popup. The climate entity still controls the setpoint, and its own reading is used when the selected sensor has no value.
 
 ## Covers and fans
 
