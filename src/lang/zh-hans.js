@@ -1441,4 +1441,5 @@ export default {
   "Achtergrond": "背景",
   "pad of URL, bv. /local/images/rooms/avond.jpg": "路径或 URL，例如 /local/images/rooms/evening.jpg",
   "+ tijdstip": "+ 时间",
+  "Luchtkwaliteit buiten": "室外空气质量",
 };

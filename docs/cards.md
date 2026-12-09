@@ -109,7 +109,7 @@ The current temperature big, the name below it, and a rail on the right to drag 
 </figure>
 </div>
 
-- **Covers**: up and down buttons; covers with a position get the vertical bar.
+- **Covers**: up, stop and down buttons; covers with a position also get the vertical bar. In the card's ⋯ settings, *Controls* keeps only the buttons or only the bar.
 - **Fans**: vertical bar for speed, presets and oscillation in the popup.
 
 ## Locks, vacuums and humidifiers
@@ -204,11 +204,21 @@ Seven more cards can sit on the home view. Security and Household appear by them
 
 **Air quality** is a room card: a room with a CO₂, VOC, fine dust (PM2.5 / PM10), AQI, NO₂ or ozone sensor gets one, with up to four readings rated good / so-so / poor, a one-line advice ("CO₂ is high: open a window") and the humidity. It can be placed on the home view too through *Add card → Air quality*.
 
+## All shut?, All covers and Lights
+
+Three home view cards you can add with *Add card*, or that come by themselves with **Home page follows the situation** (Settings → Home page):
+
+- **All shut?** lists what is still on or open: lights, doors and windows, covers, media and running appliances. One button switches the lights and media off. You can leave single items out.
+- **All covers** moves every cover up, stops them or moves them down.
+- **Lights** shows how many lights are on, and switches them all off.
+
+With the situation on, the home view puts first what matters now: the weather, agenda and waste in the morning; covers, lights and scenes in the evening; *All shut?* and security at night; security and energy when nobody is home. At night the photo dims and only *All shut?*, security, the climate and cameras stay, plus cards you set to show at night in their ⋯ settings.
+
 ## Groups
 
 A group combines several lights, or several switches, plugs and fans, into one card, placed in a room or on the home view (*Add card → Group*). A group is either a **light group** or a **plug group**; the kind decides which entities you can pick as members.
 
-Three styles: *tiles* shows a chip per member that toggles that one; *list* shows the members as rows; *counter* shows how many are on as a big number with a progress line and the names of the lit members under it.
+Three styles: *tiles* shows a chip per member that toggles that one (with more members the row scrolls sideways, and *Tile size* S, M or L sets how big they are); *list* shows the members as rows; *counter* shows how many are on as a big number with a progress line and the names of the lit members under it.
 
 A light group gets the light card's bottom line: **Bottom** in the card's ⋯ settings offers *brightness steps* and *colours* (colour dots or warm / neutral / cool white, depending on what the members support), and a tap sends that to every light in the group. Groups also take the tap and hold behaviour and up to three action buttons like any other card; an action button without an `entity_id` targets all members.
 

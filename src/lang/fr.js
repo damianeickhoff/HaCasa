@@ -1424,4 +1424,5 @@ export default {
   "Achtergrond": "Arrière-plan",
   "pad of URL, bv. /local/images/rooms/avond.jpg": "chemin ou URL, ex. /local/images/rooms/soir.jpg",
   "+ tijdstip": "+ heure",
+  "Luchtkwaliteit buiten": "Qualité de l'air extérieur",
 };

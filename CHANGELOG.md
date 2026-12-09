@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Weather warnings and pollen.** An official warning (KNMI through NL Weather, or DWD) leads the line under the greeting and sits at the top of the weather popup. The popup also shows pollen (DWD Pollenflug, Kleenex Pollenradar), UV and outdoor air quality when you have them. From coasting24's fork; Kleenex and KNMI thanks to MartijnThomas.
+- **A home page that follows the situation.** Turn on *Home page follows the situation* under Settings → Home page: mornings put the weather, agenda and waste first, evenings the covers, lights and scenes, nights *All shut?* and security, and when nobody is home security and energy. At night the photo dims and only a few cards stay. New cards: *All shut?*, *All covers* and *Lights*. From coasting24's fork.
+- **Header readings (#268).** Air quality, or any sensor outside limits you set, next to the temperature in a page's header. Thanks MartijnThomas!
+- **Covers** get up, stop and down buttons, together with the slider for covers that report a position, and show in rooms by default. From coasting24's fork.
+- **Group cards** scroll to every member, have tile sizes S, M and L, and use the icons you picked for the members. From coasting24's fork.
+- **Unreachable devices** are one line per device (a TV's dozen sensors no longer fill the list), and on the System page you can hide one. From coasting24's fork.
+- **Waste pickups no longer show twice** in the line under the greeting: waste calendars are left out of the agenda line, and you can choose which calendars it uses. From coasting24's fork.
+
 ## 3.2.0-beta.8 (beta)
 
 - **Media library (#286).** Recently added movies and series from Plex, Jellyfin or Emby as a home card and a page of its own, with filters, search and playing on your devices. Settings → Media. Thanks coasting24!

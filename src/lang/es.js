@@ -305,4 +305,5 @@ export default {
   "Achtergrond": "Fondo",
   "pad of URL, bv. /local/images/rooms/avond.jpg": "ruta o URL, p. ej. /local/images/rooms/noche.jpg",
   "+ tijdstip": "+ hora",
+  "Luchtkwaliteit buiten": "Calidad del aire exterior",
 };
