@@ -1,5 +1,6 @@
 // HaCasa Nova: a Home Assistant custom panel (panel_custom) that builds a home view and one
 // page per area, straight from the area/device/entity registries.
+import { loadCalendarColors } from "./calendar.js";
 import { t, locale, setLang, setTimeFormat, pickLang, inText, timeOpts, hourLabel } from "./i18n.js";
 import { setPlugTimer } from "./plugtimer.js";
 import { LitElement, html, nothing } from "lit";
@@ -248,7 +249,16 @@ class HacasaNova extends LitElement {
     return run;
   }
   showToast(msg, ms = 4000, cls = "") { this.toast = msg; this.toastCls = cls; this.toastOut = false; clearTimeout(this._toastT); clearTimeout(this._toastT2); this._toastT = setTimeout(() => { this.toastOut = true; this.requestUpdate(); this._toastT2 = setTimeout(() => { this.toast = null; }, 260); }, ms); }
-  openPopup(pop) { this.popup = pop; }
+  openPopup(pop) {
+    if (pop.type === "agenda" && this.popup?.type !== "agenda") {
+      const request = loadCalendarColors(this.hass);
+      pop = { ...pop, calendarColorRequest: request };
+      request.then(calendarColors => {
+        if (this.popup?.calendarColorRequest === request) this.popup = { ...this.popup, calendarColors };
+      });
+    }
+    this.popup = pop;
+  }
   /** open the icon picker over everything; `set` gets the chosen "mdi:…" (or undefined for no icon) */
   pickIcon(cur, set, ph) { this.iconPick = { cur, set, ph, q: "" }; this.updateComplete.then(() => this.shadowRoot?.querySelector(".ipick input")?.focus()); }
   /** navigate inside the panel: hash in card mode, history otherwise */

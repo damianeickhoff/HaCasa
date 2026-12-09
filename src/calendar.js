@@ -9,7 +9,22 @@ import { relTime } from "./util.js";
 const DAY = 86400000, HOUR_PX = 44;
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };   // by calendar date: a DST day is 23 or 25 h
 export const CAL_COLORS = ["#7db8ff", "#f2b63a", "#8fd16a", "#c58cff", "#f27a5c", "#5fd4c8", "#ff9ecf", "#d9c27a"];
-export const calColor = (home, cal) => CAL_COLORS[Math.max(0, (home?.calendars || []).indexOf(cal)) % CAL_COLORS.length];
+const THEME_COLORS = new Set("primary accent red pink purple deep-purple indigo blue light-blue cyan teal green light-green lime yellow amber orange deep-orange brown light-grey grey dark-grey blue-grey black white primary-text secondary-text disabled".split(" "));
+
+export async function loadCalendarColors(hass) {
+  try {
+    const entries = await hass.callWS({ type: "config/entity_registry/list" });
+    return new Map(entries.filter(entry => entry.entity_id.startsWith("calendar."))
+      .map(entry => [entry.entity_id, entry.options?.calendar?.color]));
+  } catch {
+    return new Map();
+  }
+}
+
+function calColor(assigned, fallback) {
+  if (THEME_COLORS.has(assigned)) return `var(--${assigned}-color, ${fallback})`;
+  return typeof assigned === "string" && CSS.supports("color", assigned) ? assigned : fallback;
+}
 const calName = (p, cal) => p.hass.states[cal]?.attributes.friendly_name || cal.replace(/^calendar\./, "").replace(/_/g, " ");
 const hm = d => d.toLocaleTimeString(locale(), timeOpts());
 const sod = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
@@ -39,6 +54,10 @@ export function calendarBody(p, pop) {
   const set = patch => p.openPopup({ ...pop, ...patch });
   const all = (p.events || []).filter(ev => !hide.has(ev.cal));
   const cals = home.calendars || [];
+  const colorIds = [...new Set([...cals, ...(p.events || []).map(ev => ev.cal)])].sort();
+  const colors = new Map(colorIds.map((id, i) => [
+    id, calColor(pop.calendarColors?.get(id), CAL_COLORS[i % CAL_COLORS.length]),
+  ]));
   // the days on screen
   const base = view === "week" ? monday(now) : sod(now);
   const first = addDays(base, off * (view === "day" ? 1 : 7));
@@ -49,7 +68,7 @@ export function calendarBody(p, pop) {
   const onDay = (d, list) => list.filter(ev => ev.start < addDays(d, 1) && ev.end > d);
   const sel = pop.sel ? all.find(ev => evKey(ev) === pop.sel) : null;
   const pick = ev => set({ sel: pop.sel === evKey(ev) ? null : evKey(ev) });
-  const color = ev => calColor(home, ev.cal);
+  const color = ev => colors.get(ev.cal);
   const chip = (ev, cls = "") => html`<div class=${`cev ${cls} ${pop.sel === evKey(ev) ? "sel" : ""} ${ev.start <= now && ev.end > now ? "now" : ""}`} style=${`--c:${color(ev)}`} @click=${e => { e.stopPropagation(); pick(ev); }}>${ev.summary}${isAllDay(ev) ? nothing : html`<small>${hm(ev.start)}${ev.location ? " · " + ev.location : ""}</small>`}</div>`;
 
   /* ---------- toolbar: ‹ today ›, the range, the view ---------- */
@@ -101,7 +120,7 @@ export function calendarBody(p, pop) {
     ${sel ? html`<div class="csh">${t("Afspraak")}</div><div class="cdet" style=${`--c:${color(sel)}`}><b>${sel.summary}</b><div>${whenText(sel)}</div>${sel.location ? html`<div><ha-icon icon="mdi:map-marker-outline"></ha-icon>${sel.location}</div>` : nothing}${sel.description ? html`<p>${sel.description}</p>` : nothing}<small>${calName(p, sel.cal)}${sel.start > now ? ` · ${t("over {t}", { t: untilText(sel.start) })}` : sel.end > now ? ` · ${t("tot {t}", { t: hm(sel.end) })}` : ""}</small></div>` : nothing}
     ${current.length ? html`<div class="csh">${t("Nu")}</div>${current.map(ev => chip(ev, "side"))}` : nothing}
     ${next.length ? html`<div class="csh">${t("Hierna")}</div>${next.map(ev => html`<div class=${`cev side ${pop.sel === evKey(ev) ? "sel" : ""}`} style=${`--c:${color(ev)}`} @click=${() => pick(ev)}>${ev.summary}<small>${whenText(ev)}</small></div>`)}` : nothing}
-    ${cals.length > 1 ? html`<div class="csh">${t("Agenda's")}</div><div class="chips ccal">${cals.map(c => html`<button class=${hide.has(c) ? "" : "on"} style=${`--c:${calColor(home, c)}`} @click=${() => set({ hide: hide.has(c) ? [...hide].filter(x => x !== c) : [...hide, c] })}><i></i>${calName(p, c)}</button>`)}</div>` : nothing}
+    ${cals.length > 1 ? html`<div class="csh">${t("Agenda's")}</div><div class="chips ccal">${cals.map(c => html`<button class=${hide.has(c) ? "" : "on"} style=${`--c:${colors.get(c)}`} @click=${() => set({ hide: hide.has(c) ? [...hide].filter(x => x !== c) : [...hide, c] })}><i></i>${calName(p, c)}</button>`)}</div>` : nothing}
   </div>`;
 
   return html`${bar}<div class=${classMap({ cwrap: true, agenda: view === "agenda" })}>${grid}${list}${side}</div>`;
@@ -137,16 +156,16 @@ export const calendarStyles = `
   .popup .cslot{position:absolute}
   .popup .cnow{position:absolute;left:0;right:0;height:1px;background:var(--accent);z-index:3;pointer-events:none}
   .popup .cnow::before{content:"";position:absolute;left:-3px;top:-3px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
-  .popup .cev{height:100%;border-radius:5px;padding:4px 6px;font-size:11px;font-weight:700;line-height:1.25;overflow:hidden;border-left:3px solid var(--c);background:color-mix(in srgb,var(--c) 28%,rgba(0,0,0,.35));color:#fff;cursor:pointer;white-space:nowrap;text-overflow:ellipsis}
+  .popup .cev{height:100%;border-radius:5px;padding:4px 6px;font-size:11px;font-weight:700;line-height:1.25;overflow:hidden;border-left:3px solid var(--c);background:color-mix(in srgb,var(--c) 30%,#222);color:#fff;cursor:pointer;white-space:nowrap;text-overflow:ellipsis}
   .popup .cev small{display:block;font-weight:500;opacity:.75;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .popup .cev.ad{height:auto;padding:3px 6px;font-size:10px}
   .popup .cev.now{outline:1.5px solid rgba(255,255,255,.85)}
-  .popup .cev.sel{background:color-mix(in srgb,var(--c) 55%,rgba(0,0,0,.2))}
+  .popup .cev.sel{background:color-mix(in srgb,var(--c) 40%,#222)}
   .popup .cev.side{height:auto;white-space:normal;margin-top:4px;padding:8px 10px;font-size:12px}
   .popup .cside{min-width:0}
   .popup .csh{font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:var(--fg-3);font-weight:700;margin:12px 0 2px}
   .popup .csh:first-child{margin-top:0}
-  .popup .cdet{border-radius:var(--r-sm);border-left:3px solid var(--c);background:rgba(255,255,255,.08);padding:12px 14px;font-size:13px;font-weight:500;color:var(--fg-2);display:flex;flex-direction:column;gap:5px}
+  .popup .cdet{border-radius:var(--r-sm);border-left:3px solid var(--c);background:color-mix(in srgb,var(--c) 18%,#222);padding:12px 14px;font-size:13px;font-weight:500;color:var(--fg-2);display:flex;flex-direction:column;gap:5px}
   .popup .cdet b{font-size:15px;color:#fff;font-weight:700}
   .popup .cdet div{display:flex;align-items:center;gap:6px}
   .popup .cdet ha-icon{--mdc-icon-size:15px;opacity:.7}
@@ -159,12 +178,12 @@ export const calendarStyles = `
   .popup .cdh{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--fg-2);margin:12px 2px 4px}
   .popup .cdh:first-child{margin-top:0}
   .popup .cdh small{font-size:11px;letter-spacing:0;text-transform:none;font-weight:500;color:var(--fg-3)}
-  .popup .crow{display:grid;grid-template-columns:4px 56px 1fr;gap:12px;align-items:center;padding:10px 12px;border-radius:var(--r-sm);background:rgba(255,255,255,.08);border:1px solid var(--line);font-size:14px;font-weight:600;cursor:pointer}
+  .popup .crow{display:grid;grid-template-columns:4px 56px 1fr;gap:12px;align-items:center;padding:10px 12px;border-radius:var(--r-sm);background:color-mix(in srgb,var(--c) 18%,#222);border:1px solid var(--line);font-size:14px;font-weight:600;cursor:pointer}
   .popup .crow i{display:block;width:4px;height:100%;min-height:28px;border-radius:2px;background:var(--c)}
   .popup .crow .tm{font-size:12px;font-weight:700;color:var(--fg-2)}
   .popup .crow small{display:block;font-size:11px;font-weight:500;opacity:.65;margin-top:1px}
-  .popup .crow.now{background:rgba(255,255,255,.18)}
-  .popup .crow.sel{border-color:var(--line-on);background:rgba(255,255,255,.22)}
+  .popup .crow.now{background:color-mix(in srgb,var(--c) 30%,#222)}
+  .popup .crow.sel{border-color:var(--line-on);background:color-mix(in srgb,var(--c) 40%,#222)}
   @media (max-width:900px){
     .popup .cwrap,.popup .cwrap.agenda{grid-template-columns:1fr;gap:12px}
     .popup .cwgrid{--tw:28px}

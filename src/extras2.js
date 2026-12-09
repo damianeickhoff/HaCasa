@@ -34,9 +34,14 @@ export const eventTime = ev => {
   const endsToday = ev.end < new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
   return t("tot {t}", { t: endsToday ? ev.end.toLocaleTimeString(locale(), timeOpts()) : ev.end.toLocaleDateString(locale(), { weekday: "short" }).replace(".", "") });
 };
-export const eventWhen = ev => {
-  const k = eventDay(ev), day = k === 0 ? t("Vandaag") : k === 1 ? t("Morgen") : ev.start.toLocaleDateString(locale(), { weekday: "long" });
-  return `${day} · ${eventTime(ev)}`;
+export const eventWhen = (ev, compact = false) => {
+  const days = eventDay(ev);
+  const time = eventTime(ev);
+  if (compact && days <= 0) return time;
+  const day = days === 0 ? t("Vandaag") : days === 1 ? t("Morgen")
+    : days < 7 ? ev.start.toLocaleDateString(locale(), { weekday: compact ? "short" : "long" })
+    : ev.start.toLocaleDateString(locale(), { day: "numeric", month: "short" });
+  return compact ? `${day.replace(/\.$/, "")} ${time}` : `${day} · ${time}`;
 };
 export const nextEvent = events => events.find(ev => ev.end > new Date()) || null;
 
