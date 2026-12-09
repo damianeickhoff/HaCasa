@@ -169,6 +169,7 @@ export const CARD_TYPES = [
   { id: "timers", group: "panel", label: "Timers", sub: "timer-helpers met aftelling", icon: "mdi:timer-outline", key: "timers" },
   { id: "ev", group: "panel", label: "Auto", sub: "accu, bereik, laden", icon: "mdi:car-electric-outline", key: "ev" },
   { id: "solar", group: "panel", label: "Zon", sub: "opwek nu en vandaag", icon: "mdi:solar-power-variant-outline", key: "solar" },
+  { id: "medialib", group: "panel", label: "Nieuw in de mediatheek", sub: "recent toegevoegde films en series", icon: "mdi:movie-open-outline", key: "medialib" },
   { id: "garden", group: "panel", label: "Tuin", sub: "sproeizones", icon: "mdi:sprinkler-variant", key: "garden" },
   { id: "air", group: "panel", label: "Luchtkwaliteit", sub: "CO₂, fijnstof, vocht van een ruimte", icon: "mdi:air-filter", roomKey: "air" },
   { id: "scenes", group: "panel", label: "Scènes", sub: "scèneknoppen van een ruimte", icon: "mdi:palette-outline", roomKey: "scenes" },
@@ -200,6 +201,7 @@ export function addPopup(p, pop) {
     if (have.has(k)) { p.showToast(t("Deze kaart staat al op deze pagina")); return; }
     const exists = isHome ? homeCards(p, p.home, true).some(c => c.key === k) : (p.roomCards(room, true).some(c => c.key === k) || !!findCard(p, k, key));
     if (!exists && ["ev", "garden"].includes(k)) { p.popup = null; setTimeout(() => p.openCardForm(k), 50); return; }   // set up right here; the card appears once its entities are chosen
+    if (!exists && k === "medialib") { p.showToast(t("Deze kaart is nog niet ingesteld: zie Instellingen → Media")); return; }   // no media source found yet
     if (!exists) { p.showToast(t("Deze kaart is nog niet ingesteld: zie Instellingen → Startpagina")); return; }
     await addKey(p, key, k);
   };

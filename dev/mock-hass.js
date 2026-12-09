@@ -179,6 +179,14 @@ export function makeHass(onChange) {
   add("sensor.p1_power", null, "412", { friendly_name: "Power", unit_of_measurement: "W" });
   add("sensor.p1_energy_today", null, "6.8", { unit_of_measurement: "kWh" });
   add("automation.night_mode", null, "unavailable", { friendly_name: "Night mode" });
+  // the media library (integrations/medialib.js): a sensor in the Upcoming Media Card format with invented titles; the first
+  // entry holds the card defaults, posters and backdrops are drawn SVGs
+  { const art = (txt, hue, w, h) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${w} ${h}'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='hsl(${hue},55%,42%)'/><stop offset='1' stop-color='hsl(${hue + 50},60%,16%)'/></linearGradient></defs><rect width='${w}' height='${h}' fill='url(#g)'/><text x='50%' y='54%' font-family='sans-serif' font-size='${w / 9}' fill='rgba(255,255,255,.8)' text-anchor='middle'>${txt}</text></svg>`);
+    const titles = [["The Lighthouse Keeper", 2026, "Drama, Mystery", 118, 7.4], ["Paper Satellites", 2025, "Science Fiction", 131, 7.9], ["Slow Weather", 2026, "Comedy", 96, 6.8],
+      ["Northern Lines", 2024, "Thriller", 109, 7.1], ["Glasshouse", 2025, "Drama", 124, 8.2], ["Harbour Lights", 2026, "Animation, Family", 88, 7.6]];
+    const data = [{ title_default: "$title", line1_default: "$release" }, ...titles.map(([title, release, genres, runtime, rating], i) => ({ title, release, genres, runtime, rating,
+      summary: "An invented film for the dev preview.", poster: art(title.split(" ").pop(), i * 55, 300, 450), fanart: art("", i * 55 + 20, 1600, 900) }))];
+    add("sensor.mock_recently_added_movies", null, String(titles.length), { friendly_name: "Recently added movies", data }); }
 
   const todoItems = [{ uid: "1", summary: "Milk", status: "needs_action" }, { uid: "2", summary: "Coffee beans", status: "needs_action" }, { uid: "3", summary: "Bread", status: "completed" }, { uid: "4", summary: "Olive oil", status: "needs_action" }, { uid: "5", summary: "Apples", status: "needs_action" }];
   const bumpTodo = () => { states["todo.shopping_list"] = { ...states["todo.shopping_list"], state: String(todoItems.filter(x => x.status !== "completed").length), last_updated: now() }; };
