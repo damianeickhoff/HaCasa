@@ -366,6 +366,8 @@ export function renderPopup(p, pop) {
         ${pop.history === undefined || pop.history === null && !pop.loaded ? html`<div class="skel" aria-label=${t("Laden…")}><i class="tl"></i></div>` : timeline(pop.history, pop.kind)}`);
     }
     case "agenda": return agendaPopup(p, pop, UI());
+    case "birthdays": return wrap(t("Verjaardagen"), (p.birthdayEvents || []).find(ev => ev.end > new Date())?.summary || t("Niets gepland"), "", html`
+      <ul>${(p.birthdayEvents || []).filter(ev => ev.end > new Date()).map(ev => li("mdi:cake-variant-outline", ev.summary, eventDate(ev)))}</ul>`);
     case "appliance": {
       const a = pop.a, cfg = (p.config.cards || {})[a.id] || {}, thr = cfg.threshold ?? 5;
       const st = applianceState(hass, a, thr), sw = a.switch ? hass.states[a.switch.id] : null, title = cfg.name || (hass.devices?.[a.device]?.name_by_user || hass.devices?.[a.device]?.name || t("Apparaat"));

@@ -1,3 +1,4 @@
+import { birthdayDays } from "./extras2.js";
 // Settings page: edits a draft of the config and stores it per user with Home Assistant's
 // frontend user-data storage (frontend/set_user_data). config.json stays the base; user data overrides it.
 // The page is split into tabs (left) so each topic stays small.
@@ -232,6 +233,11 @@ export function renderSettings(p) {
 
     agenda: html`
       ${sec(t("Agenda"), t("kaart + regel in de meldingen"), html`${calendars.length ? chips(calendars, d.home?.calendars || null, calendars.map(c => c.entity_id), l => setHome("calendars", l)) : html`<small>${t("Geen agenda's gevonden")}</small>`}`)}
+      ${sec(t("Verjaardagen"), t("De kaart verschijnt zodra er een verjaardag in de gekozen periode valt."), html`
+        ${calendars.length ? chips(calendars, d.home?.birthdays?.calendars || [], calendars.map(c => c.entity_id),
+          ids => setHome("birthdays", { ...d.home?.birthdays, calendars: ids })) : html`<small>${t("Geen agenda's gevonden")}</small>`}
+        ${field(t("Dagen vooruit"), html`<input type="number" min="0" max="365" step="1" .value=${String(birthdayDays(d.home?.birthdays?.days))}
+          @change=${e => { const days = birthdayDays(e.target.value === "" ? null : e.target.value); e.target.value = String(days); setHome("birthdays", { ...d.home?.birthdays, days }); }}>`, t("0 toont alleen vandaag"))}`)}
       ${sec(t("Afval"), t("Afvalbeheer-sensoren"), html`
         ${waste.map((w, i) => html`<div class="row">${select(hass, "sensor", w.entity, v => setWaste(i, "entity", v), { empty: t("kies sensor") })}${text(w.label, v => setWaste(i, "label", v), "label")}<button @click=${() => setHome("waste", waste.filter((_, j) => j !== i))}>×</button></div>`)}
         <button class="add" @click=${() => setHome("waste", [...waste, { entity: null, label: "" }])}>${t("+ afvalstroom")}</button>`)}`,

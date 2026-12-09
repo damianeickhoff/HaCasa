@@ -26,6 +26,10 @@ export default {
   "Knoppen in het voorbeeld voeren geen acties uit.": "Preview buttons do not run actions.",
   "Laat Actie leeg voor de standaardactie: een lamp of schakelaar schakelen, een script starten of een automatisering uitvoeren.": "Leave Action blank to use the default: toggle a light or switch, start a script, or run an automation.",
   "Actiekaart": "Actions card", "knoppen voor apparaten, scripts en automatiseringen": "buttons for devices, scripts and automations",
+  "Verjaardagen": "Birthdays",
+  "De kaart verschijnt zodra er een verjaardag in de gekozen periode valt.": "The card appears when a birthday falls within the selected period.",
+  "Dagen vooruit": "Days ahead",
+  "0 toont alleen vandaag": "0 shows today only",
   // states and short words
   "Aan": "On", "Uit": "Off", "Open": "Open", "Dicht": "Closed", "Onbereikbaar": "Unavailable", "Onreachable": "Unavailable", "Offline": "Offline", "Live": "Live",
   "Alles dicht": "All closed", "Alles uit": "All off", "Alles aan": "All on", "Alle lampen uit": "All lights off", "Alle lampen zijn al uit": "All lights are already off",
