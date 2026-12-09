@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.2.0-beta.9 (beta)
 
 - **Weather warnings and pollen.** An official warning (KNMI through NL Weather, or DWD) leads the line under the greeting and sits at the top of the weather popup. The popup also shows pollen (DWD Pollenflug, Kleenex Pollenradar), UV and outdoor air quality when you have them. From coasting24's fork; Kleenex and KNMI thanks to MartijnThomas.
 - **A home page that follows the situation.** Turn on *Home page follows the situation* under Settings → Home page: mornings put the weather, agenda and waste first, evenings the covers, lights and scenes, nights *All shut?* and security, and when nobody is home security and energy. At night the photo dims and only a few cards stay. New cards: *All shut?*, *All covers* and *Lights*. From coasting24's fork.
