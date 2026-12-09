@@ -1,6 +1,6 @@
-import { ACTION_CARD_PREFIX } from "./action-card.js";
 // HaCasa Nova: a Home Assistant custom panel (panel_custom) that builds a home view and one
 // page per area, straight from the area/device/entity registries.
+import { ACTION_CARD_PREFIX } from "./action-card.js";
 import { loadCalendarColors } from "./calendar.js";
 import { blurredBg } from "./perf.js";
 import { t, locale, setLang, setTimeFormat, pickLang, inText, timeOpts, hourLabel } from "./i18n.js";
@@ -284,7 +284,9 @@ class HacasaNova extends LitElement {
   showToast(msg, ms = 4000, cls = "") { this.toast = msg; this.toastCls = cls; this.toastOut = false; clearTimeout(this._toastT); clearTimeout(this._toastT2); this._toastT = setTimeout(() => { this.toastOut = true; this.requestUpdate(); this._toastT2 = setTimeout(() => { this.toast = null; }, 260); }, ms); }
   openPopup(pop) {
     if (pop.type === "agenda" && this.popup?.type !== "agenda") {
-      const request = loadCalendarColors(this.hass);
+      // the colours come from the entity registry (one big list): fetched once, again after 10 minutes
+      if (!this._calColors || Date.now() - this._calColors.at > 10 * 60000) this._calColors = { at: Date.now(), request: loadCalendarColors(this.hass) };
+      const request = this._calColors.request;
       pop = { ...pop, calendarColorRequest: request };
       request.then(calendarColors => {
         if (this.popup?.calendarColorRequest === request) this.popup = { ...this.popup, calendarColors };

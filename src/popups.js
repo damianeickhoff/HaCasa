@@ -1,5 +1,5 @@
-import { airflowControls } from "./climate-airflow.js";
 // Popup renderers. `pop` is the panel's open popup descriptor {type, ...}; `p` the panel.
+import { airflowControls } from "./climate-airflow.js";
 import { t, locale, timeOpts } from "./i18n.js";
 import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
@@ -343,7 +343,7 @@ export function renderPopup(p, pop) {
       const title = cardCfg(p, pop.s.entity_id).name || s?.attributes.friendly_name || pop.s.attributes.friendly_name || t("Verwarming");
       if (unavailable(s)) return wrap(title, t("Onbereikbaar"), "", nothing);
       const call = (svc, data) => p.call("climate", svc, { entity_id: s.entity_id, ...data });
-      const presets = s.attributes.preset_modes || [];
+      const presets = s.attributes.preset_modes || [], rooms = p.rooms.filter(r => r.temp != null);   // every room's temperature, as before #271
       return wrap(title, "", "", html`
         ${climateCard(p, s, title, true)}
         ${airflowControls(p, s)}
@@ -353,7 +353,8 @@ export function renderPopup(p, pop) {
               <option value="" disabled .selected=${!presets.includes(s.attributes.preset_mode)}>—</option>
               ${presets.map(m => html`<option value=${m} .selected=${s.attributes.preset_mode === m}>${m}</option>`)}
             </select></label>
-        </div>` : nothing}`, "climate-popup");
+        </div>` : nothing}
+        ${rooms.length ? html`<ul>${rooms.map(r => li("mdi:thermometer", r.name, `${r.temp.toFixed(1)}°`, { svg: "heating", onclick: () => p.go(r) }))}</ul>` : nothing}`, "climate-popup");
     }
     case "sensor": {
       const s = hass.states[pop.e.id], on = isOn(s);
