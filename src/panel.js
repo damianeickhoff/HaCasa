@@ -223,8 +223,6 @@ class HacasaNova extends LitElement {
     if (this.settings && (!this.draft || (this._draftEarly && this.userConfig !== undefined))) { this.draft = JSON.parse(JSON.stringify(this.config)); this._draftEarly = this.userConfig === undefined; }
     if (!this.settings) this.draft = null;
     this.room = !pg && segs[0] !== "-" ? roomAt(segs[0]) || null : null;
-    const bg = this.settings || this.page ? "" : this.bgUrl(this.room);   // Meer pages: plain background, no photo
-    if (bg !== this._bg) { if (this._bg && this._bgCache?.get(this._bg) !== false) { this._prevBg = this._bg; clearTimeout(this._bgT); this._bgT = setTimeout(() => { this._prevBg = null; this.requestUpdate(); }, 500); } this._bg = bg; }
     if (this.popup?.type === "weather" && !this.popup.forecast && !this.popup.loading) this.loadForecast();
     const key = this.settings ? "settings" : this.page || (this.room ? this.room.id : "home");
     if (this._viewKey && key !== this._viewKey) ghost(this, ".title,.strip,.sfade,.page,.empty", "view-out", 240);
@@ -392,6 +390,13 @@ class HacasaNova extends LitElement {
     c.set(url, true); const im = new Image();
     im.onerror = () => { c.set(url, false); missed.set(key, Date.now()); try { sessionStorage.setItem("hcn:bgmiss", JSON.stringify(Object.fromEntries(missed))); } catch {} this.requestUpdate(); };
     im.src = url; return true;
+  }
+  /** true once the photo is downloaded and decoded: until then the old background stays, so a big photo never paints in
+      from top to bottom while it is still loading; the new one then fades in over the old */
+  bgReady(url) {
+    const c = this._bgReady || (this._bgReady = new Map()); if (c.get(url)) return true;
+    if (!c.has(url)) { c.set(url, false); const im = new Image(), done = () => { c.set(url, true); this.requestUpdate(); }; im.src = url; (im.decode ? im.decode() : Promise.reject()).then(done, () => im.complete ? done() : (im.onload = im.onerror = done)); }
+    return false;
   }
   /** photo for a room (or home): the first candidate path that loads, trying .jpg/.jpeg/.png/.webp for each */
   bgUrl(room) {
@@ -566,13 +571,17 @@ class HacasaNova extends LitElement {
     const room = this.room, h = this.home;
     const isPage = this.settings || this.page;
     const bg = isPage ? "" : this.bgUrl(room);
+    // a photo shows only once it is ready (bgReady); meanwhile the last shown background holds. The switch fades the new one
+    // in over the old (.bg.out, gone after the fade)
+    const ready = !bg || !this.bgOk(bg) || this.bgReady(bg), hold = !ready && this._shownBg ? this._shownBg : null;
+    if (ready && bg !== this._shownBg) { if (this._shownBg && this.bgOk(this._shownBg)) { this._prevBg = this._shownBg; clearTimeout(this._bgT); this._bgT = setTimeout(() => { this._prevBg = null; this.requestUpdate(); }, 500); } this._shownBg = bg; }
     const alarm = h.alarm, armed = alarm && alarm.state !== "disarmed" && !unavailable(alarm);
     const alarmLbl = alarm ? ({ disarmed: t("Uit"), armed_home: t("Thuis"), armed_away: t("Weg"), armed_night: t("Nacht"), armed_vacation: t("Vakantie"), arming: t("Inschakelen"), pending: t("Wachten"), triggered: t("Alarm"), unavailable: "?" }[alarm.state] || alarm.state) : null;
     const alarmCls = alarm ? ({ disarmed: "off", armed_home: "home", arming: "arming", pending: "arming", triggered: "triggered", unavailable: "off" }[alarm.state] || "armed") : "";
     const phone = matchMedia("(max-width:900px)").matches;
     return html`${wxDefs}
-      ${this._prevBg ? html`<div class="bg out" style="--bg:url(&quot;${this._prevBg}&quot;)"></div>` : nothing}
-      ${keyed(bg || "plain", isPage ? html`<div class="bg plain"></div>` : html`<div class=${classMap({ bg: true, grad: !this.bgOk(bg) })} style=${this.bgStyle(bg, room?.slug)}></div>`)}
+      ${hold ? html`<div class="bg out" style="--bg:url(&quot;${hold}&quot;)"></div>` : this._prevBg ? html`<div class="bg out" style="--bg:url(&quot;${this._prevBg}&quot;)"></div>` : nothing}
+      ${!ready ? nothing : keyed(bg || "plain", isPage ? html`<div class="bg plain"></div>` : html`<div class=${classMap({ bg: true, grad: !this.bgOk(bg) })} style=${this.bgStyle(bg, room?.slug)}></div>`)}
       <nav class=${classMap({ nav: true, open: this.drawer, srch: !!this.searchOpen, topnav: this.config.phoneNav === "top" })}>
         <a class="logo" @click=${() => this.go(null)}><span class="mark"><img class="ico logo" src=${icon("hacasa")} alt="HaCasa"></span>${brandTitle(this.config.title || t("Thuis") + ".")}</a>
         ${this.renderLinks(room, isPage)}

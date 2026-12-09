@@ -114,13 +114,13 @@ function system(p) {
   const st = p.hass.states, hc = p.hass.config || {}, more = id => () => p.moreInfo(id);
   const S = Object.values(st).filter(s => domain(s.entity_id) === "sensor" && !unavailable(s));
   const pick = re => S.filter(s => re.test(s.entity_id) || re.test(s.attributes.friendly_name || ""));
-  const pct = s => s.attributes.unit_of_measurement === "%", val = s => `${s.state}${s.attributes.unit_of_measurement ? " " + s.attributes.unit_of_measurement : ""}`;
+  const pct = s => s.attributes.unit_of_measurement === "%", val = s => `${num(s.state) != null ? fmt(num(s.state)) : s.state}${s.attributes.unit_of_measurement ? " " + s.attributes.unit_of_measurement : ""}`;   // rounded, in the panel's locale
   const cpu = pick(/processor_use|cpu_percent|processor|cpu/i).filter(pct), temp = pick(/processor_temp|cpu_temp/i), load = pick(/load_1m|load_5m/i);
   const mem = pick(/memory_use_percent|memory_percent/i).filter(pct), memU = pick(/memory_use$|memory_used/i).filter(s => !pct(s)), swap = pick(/swap_use_percent|swap_percent/i);
   const disk = pick(/disk_use_percent|disk_percent/i).filter(pct), diskU = pick(/disk_use$|disk_used/i).filter(s => !pct(s)), diskF = pick(/disk_free/i);
-  const net = S.filter(s => s.attributes.device_class === "data_rate" || /throughput|network_in|network_out|download|upload|packets/i.test(s.entity_id));
+  const net = S.filter(s => num(s.state) != null && (s.attributes.device_class === "data_rate" || /throughput|network_in|network_out|download|upload|packets/i.test(s.entity_id)));   // numbers only: other integrations' "…_upload" sensors can hold text
   const { inS, outS } = pickNet(net); const ids = [inS, outS].filter(Boolean).map(s => s.entity_id); if (ids.length && (p._netKey !== ids.join() || Date.now() - (p._netAt || 0) > 60000)) p.loadNetHist(ids);
-  const boot = st["sensor.last_boot"] || st["sensor.uptime"] || S.find(s => /last_boot|uptime/i.test(s.entity_id));
+  const boot = [st["sensor.last_boot"], st["sensor.uptime"], ...S.filter(s => /last_boot|uptime/i.test(s.entity_id))].find(s => s && s.attributes.device_class === "timestamp" && !isNaN(new Date(s.state)));   // a point in time: a device's uptime in seconds gave "Invalid Date"
   const autos = Object.values(st).filter(s => domain(s.entity_id) === "automation");
   if (p.sysInfo === undefined) p.loadSystem();
   const info = p.sysInfo || {}, host = info.host?.hostname ? info.host : null, core = info.core?.version ? info.core : null;
