@@ -122,6 +122,30 @@ function energy(p) {
       </div>` };
 }
 
+/** unreachable entities, one row per device (a TV's dozen sensors are one line), hideable for good (userConfig.offlineHidden,
+ *  device or entity ids). Returns the rows and the counts the page headers show; used by the system and the sensors page */
+function offlineRows(p, { skip = null, eye: withEye = true } = {}) {
+  const hidden = new Set(p.userConfig?.offlineHidden || []), showHidden = !!p._offShowHidden, open = p._offOpen || (p._offOpen = new Set());
+  const all = p.rooms.flatMap(r => r.ents.all.filter(e => isDown(e) && !e.reg.entity_category && !skip?.has(e.id)).map(e => ({ e, r })));
+  const groups = new Map();
+  for (const x of all) { const k = x.e.reg.device_id ? "device:" + x.e.reg.device_id : x.e.id; if (!groups.has(k)) groups.set(k, { k, r: x.r, ents: [] }); groups.get(k).ents.push(x.e); }
+  const list = [...groups.values()].map(g => ({ ...g, hid: hidden.has(g.k), since: g.ents.map(e => e.state?.last_changed).filter(Boolean).sort()[0],
+    name: g.k.startsWith("device:") && g.ents.length > 1 ? deviceName(p.hass, g.k.slice(7)) : name(p.hass, g.ents[0]) }))
+    .sort((a, b) => a.r.name.localeCompare(b.r.name) || a.name.localeCompare(b.name));
+  const vis = list.filter(g => !g.hid), hid = list.filter(g => g.hid);
+  const setHidden = (k, on) => { const next = on ? [...hidden, k] : [...hidden].filter(x => x !== k); p.saveUser({ offlineHidden: next.length ? next : undefined }); };
+  const eye = g => html`<button class="ohide" title=${g.hid ? t("Tonen") : t("Verbergen")} @click=${ev => { ev.stopPropagation(); setHidden(g.k, !g.hid); }}><ha-icon icon=${g.hid ? "mdi:eye-off-outline" : "mdi:eye-outline"}></ha-icon></button>`;   // the icon shows the state, as in HaCasa's other lists
+  const row = g => { const many = g.ents.length > 1, isOpen = many && open.has(g.k);
+    return html`${srow({ icon: "mdi:lan-disconnect", svg: "network_off", name: g.name, dim: true,
+        sub: `${g.r.name} · ${many ? t("{n} entiteiten", { n: g.ents.length }) + " · " : ""}${t("sinds {t}", { t: relTime(g.since) })}`,
+        tr: withEye ? eye(g) : nothing, pill: t("Offline"),
+        tap: many ? () => { isOpen ? open.delete(g.k) : open.add(g.k); p.requestUpdate(); } : () => p.moreInfo(g.ents[0].id) })}
+      ${isOpen ? g.ents.map(e => html`<div class="osub">${srow({ icon: "mdi:circle-small", name: name(p.hass, e), sub: e.id, val: "", dim: true, tap: () => p.moreInfo(e.id) })}</div>`) : nothing}`; };
+  const rows = [...vis.map(row), ...(hid.length ? [html`<div class="srow dim otoggle" @click=${() => { p._offShowHidden = !showHidden; p.requestUpdate(); }}>${ico("mdi:eye-off-outline")}<div class="nm">${tn(hid.length, "{n} verborgen", "{n} verborgen")}<small>${showHidden ? t("tik om ze weer te verbergen") : t("tik om ze te tonen")}</small></div></div>`] : []),
+    ...(showHidden ? hid.map(row) : [])];
+  return { rows, count: vis.reduce((n, g) => n + g.ents.length, 0), devices: vis.length };
+}
+
 /* ---------- system: processor, memory, disk, network tiles; Home Assistant, host and offline blocks ---------- */
 function system(p) {
   const st = p.hass.states, hc = p.hass.config || {}, more = id => () => p.moreInfo(id);
@@ -137,7 +161,7 @@ function system(p) {
   const autos = Object.values(st).filter(s => domain(s.entity_id) === "automation");
   if (p.sysInfo === undefined) p.loadSystem();
   const info = p.sysInfo || {}, host = info.host?.hostname ? info.host : null, core = info.core?.version ? info.core : null;
-  const updates = pendingUpdates(p.hass), offline = p.rooms.flatMap(r => r.ents.all.filter(e => isDown(e) && !e.reg.entity_category).map(e => ({ e, r })));
+  const updates = pendingUpdates(p.hass), off = offlineRows(p);
   const kpis = [
     cpu[0] ? kpi({ icon: "mdi:chip", svg: "chip", em: t("Processor"), v: Math.round(num(cpu[0].state)), unit: "%", n: [temp[0] && `${Math.round(num(temp[0].state))} °C`, load[0] && `load ${num(load[0].state)}`].filter(Boolean).join(" · "), on: num(cpu[0].state) > 85, bar: num(cpu[0].state), tap: more(cpu[0].entity_id) }) : null,
     mem[0] ? kpi({ icon: "mdi:memory", svg: "chip", em: t("Geheugen"), v: Math.round(num(mem[0].state)), unit: "%", n: [memU[0] && val(memU[0]), swap[0] && `swap ${Math.round(num(swap[0].state))}%`].filter(Boolean).join(" · "), on: num(mem[0].state) > 85, bar: num(mem[0].state), tap: more(mem[0].entity_id) }) : null,
@@ -162,7 +186,7 @@ function system(p) {
       <div class="sblks">
         ${sblock("Home Assistant", ha, hc.version || "")}
         ${sblock(t("Host"), hostRows, `${updates.length} ${t("updates")}`)}
-        ${sblock(t("Onbereikbaar"), offline.map(({ e, r }) => srow({ icon: "mdi:lan-disconnect", svg: "network_off", name: name(p.hass, e), sub: `${r.name} · ${t("sinds {t}", { t: relTime(e.state?.last_changed) })}`, pill: t("Offline"), dim: true, tap: more(e.id) })), `${offline.length}`)}
+        ${sblock(t("Onbereikbaar"), off.rows, `${off.devices}`)}
       </div>` };
 }
 
@@ -225,6 +249,7 @@ function sensors(p) {
   } })) : p.rooms;
   const batteries = rooms.flatMap(r => r.ents.battery.map(e => ({ e, r, v: num(e.state?.state) }))).filter(x => x.v != null).sort((a, b) => a.v - b.v);
   const offline = p.rooms.flatMap(r => r.ents.all.filter(e => isDown(e) && !e.reg.entity_category && (pick || !hidden.has(e.id))).map(e => ({ e, r })));
+  const off = pick ? null : offlineRows(p, { skip: hidden, eye: false });   // one row per device (a TV's dozen sensors are one line)
   const updates = pendingUpdates(p.hass).filter(update => pick || !hidden.has(update.id));
   const battIds = batteries.map(b => b.e.id); if (battIds.length && p._battKey !== battIds.join()) p.loadBatteryEta(battIds);
   const eta = p.battEta || {}, more = id => () => p.moreInfo(id);
@@ -266,7 +291,7 @@ function sensors(p) {
   const attention = [
     ...(filter === "all" || filter === "update" ? updates.map(u => row(u.id, { icon: u.kind === t("Firmware") ? "mdi:chip" : "mdi:update", svg: "update", name: u.title, sub: `${u.busy ? t("Bezig…") : `${u.from || "?"} → ${u.to || "?"}`}${u.canInstall ? " · " + t("tik = installeren") : ""}`, pill: t("Update"), on: true, tap: () => installUpdate(p, u) })) : []),
     ...(filter === "all" || filter === "battery" ? (filter === "battery" ? batteries : lowB).map(({ e, r, v }) => R.batt(e, r, v, true)) : []),
-    ...(filter === "all" || filter === "offline" ? offline.map(({ e, r }) => row(e.id, { icon: "mdi:lan-disconnect", svg: "network_off", name: name(p.hass, e), sub: `${r.name} · ${t("sinds {t}", { t: relTime(e.state?.last_changed) })}`, pill: t("Offline"), dim: true, tap: more(e.id) })) : []),
+    ...(filter === "all" || filter === "offline" ? off ? off.rows : offline.map(({ e, r }) => row(e.id, { icon: "mdi:lan-disconnect", svg: "network_off", name: name(p.hass, e), sub: `${r.name} · ${t("sinds {t}", { t: relTime(e.state?.last_changed) })}`, pill: t("Offline"), dim: true, tap: more(e.id) })) : []),
   ];
   const kinds = [
     ["temp", t("Temperatuur"), r => r.ents.temp.map(e => R.temp(e, r, true))],
@@ -290,8 +315,8 @@ function sensors(p) {
   const hiddenRows = pick && filter === "all" ? [...hidden].filter(id => !rendered.has(id)).map(id => row(id, {
     icon: "mdi:radar", svg: "radar", name: p.hass.states[id]?.attributes.friendly_name || id,
   })) : [];
-  const pills = [["all", t("Alles"), "mdi:radar", "radar", null], ["battery", lowB.length === 1 ? t("batterij") : t("batterijen"), "mdi:battery", "battery", lowB.length], ["offline", t("onbereikbaar"), "mdi:lan-disconnect", "network_off", offline.length], ["update", updates.length === 1 ? t("update") : t("updates"), "mdi:update", "update", updates.length]];
-  return { sub: [tn(total, "{n} sensor", "{n} sensoren") + (added.length ? "" : " " + tn(rooms.length, "in {n} ruimte", "in {n} ruimtes")), tn(lowB.length, "{n} batterij laag", "{n} batterijen laag"), t("{n} onbereikbaar", { n: offline.length }), updates.length ? tn(updates.length, "{n} update", "{n} updates") : ""].filter(Boolean).join(" · "),
+  const pills = [["all", t("Alles"), "mdi:radar", "radar", null], ["battery", lowB.length === 1 ? t("batterij") : t("batterijen"), "mdi:battery", "battery", lowB.length], ["offline", t("onbereikbaar"), "mdi:lan-disconnect", "network_off", off ? off.devices : offline.length], ["update", updates.length === 1 ? t("update") : t("updates"), "mdi:update", "update", updates.length]];
+  return { sub: [tn(total, "{n} sensor", "{n} sensoren") + (added.length ? "" : " " + tn(rooms.length, "in {n} ruimte", "in {n} ruimtes")), tn(lowB.length, "{n} batterij laag", "{n} batterijen laag"), t("{n} onbereikbaar", { n: off ? off.devices : offline.length }), updates.length ? tn(updates.length, "{n} update", "{n} updates") : ""].filter(Boolean).join(" · "),
     head: html`<div class="ppills">${pills.map(([k, l, icon, svg, n]) => html`<button class=${classMap({ on: filter === k })} @click=${() => { p.sensFilter = k; }}>${ico(icon, svg)}${n != null ? `${n} ${l}` : l}</button>`)}</div>`,
     tools: html`${canPick ? html`<div class="seg pseg sensor-pick-toggle"><button class=${pick ? "on" : ""} @click=${() => setPicking({ sensorPick: !pick })}>${pick ? t("Klaar") : t("Kiezen")}</button></div>` : nothing}<div class="seg pseg"><button class=${group === "room" ? "on" : ""} @click=${() => { p.sensGroup = "room"; }}>${t("Per ruimte")}</button><button class=${group === "kind" ? "on" : ""} @click=${() => { p.sensGroup = "kind"; }}>${t("Per soort")}</button></div>`,
     body: html`
@@ -399,6 +424,137 @@ const FROM_URL = Object.fromEntries(Object.entries(PAGE_URL).map(([k, v]) => [v,
 export const pageKey = name => { const k = FROM_URL[name] || PAGE_ALIAS[name] || name; return PAGES[k] || k === "instellingen" ? k : null; };
 
 export const pageStyles = `
+  .srow .ohide{width:32px;height:32px;justify-self:end;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;cursor:pointer;--mdc-icon-size:18px}   /* as .plist .btns button */
+  .osub .srow{padding-left:44px;border-top-color:rgba(255,255,255,.04)}
+  .osub .srow .nm small{font-family:ui-monospace,Menlo,monospace;font-size:11px}
+  .srow.otoggle{cursor:pointer}
+  .srow.err .st{background:rgba(242,122,92,.6);color:#fff}
+  .srow .tog{width:38px;height:22px;border-radius:999px;background:rgba(255,255,255,.18);position:relative;justify-self:end;cursor:pointer;flex:none;transition:background .2s}
+  .srow .tog::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;opacity:.6;transition:left .2s,opacity .2s}
+  .srow.on .tog{background:rgba(255,255,255,.9)} .srow.on .tog::after{left:19px;opacity:1;background:#1d1d1f}
+  /* KPI tiles above the blocks */
+  .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;margin-top:22px}
+  .kpi{position:relative;height:124px;border-radius:var(--r);background:rgba(255,255,255,.08);border:1px solid var(--line);box-shadow:0 1px 0 rgba(255,255,255,.08) inset;padding:16px 18px;display:grid;grid-template-rows:max-content 1fr max-content;overflow:hidden;cursor:pointer;backdrop-filter:blur(16px) saturate(1.2);-webkit-backdrop-filter:blur(16px) saturate(1.2)}
+  .kpi.on{background:rgba(255,255,255,.26);border-color:var(--line-on)}
+  .kpi .top{display:flex;justify-content:space-between;align-items:center}
+  .kpi .top img.ico,.kpi .top ha-icon{width:26px;height:26px;--mdc-icon-size:26px;margin-left:-2px}
+  .kpi .top em{font-style:normal;font-size:10px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--fg-2)}
+  .kpi .v{align-self:end;font-size:26px;font-weight:600;letter-spacing:-1.2px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kpi .v small{font-size:13px;font-weight:600;letter-spacing:0;color:var(--fg-3);margin-left:4px}
+  .kpi .n{font-size:13px;font-weight:600;color:var(--fg-2);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:76px}
+  .kpi .spk{position:absolute;right:16px;bottom:14px;width:70px;height:26px;pointer-events:none}
+  .kpi .spk svg{width:100%;height:100%}
+  .kpi .bar{position:absolute;left:18px;right:18px;bottom:12px;height:4px;border-radius:2px;background:rgba(255,255,255,.14)}
+  .kpi .bar i{display:block;height:100%;border-radius:2px;background:#fff;width:var(--v)}
+  .kpi:has(.bar) .n{padding-right:0;margin-bottom:10px}
+  /* hourly chart (energy) */
+  .chart{border-radius:var(--r);background:rgba(255,255,255,.08);border:1px solid var(--line);padding:18px 20px;margin-top:22px;backdrop-filter:blur(16px) saturate(1.2);-webkit-backdrop-filter:blur(16px) saturate(1.2)}
+  .chart h3{font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--fg-2);display:flex;justify-content:space-between}
+  .chart h3 b{font-weight:600;letter-spacing:0;text-transform:none;color:var(--fg-3)}
+  .hbwrap{position:relative;height:90px;margin-top:16px}
+  .hbars{position:absolute;inset:0;display:flex;align-items:flex-end;gap:4px}
+  .hbars i{flex:1;border-radius:3px 3px 0 0;background:rgba(255,255,255,.3);min-height:3px}
+  .hbars i.now{background:#fff}
+  .hbars i.sun{background:rgba(255,220,130,.75);min-height:0}
+  .bx{display:flex;justify-content:space-between;font-size:10px;letter-spacing:1px;color:var(--fg-3);margin-top:6px}
+  .legend{display:flex;gap:16px;margin-top:10px;font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--fg-3)}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+  .hab{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 16px;font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;flex:none;margin-top:4px}
+  .hab ha-icon{--mdc-icon-size:17px}
+  .sec{margin-top:26px}
+  .sec h3{font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;opacity:.8;margin:0 0 10px 2px;display:flex;justify-content:space-between}
+  .sec h3 b{font-weight:600;letter-spacing:0;text-transform:none;opacity:.7}
+  .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:var(--card-gap)}
+  .cgrid .card{width:auto;height:150px}
+  .cgrid .card.kpi .s{font-size:30px;font-weight:700;letter-spacing:-1px;opacity:1;margin-top:2px}
+  .cgrid .card.cam{height:200px}
+  .cgrid .card.secoff,.srow.secoff{opacity:.35}
+  .secpick{display:flex;align-items:center;gap:12px;margin-top:18px;padding:12px 18px;border-radius:var(--r);background:rgba(255,255,255,.9);color:#1d1d1f;font-size:14px;font-weight:600}
+  .secpick ha-icon{--mdc-icon-size:20px;flex:none}
+  .secpick span{flex:1;min-width:0}
+  .secpick b{flex:none;font-weight:700}
+  .cgrid .card.cam .seceye{position:absolute;top:12px;right:12px;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;background:rgba(20,20,20,.6);color:#fff;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;z-index:1}
+  .cgrid .card.cam .seceye.on{background:rgba(255,255,255,.92);color:#1d1d1f}
+  .cgrid .card.cam .seceye ha-icon{--mdc-icon-size:16px}
+  .cgrid .card.cam.secoff{filter:grayscale(1)}
+  .srow .st ha-icon{--mdc-icon-size:14px;margin:-1px 5px 0 -2px}
+  .sechits{display:flex;align-items:center;gap:8px;justify-self:end}
+  .sechits span{display:flex;align-items:flex-end;gap:2px;height:calc(20 * var(--su, 1px));width:calc(66 * var(--su, 1px))}
+  .sechits i{flex:1;border-radius:1px;background:rgba(255,255,255,.2)}
+  .sechits i.on{background:#fff}
+  .sechits b{min-width:calc(26 * var(--su, 1px));font-size:calc(12 * var(--su, 1px));font-weight:700;color:var(--fg-2);text-align:right}
+  /* security page: the alarm, tiles and cameras on the left, the lists on the right; sizes follow the card scale (--u) */
+  .secw{--su:var(--u,1px);display:grid;grid-template-columns:minmax(0,1fr) minmax(420px,.62fr);gap:calc(var(--card-gap) * 2);margin-top:22px;align-items:start}
+  .secmain{display:flex;flex-direction:column;gap:var(--card-gap);min-width:0}
+  .secmain .kpis{margin-top:0;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+  .secmain .kpi{height:calc(128 * var(--su));padding:calc(18 * var(--su)) calc(20 * var(--su))}
+  .secmain .kpi .v{font-size:calc(32 * var(--su))}
+  .secmain .kpi .n{font-size:calc(14 * var(--su));padding-right:0}
+  .secmain .sec{margin-top:calc(14 * var(--su))}
+  .sechero{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;border-radius:var(--r);background:rgba(255,255,255,.08);border:1px solid var(--line);box-shadow:0 1px 0 rgba(255,255,255,.08) inset;padding:calc(24 * var(--su)) calc(28 * var(--su));backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%)}
+  .sechero.armed{background:rgba(255,255,255,.2);border-color:var(--line-on)}
+  .sechero.alert{background:rgba(242,122,92,.45);border-color:rgba(242,122,92,.8)}
+  .sechst{cursor:pointer;min-width:0}
+  .sechst em{display:block;font-style:normal;font-size:calc(12 * var(--su));font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--fg-2)}
+  .sechst b{display:block;font-size:calc(52 * var(--su));font-weight:600;letter-spacing:-2px;line-height:1.05;margin-top:calc(8 * var(--su))}
+  .sechst small{display:block;font-size:calc(14 * var(--su));font-weight:600;color:var(--fg-2);margin-top:calc(6 * var(--su))}
+  .secmodes{display:flex;gap:6px;flex-wrap:wrap}
+  .secmodes button{height:calc(54 * var(--su));min-width:calc(100 * var(--su));padding:0 calc(22 * var(--su));border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:calc(15 * var(--su));font-weight:700;cursor:pointer}
+  .secmodes button:hover{background:rgba(255,255,255,.18)}
+  .secmodes button.on{background:rgba(255,255,255,.92);color:#1d1d1f}
+  .cgrid.seccams{grid-template-columns:repeat(auto-fill,minmax(calc(300 * var(--su)),1fr))}
+  .cgrid.seccams .card.cam{height:auto;aspect-ratio:16/9}
+  .cgrid.seccams .card.cam .n{font-size:calc(17 * var(--su))}
+  .secside{display:flex;flex-direction:column;gap:var(--card-gap)}
+  .secside .sblk{margin:0}
+  .secside .sblk h3{font-size:calc(12 * var(--su));padding:calc(14 * var(--su)) 22px calc(10 * var(--su))}
+  .secside .srow{font-size:calc(15 * var(--su));padding:calc(13 * var(--su)) 22px;grid-template-columns:calc(26 * var(--su)) minmax(0,1fr) max-content max-content}
+  .secside .srow img.ico,.secside .srow ha-icon{width:calc(24 * var(--su));height:calc(24 * var(--su));--mdc-icon-size:calc(24 * var(--su))}
+  .secside .srow .nm small{font-size:calc(12 * var(--su))}
+  .secside .srow .st{height:calc(26 * var(--su));padding:1px calc(11 * var(--su)) 0 calc(12 * var(--su));font-size:calc(11 * var(--su))}
+  @media (max-width:1200px){ .secw{grid-template-columns:1fr} }
+  @media (max-width:900px){
+    .secw{--su:1px;margin-top:16px}
+    .sechero{padding:18px 20px;gap:14px}
+    .sechst b{font-size:38px}
+    .secmodes{width:100%}
+    .secmodes button{flex:1;min-width:0;height:46px;padding:0 8px}
+    .secmain .kpis{grid-template-columns:1fr 1fr}
+    .secmain .kpi{height:110px;padding:12px 14px}
+    .secmain .kpi .v{font-size:22px}
+    .cgrid.seccams{grid-template-columns:1fr}
+    .secside .srow{padding:12px 16px;gap:10px}
+    .sechits{gap:5px}
+    .sechits span{width:34px;height:16px;gap:1px}
+    .sechits b{min-width:0;font-size:11px}
+  }
+  .cgrid .card.cam hcn-cam-snap{z-index:-1}
+  .cgrid .card.cam::before{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(20,20,20,.75),rgba(20,20,20,0) 60%);pointer-events:none}
+  .cgrid .card.cam .n,.cgrid .card.cam .s,.cgrid .card.cam .i{position:relative}
+  .popup .stream{display:block;width:100%;max-width:100%;border-radius:var(--r);margin-top:14px;background:rgba(0,0,0,.3);min-height:200px}
+  @media (max-width:900px){
+    /* the page scrolls in its own area starting just under the top bar, so nothing slides under its buttons */
+    .page{position:static;flex:1;min-height:0;overflow:auto;margin-top:calc(76px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 18px);mask-image:linear-gradient(to bottom,transparent 0,#000 18px);padding:48px var(--pad) calc(60px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))}
+    .phead{flex-direction:column;gap:10px;margin-bottom:0}
+    .phead h1{font-size:34px;letter-spacing:-1.6px}
+    .peb{font-size:11px;letter-spacing:1.4px}
+    .ptools{margin-top:0}
+    .sblks{columns:1;margin-top:18px}
+    .kpis{grid-template-columns:1fr 1fr;margin-top:16px}
+    .kpi{height:110px;padding:12px 14px}
+    .kpi .v{font-size:22px}
+    .chart{padding:14px}
+    .srow{grid-template-columns:22px 1fr 50px max-content;gap:10px;padding:9px 14px;font-size:13px}
+    .sblk h3{padding:10px 14px 6px}
+    .hab{height:40px;padding:0 14px;font-size:11px;margin-top:2px}
+    .sec{margin-top:20px}
+    .cgrid{grid-template-columns:1fr 1fr;gap:6px}
+    .cgrid .card{height:120px}
+    .cgrid .card .n{font-size:14px}
+    .cgrid .card .s{font-size:12px}
+    .cgrid .card.kpi .s{font-size:22px}
+    .cgrid .card.cam{grid-column:1/-1;height:180px}
+  }
   .page{position:absolute;inset:calc(142px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) 0 0 0;overflow:auto;padding:16px var(--pad) 60px;scrollbar-width:thin;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 16px);mask-image:linear-gradient(to bottom,transparent 0,#000 16px)}
   .phead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:6px}
   .phead h1{font-size:48px;font-weight:600;letter-spacing:-2.4px;line-height:1;margin-top:8px}
