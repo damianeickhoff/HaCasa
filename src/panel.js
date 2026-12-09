@@ -10,6 +10,7 @@ import { classMap } from "lit/directives/class-map.js";
 import { keyed } from "lit/directives/keyed.js";
 import { styles } from "./styles.js";
 import { liveLayer, timedImage } from "./livephoto.js";
+import { situationOf, orderBySituation, nightShown, nightAlert } from "./situation.js";
 import { warningItem } from "./weather-info.js";
 import { buildRooms, buildHome, name } from "./model.js";
 import { lightCard, switchCard, mediaCard, coverCard, climateCard, sensorCard, stripCard, fanCard, lockCard, vacuumCard, humidifierCard, roomScenesCard, roomCameraCard, applianceCard, templateCard, homeCards, condText, condIcon, condSvg, wasteSentence, ico, wxExpect, groupCard, condHidden, valueCard, addedCard, templateInstances, templateInstance } from "./cards.js";
@@ -638,6 +639,7 @@ class HacasaNova extends LitElement {
     if (!this.hass) return nothing;
     const room = this.room, h = this.home;
     const isPage = this.settings || this.page;
+    if (isPage || room) this.classList.remove("night", "nalert");   // the night look belongs to the home page only
     const lib = this.libPage(), bg = isPage ? (lib ? lib.bg(this) : "") : this.bgUrl(room);   // a library page has the picture of its title as photo
     // a photo shows only once it is ready (bgReady); meanwhile the last shown background holds. The switch fades the new one
     // in over the old (.bg.out, gone after the fade)
@@ -836,7 +838,13 @@ class HacasaNova extends LitElement {
     { const wi = warningItem(this); if (wi) items.unshift(wi); }   // an official weather warning comes first; a tap opens it in the weather popup
     const su = selfUpdate(this);   // a newer HaCasa Nova: first in the row, tap = what's new (+ install via HACS)
     if (su) items.unshift({ k: "update", icon: "mdi:arrow-up-circle-outline", title: t("HaCasa Nova {v}", { v: String(su.to).replace(/^v/, "") }), text: t("update beschikbaar · tik voor wat er nieuw is"), tap: su.open });
-    const editing = this.editing("home"), cards = editing ? editStrip(this, "home") : this.applyPage("home", homeCards(this, h)).map(c => c.tpl);
+    // with the situations on (config.situations) the cards that matter now come first: morning, evening, night, away
+    const editing = this.editing("home"), sit = this.config.situations ? situationOf(this) : null;
+    // night (config.nightDim, on by default): the photo dimmed and only "All shut?", security, the climate, cameras and the cards set to
+    // "show at night" in their card settings; motion or a door wakes it a little
+    const night = sit === "night" && this.config.nightDim !== false && !editing;
+    this.classList.toggle("night", night); this.classList.toggle("nalert", night && nightAlert(this));
+    const cards = editing ? editStrip(this, "home") : (c => sit ? orderBySituation(night ? c.filter(x => nightShown(cardCfg(this, x.key), x.key)) : c, sit) : c)(this.applyPage("home", homeCards(this, h))).map(c => c.tpl);
     return html`
       ${this.renderTitle(h.temp, t(this.pageCfg("home").title || this.config.home?.greeting || "") || greeting(), "", this.tickerOn("home", items), html`${this.renderPills(h)}${quickRow(this)}`, "home", this.renderWx(h.weather), h.hum, h.headerSensors)}
       ${editing ? editTools(this, "home") : nothing}

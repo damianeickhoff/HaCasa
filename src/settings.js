@@ -1,4 +1,5 @@
 import { birthdayDays, tickerCalendars } from "./extras2.js";
+import { situationOf, SITUATION_LABEL } from "./situation.js";
 // Settings page: edits a draft of the config and stores it per user with Home Assistant's
 // frontend user-data storage (frontend/set_user_data). config.json stays the base; user data overrides it.
 // The page is split into tabs (left) so each topic stays small.
@@ -216,6 +217,11 @@ export function renderSettings(p) {
       ${sec(t("Kaarten"), t("welke entiteiten de vaste kaarten gebruiken"), html`
         ${field(t("Thermostaat"), select(hass, "climate", d.home?.climate, v => setHome("climate", v)))}
         ${field(t("Alarm"), select(hass, "alarm_control_panel", d.home?.alarm, v => setHome("alarm", v)))}
+        ${field(t("Startpagina volgt de situatie"), html`<div class="row">${check(!!d.situations, v => set("situations", v || undefined))}${d.situations ? html`<small style="align-self:center;opacity:.8">${t("nu: {s}", { s: SITUATION_LABEL()[situationOf({ config: d, hass: p.hass, home: p.home })] })}</small>` : nothing}</div>`, t("ochtend: weer, agenda en afval eerst; avond: scènes, klimaat en ‘Alles dicht?’; nacht: ‘Alles dicht?’ en beveiliging; niemand thuis: beveiliging en energie; de rest houdt zijn volgorde"))}
+        ${d.situations ? field(t("Nachts dimmen"), check(d.nightDim !== false, v => set("nightDim", v ? undefined : false)), t("’s nachts een gedimde foto en alleen ‘Alles dicht?’, beveiliging, klimaat en camera's; andere kaarten via ‘’s Nachts’ in hun kaartinstellingen; bij beweging of een deur die opengaat licht de beveiliging op")) : nothing}
+        ${d.situations ? field(t("Voordeur"), select(p.hass, "binary_sensor", d.leavingDoor, v => set("leavingDoor", v || undefined), { empty: t("elke deur"), filter: s => ["door", "garage_door", "opening"].includes(s.attributes.device_class) }), t("gaat die open terwijl er nog iets aan is, dan komt ‘Alles dicht?’ voor een paar minuten vooraan, met de knop ‘Ik ga weg’")) : nothing}
+        ${d.situations && p.home?.alarm ? field(t("‘Ik ga weg’ zet het alarm aan"), check(!!d.leavingArm, v => set("leavingArm", v || undefined)), t("schakelt ook het alarm in op afwezig; vraagt het alarm een code, dan via de beveiliging")) : nothing}
+        ${d.situations ? field(t("Situatie uit helper"), select(p.hass, "input_select", d.situationEntity, v => set("situationEntity", v || undefined), { empty: t("automatisch (klok en aanwezigheid)") }), t("een input_select met de opties morning, day, evening, night, away; leeg = automatisch")) : nothing}
         ${field(t("Weer"), select(hass, "weather", d.home?.weather, v => setHome("weather", v)))}
         ${field(t("Weer op telefoon"), check(d.home?.wxMobile === true, v => setHome("wxMobile", v ? true : undefined)), t("het weerblok naast de begroeting ook op kleine schermen"))}
           ${field(t("Weerwaarschuwingen"), select(p.hass, "sensor", d.outWarn, v => set("outWarn", v || undefined), { filter: s => Array.isArray(s.attributes.alerts) || s.attributes.warning_count != null || p.hass.entities?.[s.entity_id]?.platform === "dwd_weather_warnings" || (p.hass.entities?.[s.entity_id]?.platform === "nl_weather" && p.hass.entities[s.entity_id].translation_key === "weather_alert") }), t("automatisch = KNMI via NL Weather, anders DWD; kies bij meerdere locaties de gewenste bron"))}
