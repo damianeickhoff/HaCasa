@@ -432,6 +432,14 @@ export const styles = css`
   .card .subc div{min-width:0}
   .card .subc div b{display:block;font-size:9px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--fg-3);margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .card .subc div span{display:block;font-size:13px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25}
+  /* cover: up / stop / down as a row along the bottom, like the media card's buttons; with a position also the slider */
+  .card.cvb{grid-template-areas:"i c" ". ." "n n" "s s";grid-template-rows:max-content 1fr max-content max-content;padding-bottom:calc(var(--cp) + 52px)}
+  .card .ctl.cvctl{left:var(--cp);right:var(--cp);width:auto;display:flex;gap:6px;grid-auto-rows:auto}
+  .card .ctl.cvctl button{flex:1;height:44px;background:rgba(255,255,255,.1);border:1px solid var(--line)}
+  .card .ctl.cvctl button:active{background:rgba(255,255,255,.22)}
+  .card .ctl.cvctl ha-icon{--mdc-icon-size:24px}
+  .card.cvb.vs .ctl.cvctl{right:calc(var(--cp) + 26px)}   /* both: the buttons stop short of the slider */
+  .card.cvb.vs .vslider{bottom:var(--cp)}
   .card.group .gtiles{display:flex;gap:6px;margin-top:10px;white-space:normal;overflow:visible}
   .card.group .gtiles button{flex:1;min-width:0;height:52px;border:1px solid var(--line);border-radius:var(--r-sm);background:rgba(255,255,255,.12);color:#fff;cursor:pointer;display:grid;place-items:center;gap:3px;padding:0 4px;align-content:center}
   .card.group .gtiles button img.ico{width:20px;height:20px}
