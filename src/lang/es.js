@@ -295,4 +295,14 @@ export default {
   "De kaart verschijnt zodra er een verjaardag in de gekozen periode valt.": "La tarjeta aparece cuando hay un cumpleaños en el periodo elegido.",
   "Dagen vooruit": "Días por delante",
   "0 toont alleen vandaag": "0 muestra solo hoy",
+  // background modes
+  "Eén foto": "Una foto",
+  "Per tijdstip": "Según la hora",
+  "Licht en effecten": "Luces y efectos",
+  "een andere foto per moment van de dag; de foto hierboven geldt zolang er geen tijd is ingevuld": "una foto distinta para cada momento del día; la foto de arriba se usa mientras no haya ninguna hora",
+  "de foto komt tot leven: een tweede foto met de lampen aan en effecten bij apparaten": "la foto cobra vida: una segunda foto con las luces encendidas y efectos para los aparatos",
+  "altijd dezelfde foto": "siempre la misma foto",
+  "Achtergrond": "Fondo",
+  "pad of URL, bv. /local/images/rooms/avond.jpg": "ruta o URL, p. ej. /local/images/rooms/noche.jpg",
+  "+ tijdstip": "+ hora",
 };

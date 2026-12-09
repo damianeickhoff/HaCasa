@@ -809,4 +809,14 @@ export default {
   "dezelfde foto met de lampen aan; vervaagt erin zolang er in deze kamer licht brandt": "the same photo with the lights on; fades in while a light burns in this room",
   "tik op de plek voor effect {n}": "tap the spot for effect {n}",
   "{n} op de foto": "{n} on the photo",
+  // background modes
+  "Eén foto": "One photo",
+  "Per tijdstip": "By time of day",
+  "Licht en effecten": "Lights and effects",
+  "een andere foto per moment van de dag; de foto hierboven geldt zolang er geen tijd is ingevuld": "a different photo for each part of the day; the photo above is used until a time is filled in",
+  "de foto komt tot leven: een tweede foto met de lampen aan en effecten bij apparaten": "the photo comes alive: a second photo with the lights on, and effects for devices",
+  "altijd dezelfde foto": "always the same photo",
+  "Achtergrond": "Background",
+  "pad of URL, bv. /local/images/rooms/avond.jpg": "path or URL, e.g. /local/images/rooms/evening.jpg",
+  "+ tijdstip": "+ time",
 };

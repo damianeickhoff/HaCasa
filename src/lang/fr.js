@@ -1414,4 +1414,14 @@ export default {
   "De kaart verschijnt zodra er een verjaardag in de gekozen periode valt.": "La carte apparaît dès qu'un anniversaire tombe dans la période choisie.",
   "Dagen vooruit": "Jours à l'avance",
   "0 toont alleen vandaag": "0 n'affiche qu'aujourd'hui",
+  // background modes
+  "Eén foto": "Une photo",
+  "Per tijdstip": "Selon l'heure",
+  "Licht en effecten": "Lumières et effets",
+  "een andere foto per moment van de dag; de foto hierboven geldt zolang er geen tijd is ingevuld": "une autre photo selon le moment de la journée ; la photo ci-dessus sert tant qu'aucune heure n'est remplie",
+  "de foto komt tot leven: een tweede foto met de lampen aan en effecten bij apparaten": "la photo prend vie : une deuxième photo avec les lumières allumées, et des effets pour les appareils",
+  "altijd dezelfde foto": "toujours la même photo",
+  "Achtergrond": "Arrière-plan",
+  "pad of URL, bv. /local/images/rooms/avond.jpg": "chemin ou URL, ex. /local/images/rooms/soir.jpg",
+  "+ tijdstip": "+ heure",
 };

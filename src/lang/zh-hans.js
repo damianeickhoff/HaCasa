@@ -1431,4 +1431,14 @@ export default {
   "De kaart verschijnt zodra er een verjaardag in de gekozen periode valt.": "所选时间段内有生日时，卡片就会出现。",
   "Dagen vooruit": "提前天数",
   "0 toont alleen vandaag": "0 只显示今天",
+  // background modes
+  "Eén foto": "单张照片",
+  "Per tijdstip": "按时间段",
+  "Licht en effecten": "灯光与效果",
+  "een andere foto per moment van de dag; de foto hierboven geldt zolang er geen tijd is ingevuld": "一天中不同时段使用不同照片；未填写时间时使用上面的照片",
+  "de foto komt tot leven: een tweede foto met de lampen aan en effecten bij apparaten": "让照片动起来：一张开灯时的照片，以及设备的效果",
+  "altijd dezelfde foto": "始终使用同一张照片",
+  "Achtergrond": "背景",
+  "pad of URL, bv. /local/images/rooms/avond.jpg": "路径或 URL，例如 /local/images/rooms/evening.jpg",
+  "+ tijdstip": "+ 时间",
 };

@@ -770,4 +770,14 @@ export default {
   "entiteit": "Entität",
   "tik op de plek voor effect {n}": "tippe auf die Stelle für Effekt {n}",
   "{n} op de foto": "{n} auf dem Foto",
+  // background modes
+  "Eén foto": "Ein Foto",
+  "Per tijdstip": "Nach Tageszeit",
+  "Licht en effecten": "Licht und Effekte",
+  "een andere foto per moment van de dag; de foto hierboven geldt zolang er geen tijd is ingevuld": "ein anderes Foto je Tageszeit; das Foto oben gilt, solange keine Zeit eingetragen ist",
+  "de foto komt tot leven: een tweede foto met de lampen aan en effecten bij apparaten": "das Foto wird lebendig: ein zweites Foto mit Licht an und Effekte für Geräte",
+  "altijd dezelfde foto": "immer dasselbe Foto",
+  "Achtergrond": "Hintergrund",
+  "pad of URL, bv. /local/images/rooms/avond.jpg": "Pfad oder URL, z. B. /local/images/rooms/abend.jpg",
+  "+ tijdstip": "+ Uhrzeit",
 };

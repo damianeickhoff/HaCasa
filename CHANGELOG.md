@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Media library (#286).** Recently added movies and series from Plex, Jellyfin or Emby as a home card and a page of its own, with filters, search and playing on your devices. Settings → Media. Thanks coasting24!
+- **Music (#287).** Your Music Assistant library as a home card and a page: what's playing, the queue, albums, playlists, artists, radio and podcasts, and grouping speakers. Thanks coasting24!
+- **Photos (#288).** Pictures from Home Assistant's media sources (the media folder, Immich, Synology, Google Photos) as a home card, a page with folders and filters, and a slideshow that can also fill the idle screen. Thanks coasting24!
+- **Photos that change.** Under *Background* in the page settings a page photo can now be one photo, change by time of day, or come alive with a lights-on photo and effects tied to your devices (#257). Thanks coasting24 for the lights and effects!
+
 ## 3.2.0-beta.7 (beta)
 
 - **Birthday card (#282).** Pick your birthday calendars under Settings → Calendar & waste → *Birthdays* and how many days ahead to look (30 by default). The card shows the next birthday and the two after it, and only appears when there is one coming up. Thanks MartijnThomas!

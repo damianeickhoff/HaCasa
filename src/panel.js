@@ -9,7 +9,7 @@ import { LitElement, html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { keyed } from "lit/directives/keyed.js";
 import { styles } from "./styles.js";
-import { liveLayer } from "./livephoto.js";
+import { liveLayer, timedImage } from "./livephoto.js";
 import { buildRooms, buildHome, name } from "./model.js";
 import { lightCard, switchCard, mediaCard, coverCard, climateCard, sensorCard, stripCard, fanCard, lockCard, vacuumCard, humidifierCard, roomScenesCard, roomCameraCard, applianceCard, templateCard, homeCards, condText, condIcon, condSvg, wasteSentence, ico, wxExpect, groupCard, condHidden, valueCard, addedCard, templateInstances, templateInstance } from "./cards.js";
 import { editStrip, editBar, editTools, canEdit } from "./edit.js";
@@ -469,7 +469,8 @@ class HacasaNova extends LitElement {
     // no cache-bust for an area picture from HA: a new upload gets a new image id, so its address never shows a stale photo
     // and the (full size) original is not downloaded again every hour
     const ver = u => u.includes("?") || u.startsWith("/api/image/serve/") ? u : u + "?v=" + BUILD;
-    const base = room ? room.images || [room.image] : [this.homeImage];
+    const timed = timedImage(this.pageCfg(room ? room.id : "home"));   // "per time of day" photos (page settings → Background)
+    const base = timed ? [timed] : room ? room.images || [room.image] : [this.homeImage];
     const all = base.filter(Boolean).flatMap(u => {
       const m = u.match(/^(.*)\.(jpe?g|png|webp)$/i);
       return m ? [u, ...["jpg", "jpeg", "png", "webp"].filter(x => x !== m[2].toLowerCase()).map(x => `${m[1]}.${x}`)] : [u];

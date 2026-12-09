@@ -46,9 +46,47 @@ function effect(kind) {
   return svg`<circle class="lglow" r="52" fill="url(#hclfg)"></circle>`;
 }
 
+/* ---------- background modes ----------
+   A page's photo works in one of three ways (page settings → Background):
+   - "one": just the photo
+   - "time": a different photo per time of day (pc.times: [{ from: "07:00", image }]); the latest start before now wins,
+     and before the first start of the day the last one of the evening still holds
+   - "live": the lights-on photo and the effects above
+   Pages saved before the modes existed, with a lights-on photo or effects, count as "live". */
+export const bgMode = pc => pc?.bgMode || (pc?.imageLit || pc?.fx?.length ? "live" : "one");
+const mins = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(s || ""); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
+/** the photo for this moment in "time" mode, or null (another mode, or no time set yet) */
+export function timedImage(pc, d = new Date()) {
+  if (bgMode(pc) !== "time") return null;
+  const list = (pc.times || []).map(x => ({ image: x.image, m: mins(x.from) })).filter(x => x.image && x.m != null).sort((a, b) => a.m - b.m);
+  if (!list.length) return null;
+  const now = d.getHours() * 60 + d.getMinutes();
+  return (list.filter(x => x.m <= now).at(-1) || list.at(-1)).image;
+}
+
+/** page settings: the mode, then what that mode needs */
+export function bgEditor(p, pop, d, upd, baseUrl) {
+  const mode = bgMode(d), times = d.times || [];
+  const setTimes = list => upd({ times: list.length ? list : undefined }), patch = (i, k, v) => setTimes(times.map((x, j) => j === i ? { ...x, [k]: v || undefined } : x));
+  const modes = [["one", t("Eén foto")], ["time", t("Per tijdstip")], ["live", t("Licht en effecten")]];
+  const sub = mode === "time" ? t("een andere foto per moment van de dag; de foto hierboven geldt zolang er geen tijd is ingevuld")
+    : mode === "live" ? t("de foto komt tot leven: een tweede foto met de lampen aan en effecten bij apparaten") : t("altijd dezelfde foto");
+  return html`
+    <div class="form" style="margin-top:8px"><div class="f"><span>${t("Achtergrond")}<small>${sub}</small></span>
+      <div class="seg">${modes.map(([k, l]) => html`<button class=${mode === k ? "on" : ""} @click=${() => upd({ bgMode: k })}>${l}</button>`)}</div></div></div>
+    ${mode === "live" ? liveEditor(p, pop, d, upd, baseUrl) : nothing}
+    ${mode === "time" ? html`<div class="form lfxed">
+      ${times.map((x, i) => html`<div class="ltrow"><input type="time" .value=${x.from || ""} @change=${e => patch(i, "from", e.target.value)}>
+        <input type="text" .value=${x.image || ""} placeholder=${t("pad of URL, bv. /local/images/rooms/avond.jpg")} @change=${e => patch(i, "image", e.target.value.trim())}>
+        <button title=${t("Verwijderen")} @click=${() => setTimes(times.filter((_, j) => j !== i))}>×</button></div>`)}
+      <button class="addline" @click=${() => setTimes([...times, { from: ["07:00", "12:00", "18:00", "22:00"][times.length] || "" }])}>${t("+ tijdstip")}</button>
+    </div>` : nothing}`;
+}
+
 /** what goes inside the room's .bg: the lit photo and the effects */
 export function liveLayer(p, room, baseUrl) {
   const pc = p.pageCfg(room ? room.id : "home") || {};
+  if (bgMode(pc) !== "live") return nothing;
   const lit = room ? room.lightsOn > 0 : (p.home?.lightsOn?.length || 0) > 0;
   const fx = (pc.fx || []).map(f => ({ ...f, at: spot(f.at), kind: FX_KINDS[f.kind] ? f.kind : fxDefault(f.entity) })).filter(f => f.at && f.entity);
   if (!pc.imageLit && !fx.length) return nothing;
@@ -107,6 +145,8 @@ export const liveStyles = `
   .popup .lfxhint{position:absolute;left:12px;bottom:12px;padding:6px 12px;border-radius:999px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;line-height:1.3}
   .popup .lfxrow{display:grid;grid-template-columns:22px minmax(0,1.4fr) minmax(140px,1fr) max-content 36px;gap:8px;align-items:center}
   .popup .lfxed .addline{align-self:flex-start;border:0;border-radius:var(--r-sm);background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:12px;font-weight:700;padding:9px 12px;cursor:pointer}
+  .popup .ltrow{display:grid;grid-template-columns:120px minmax(0,1fr) 36px;gap:8px;align-items:center}
+  .popup .ltrow button{height:36px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:inherit;font:inherit;font-size:13px;cursor:pointer}
   .popup .lfxrow>b{font-size:12px;opacity:.6;text-align:center}
   .popup .lfxrow button{height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:inherit;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
   .popup .lfxrow button.on{background:var(--accent, #f0a33a);color:#1d1d1f;border-color:transparent}
