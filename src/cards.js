@@ -7,6 +7,7 @@ import { classMap } from "lit/directives/class-map.js";
 import { icon, isOn, unavailable, num, relTime, shortDate, sinceText, domain } from "./util.js";
 import { name, deviceName } from "./model.js";
 import { washDataQuiet } from "./integrations/washdata.js";
+import { mlibReady, mlibCard } from "./integrations/medialib.js";
 import { applianceState, applianceEnd, eventDate, eventWhen, nextEvent } from "./extras2.js";
 import { spark } from "./extras3.js";
 import { tw } from "./motion.js";
@@ -743,6 +744,7 @@ function homeAllCards(p, h) {
   if (timerList(p).length) add("timers", t("Timers"), timersCard(p));
   if (evReady(p)) add("ev", t("Auto"), evCard(p));
   if (solarReady(p)) add("solar", t("Zon"), solarCard(p));
+  if (mlibReady(p)) add("medialib", t("Nieuw in de mediatheek"), mlibCard(p));
   const openCard =(key, title, all, open, popup, mdi, svg) => { const closed = all.filter(e => !open.includes(e)), nm = e => name(p.hass, e);
     const latest = all.map(e => e.state?.last_changed).filter(Boolean).sort().at(-1);
     return add(key, title, html`<div class=${classMap({ card: true, on: open.length > 0, foot: true })} ${pressDir(p, { tap: () => p.openPopup({ type: popup }) })}>

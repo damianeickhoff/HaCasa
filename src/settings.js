@@ -8,6 +8,7 @@ import { html, nothing } from "lit";
 import { domain, slug, roomSlug, SUFFIX, VERSION } from "./util.js";
 import { QUICK_TYPES, QUICK_DOMAINS, triggerCandidates, selfUpdate } from "./features.js";
 import { PAGES } from "./pages.js";
+import { mediaCandidates } from "./integrations/medialib.js";
 import { defaultsGrid } from "./defaults.js";
 import { dragRows } from "./drag.js";
 import { iconInput } from "./iconpicker.js";
@@ -112,6 +113,7 @@ export const TABS = () => [
   { id: "standaard", label: t("Kaartstandaarden"), sub: t("tikken, vasthouden, onderaan per soort kaart"), icon: "mdi:card-bulleted-settings-outline" },
   { id: "kamers", label: t("Kamers"), sub: t("welke en in welke volgorde"), icon: "mdi:floor-plan" },
   { id: "startpagina", label: t("Startpagina"), sub: t("sensoren, weer, scènes, media"), icon: "mdi:home-outline" },
+  { id: "media", label: t("Media"), sub: t("mediatheek"), icon: "mdi:multimedia" },
   { id: "acties", label: t("Snelle acties"), sub: t("knoppen onder de begroeting"), icon: "mdi:flash-outline" },
   { id: "meldingen", label: t("Bewegen & deurbel"), sub: t("bewegingsbalk, camera-popup"), icon: "mdi:motion-sensor" },
   { id: "agenda", label: t("Agenda & afval"), sub: t("kalenders en ophaaldagen"), icon: "mdi:calendar-blank-outline" },
@@ -216,6 +218,15 @@ export function renderSettings(p) {
           return html`<button class=${on ? "on" : ""} @click=${() => { const cur = chosen || scenes.slice(0, 4).map(x => x.entity_id); setHome("scenes", on ? cur.filter(x => x !== s.entity_id) : [...cur, s.entity_id]); }}>${s.attributes.friendly_name}</button>`; })}${!scenes.length ? html`<small>${t("Geen scènes gevonden")}</small>` : nothing}</div>`, t("op de scèneskaart"))}`)}`,
 
     standaard: sec(t("Kaartstandaarden"), t("tik op een kaart om de standaard voor die soort in te stellen; per kaart aan te passen via ⋯ in de popup"), defaultsGrid(p, d)),
+    media: html`
+      ${(() => { const cands = mediaCandidates(p).map(g => ({ entity_id: g.id, attributes: { friendly_name: g.name } })), md = d.media || {}, setMd = (k, v) => set("media", { ...md, [k]: v });
+        return sec(t("Mediatheek"), t("films en series van je mediaserver: kaart op de startpagina, eigen pagina met filters, afspelen op je apparaten"), html`
+        ${field(t("Tonen"), check(md.off !== true, v => setMd("off", v ? undefined : true)))}
+        ${field(t("In de kamerbalk"), check(md.room !== false, v => setMd("room", v ? undefined : false)), t("de Mediatheek als laatste kamer in de balk met de kamers; anders via Meer"))}
+        ${cands.length ? field(t("Bronnen"), chips(cands, md.sensors, cands.map(s => s.entity_id), l => setMd("sensors", l.length === cands.length ? undefined : l)), t("sensoren in het formaat van de Upcoming Media Card (Emby, mediarr …), JellyHA voor Jellyfin en de Plex-integratie; standaard alle"))
+          : field(t("Bronnen"), html`<span class="mlnone">${t("geen gevonden")}</span>`, t("welke integraties je nodig hebt: zie Uitleg hieronder"))}
+        <div class="f"><span>${t("Welke bronnen?")}<small>${t("wat herkend wordt en welke integraties je nodig hebt")}</small></span><button @click=${() => p.openPopup({ type: "mlhelp" })}>${t("Uitleg")}</button></div>
+        ${field(t("Titels per bron"), html`<input type="number" min="1" max="30" .value=${String(md.max || 12)} @change=${e => setMd("max", +e.target.value && +e.target.value !== 12 ? +e.target.value : undefined)}>`)}`); })()}`,
     acties: sec(t("Snelle acties"), t("knoppen onder de begroeting op de startpagina"), html`
       ${quick.map((q, i) => html`<div class="row quick">${text(q.label, v => setQuick(i, "label", v), "label")}${iconInput(p, q.icon, v => setQuick(i, "icon", v), "mdi:flash-outline")}
         <select @change=${e => setQuick(i, "type", e.target.value)}>${Object.entries(QUICK_TYPES()).map(([k, l]) => html`<option value=${k} ?selected=${(q.type || "scene") === k}>${l}</option>`)}</select>
