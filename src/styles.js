@@ -531,6 +531,9 @@ export const styles = css`
   .popup li .slider input[type=range]{margin:0;height:6px}
   .popup .prow .seg{justify-self:end}
   .popup .prow .seg button{height:28px;padding:0 11px;font-size:10px}
+  .popup .light-group-controls .seg{flex-wrap:nowrap}
+  .popup .light-group-controls .light-group-icons{justify-self:start}
+  .popup .light-group-controls .light-group-icons button{width:32px;padding:0;justify-content:center}
   .popup li small{display:block;font-size:12px;font-weight:500;opacity:.7;margin-top:2px}
   .popup li .st{font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:.8;white-space:nowrap}
   .popup li ha-icon{--mdc-icon-size:26px}
