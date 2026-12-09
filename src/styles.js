@@ -1,5 +1,6 @@
 import { css, unsafeCSS } from "lit";
 import { settingsStyles } from "./settings.js";
+import { headerSettingsStyles } from "./header-settings.js";
 import { iconPickerStyles } from "./iconpicker.js";
 import { pageStyles } from "./pages.js";
 import { extraStyles } from "./extras.js";
@@ -152,6 +153,7 @@ export const styles = css`
   .pills button.padd ha-icon{width:18px;height:18px;--mdc-icon-size:18px}
   .pills button ha-icon.pedit{width:14px;height:14px;--mdc-icon-size:14px;opacity:.7;margin-left:-2px}
   .title .pills + .quick{margin-top:10px}
+  .title .temp>span{min-width:0;max-width:100%;overflow-wrap:anywhere}
   .ticker div{position:absolute;left:0;top:0;height:24px;display:flex;align-items:center;gap:10px;opacity:0;transform:translateY(100%);transition:opacity .45s var(--ease),transform .45s var(--ease);white-space:nowrap}
   .ticker div.show{opacity:1;transform:none}
   .ticker div.out{opacity:0;transform:translateY(-100%)}
@@ -1017,4 +1019,5 @@ export const styles = css`
   ${unsafeCSS(muStyles)}
   ${unsafeCSS(phoStyles)}
   ${unsafeCSS(liveStyles)}
+  ${unsafeCSS(headerSettingsStyles)}
 `;

@@ -7,6 +7,7 @@ import { attentionSettings } from "./attention-settings.js";
 import { html, nothing } from "lit";
 import { domain, slug, roomSlug, SUFFIX, VERSION } from "./util.js";
 import { QUICK_TYPES, QUICK_DOMAINS, triggerCandidates, selfUpdate } from "./features.js";
+import { headerSensorFields } from "./header-settings.js";
 import { PAGES } from "./pages.js";
 import { mediaCandidates } from "./integrations/medialib.js";
 import { muPlayers } from "./integrations/musiclib.js";
@@ -205,7 +206,8 @@ export function renderSettings(p) {
       ${sec(t("Aandacht"), "", attentionSettings(p, d.home, rules => setHome("attention", rules), value => setHome("lowBattery", value)))}
       ${sec(t("Kop"), "", html`
         ${field(t("Temperatuur"), select(hass, "sensor", d.home?.temperature, v => setHome("temperature", v), { none: true, empty: t("gemiddelde van de kamers"), filter: s => s.attributes.device_class === "temperature" }))}
-        ${field(t("Luchtvochtigheid"), select(hass, "sensor", d.home?.humidity, v => setHome("humidity", v), { none: true, empty: t("gemiddelde van de kamers"), filter: s => s.attributes.device_class === "humidity" }))}`)}
+        ${field(t("Luchtvochtigheid"), select(hass, "sensor", d.home?.humidity, v => setHome("humidity", v), { none: true, empty: t("gemiddelde van de kamers"), filter: s => s.attributes.device_class === "humidity" }))}
+        ${headerSensorFields(p, d.home?.headerSensors, sensors => setHome("headerSensors", sensors))}`)}
       ${sec(t("Zwevende mediaspeler"), t("op telefoons een nu-speelt-balk boven de navigatie; tik erop voor de bediening"), html`
         ${field(t("Tonen"), check(!!d.home?.nowPlaying?.on, v => setNp("on", v || undefined)))}
         ${field(t("Speler"), select(hass, "media_player", d.home?.nowPlaying?.player, v => setNp("player", v || undefined), { empty: t("de speler die nu speelt") }))}
