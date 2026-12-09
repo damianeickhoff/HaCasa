@@ -8,7 +8,8 @@ import { pressDir, pressFor, cardCfg, icoFor, infoCls, ovr, dot, ua } from "./ca
 
 export const GRAPH_HOURS = [3, 6, 12, 24, 48, 168];
 const DC_ICON = { temperature: "mdi:thermometer", humidity: "mdi:water-percent", power: "mdi:lightning-bolt-outline", energy: "mdi:lightning-bolt-outline", illuminance: "mdi:brightness-6", pressure: "mdi:gauge", battery: "mdi:battery", carbon_dioxide: "mdi:molecule-co2", pm25: "mdi:blur", signal_strength: "mdi:wifi" };
-const UNIT_SVG = { "°C": "thermometer", "°F": "thermometer", "%": "water", W: "lightning", kW: "lightning", kWh: "electric", Wh: "electric", "m³": "gas", lx: "sun" };
+// by unit only when the sensor has no device class or icon of its own; "%" says nothing (CPU load, battery, humidity …) (#270)
+const UNIT_SVG = { "°C": "thermometer", "°F": "thermometer", W: "lightning", kW: "lightning", kWh: "electric", Wh: "electric", "m³": "gas", lx: "sun" };
 const DC_SVG = { temperature: "thermometer", humidity: "water", power: "lightning", energy: "electric", gas: "gas", illuminance: "sun", signal_strength: "access_point", data_rate: "chart", data_size: "chart" };
 
 /** fetch and bucket the history of one sensor: `n` points spread over the last `hours`, gaps carry the previous value */
@@ -65,7 +66,7 @@ export function graphCard(p, g0) {
   const per = hours === 24 ? t("Afgelopen 24 uur") : hours % 24 === 0 ? t("Afgelopen {n} dagen", { n: hours / 24 }) : t("Afgelopen {n} uur", { n: hours });
   return html`<div class=${classMap({ card: true, graph: true, unavailable: un, ...infoCls(cfg) })} ${pressDir(p, pressFor(p, id, null, () => p.moreInfo(g.entity)))}>
     ${un ? ua() : nothing}
-    <div class="i">${icoFor(p, id, DC_ICON[dc] || s?.attributes?.icon || "mdi:chart-line", DC_SVG[dc] || UNIT_SVG[unit] || (s?.attributes?.icon ? null : "chart"))}</div>
+    <div class="i">${icoFor(p, id, DC_ICON[dc] || s?.attributes?.icon || "mdi:chart-line", DC_SVG[dc] || (DC_ICON[dc] || s?.attributes?.icon ? null : UNIT_SVG[unit] || "chart"))}</div>
     <div class="c">${ovr(p, id, "state") ?? (un ? t("Onbereikbaar") : fmtVal(num(s.state), unit))}</div>
     <div class="gl">${line(pts)}<i class="now" style=${dotStyle}></i></div>
     <div class="n">${cfg.name || g.name || s?.attributes?.friendly_name || g.entity}</div>

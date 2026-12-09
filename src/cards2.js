@@ -399,8 +399,12 @@ export const cards2Styles = `
   /* garden zone chips */
   .card.garden .lbl.chips button{max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   @media (max-width:900px){
-    .card.people .lbl{display:none}
-    .card.people .s span{width:34px;height:34px;font-size:12px}
+    /* the count may use the whole width next to the icon, and who is away stays as one line at the bottom (#280) */
+    .card.people .c{max-width:calc(var(--card-w) - 2 * var(--cp) - 30px)}
+    .card.people .s{margin-bottom:4px}
+    .card.people .lbl{font-size:10px}
+    .card.people .lbl span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .card.people .s span{width:30px;height:30px;font-size:12px}
     .card.air .lbl.gauges b{font-size:12px}
     .card.air .lbl.gauges small{font-size:7px}
     .card.ev{padding-right:calc(var(--cp) + 52px)}
