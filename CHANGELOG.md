@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Value cards stay after saving (#283).** A sensor that already belonged to the room in Home Assistant was saved, but its card never showed up, not even under hidden cards.
+- **Only your chosen calendars show (#269).** When the panel opened, events from every calendar were loaded before your settings arrived, and stayed for up to 10 minutes. The calendar now waits for your settings and reloads right away when the selection changes.
+
 ## 3.2.0-beta.5 (beta)
 
 Most of this came from justin3636 and olliemaller, who went through the open issues and the rest of the audit in #198. Thanks both!

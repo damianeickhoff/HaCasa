@@ -88,7 +88,15 @@ class HacasaNova extends LitElement {
   /** go to the previous/next room in nav order (home is before the first room) */
   swipe(dir) { const order = [null, ...this.rooms]; const i = order.findIndex(r => (r?.id || null) === (this.room?.id || null)); const n = order[i + dir]; if (n !== undefined) this.go(n); }
   /** a window from last week to five weeks ahead: enough for the week view to page through without refetching */
-  async loadEvents() { this._eventsAt = Date.now(); const from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - (from.getDay() + 6) % 7 - 7); this.events = await fetchEvents(this.hass, this.home?.calendars || [], 42, from); }
+  // remembers which calendars it fetched for, so a change (the saved settings arriving after the fallback "every calendar") refetches,
+  // and an older, slower answer never overwrites a newer one (#269)
+  async loadEvents() {
+    const cals = this.home?.calendars || [], key = JSON.stringify(cals);
+    this._eventsAt = Date.now(); this._evCals = key;
+    const from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - (from.getDay() + 6) % 7 - 7);
+    const events = await fetchEvents(this.hass, cals, 42, from);
+    if (this._evCals === key) this.events = events;
+  }
   async loadHistory(pop) { this.popup = { ...pop, history: null }; const rows = await fetchHistory(this.hass, pop.e.id); if (this.popup?.type === "sensor" && this.popup.e?.id === pop.e.id) this.popup = { ...this.popup, history: rows, loaded: true }; }
   showIdle() { this.idle = true; }
   async loadHourly(pop) { const en = this.config.home?.energy || {}; this.popup = { ...pop, hourly: null }; const [rows, sol] = await Promise.all([hourlyToday(this.hass, en.today), en.solarToday ? hourlyToday(this.hass, en.solarToday) : null]); if (this.popup?.type === "energy") this.popup = { ...this.popup, hourly: rows, solarHourly: sol }; }
@@ -198,7 +206,12 @@ class HacasaNova extends LitElement {
     if (this.userConfig?.setupDone && !this.userConfig.kept30 && !this._keepRan && this.hass.areas && Object.keys(this.hass.states).length) { this._keepRan = true; this.migrateKeep(); }
     if (!this._wizardShown && this.userConfig !== undefined && !this.userConfig?.setupDone && !this.cardConfig) { this._wizardShown = true; this.popup = { type: "wizard", step: 0 }; }
     if (!this._hinted && this.userConfig !== undefined && this.userConfig?.setupDone && !this.userConfig?.hintSeen) { this._hinted = true; this.showToast(t("Tik op een kaart om te schakelen, houd vast voor details. Via ⋯ in de popup stel je dit per kaart in."), 9000, "info"); this.saveUser({ hintSeen: true }); }
-    if (this.home.calendars.length && (!this._eventsAt || Date.now() - this._eventsAt > 10 * 60000)) this.loadEvents();
+    // wait for the saved settings: before they arrive home.calendars is the fallback, every calendar in HA (#269)
+    if (this.userConfig !== undefined) {
+      const cals = this.home.calendars;
+      if (cals.length && (!this._eventsAt || Date.now() - this._eventsAt > 10 * 60000 || this._evCals !== JSON.stringify(cals))) this.loadEvents();
+      else if (!cals.length && this._evCals) { this._evCals = null; this._eventsAt = 0; this.events = []; }   // every calendar switched off
+    }
     if (this.home.weather && (!this._wxAt || Date.now() - this._wxAt > 30 * 60000 || this._wxId !== this.home.weather.entity_id)) this.loadWx();
     const segs = (this.route?.path || "/").split("/").filter(Boolean).map(s => { try { return decodeURIComponent(s); } catch { return s; } });
     // /-/<page> is always a page; a bare /<name> is a room when one has that address, otherwise an old page address (#147)

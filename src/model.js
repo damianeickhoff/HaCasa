@@ -146,8 +146,10 @@ export function buildRooms(hass, config) {
   const players = Object.keys(hass.states).filter(id => id.startsWith("media_player.") && !hass.entities?.[id]?.hidden);   // once, not per room
   let rooms = areas.map(a => {
     // entities added to this room in edit mode (pages[area].add) join the area's own, marked so the cards know
-    const own = byArea.get(a.area_id) || [];
-    const extra = (config.pages?.[a.area_id]?.add || []).filter(id => hass.states[id] && !own.some(e => e.id === id)).map(id => ({ id, reg: hass.entities?.[id] || {}, state: hass.states[id], added: true }));
+    // an entity of the area itself that was also added by hand is marked too: a sensor picked from "In this room" needs it for its value card (#283)
+    const add = new Set(config.pages?.[a.area_id]?.add || []);
+    const own = (byArea.get(a.area_id) || []).map(e => add.has(e.id) ? { ...e, added: true } : e);
+    const extra = [...add].filter(id => hass.states[id] && !own.some(e => e.id === id)).map(id => ({ id, reg: hass.entities?.[id] || {}, state: hass.states[id], added: true }));
     const ents = classify([...own, ...extra], config, hass);
     ents.media = linkMedia(hass, ents.media, config, new Set(config.pages?.[a.area_id]?.add || []), players);
     const s = roomSlug(a.name, a.area_id), pg = config.pages?.[a.area_id] || {};
