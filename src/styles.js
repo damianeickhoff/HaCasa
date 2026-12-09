@@ -17,6 +17,7 @@ import { skyStyles } from "./sky.js";
 import { mlibStyles } from "./integrations/medialib.js";
 import { muStyles } from "./integrations/musiclib.js";
 import { phoStyles } from "./integrations/photolib.js";
+import { liveStyles } from "./livephoto.js";
 
 // Started from our own Homio-style mockup; scoped to the panel host.
 export const styles = css`
@@ -1015,4 +1016,5 @@ export const styles = css`
   ${unsafeCSS(mlibStyles)}
   ${unsafeCSS(muStyles)}
   ${unsafeCSS(phoStyles)}
+  ${unsafeCSS(liveStyles)}
 `;
