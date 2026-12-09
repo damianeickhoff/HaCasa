@@ -21,7 +21,7 @@ In the page settings (**hold the page title**) you choose under **Background** h
 
 - **One photo:** always the same photo, as above.
 - **By time of day:** a different photo for each part of the day. Add a start time and a photo for each one, for example `07:00` a morning shot, `18:00` an evening shot and `22:00` a night shot. The panel shows the photo with the latest start time before now. Before the first one of the day, the last one of the evening stays on.
-- **Lights and effects:** a second photo of the same view with the lights on fades in while a light is on in that room (on the home view: anywhere at home). On top you can place small effects tied to an entity, such as a glow for a running washing machine, a flickering screen for the TV, sound waves for a speaker or a ring for a motion sensor. Tap **Pick spot** and then the place on the photo.
+- **Lights and effects:** a second photo of the same view with the lights on fades in while a light is on in that room (on the home view: anywhere at home). On top you can place small effects tied to an entity, such as a glow for a running washing machine, a flickering screen for the TV, sound waves for a speaker or a ring for a motion sensor. Tap **Choose spot** and then the place on the photo.
 
 ## Tips
 
