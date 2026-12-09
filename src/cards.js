@@ -1,3 +1,4 @@
+import { ACTION_CARD_PREFIX, ACTION_CARD_ICON, actionCall } from "./action-card.js";
 // Card renderers. Each returns a lit template. `p` is the panel (for hass, popups, services).
 import { t, locale, timeOpts } from "./i18n.js";
 import { html, nothing } from "lit";
@@ -666,8 +667,28 @@ export function templateInstances(p) {
   for (const pc of Object.values(p.config.pages || {})) for (const key of (pc.add || [])) { if (!key.startsWith("tpl:")) continue; const m = templateInstance(p, key); if (m) out.push({ id: key, state: m.state, label: m.label, visible: m.visible }); }
   return out;
 }
+/** Render the same button grid in the room and in the card editor. */
+export function actionCard(p, buttons, preview = false) {
+  if (!Array.isArray(buttons)) return nothing;
+  const actions = buttons.flatMap(button => {
+    const call = preview ? null : actionCall(button);
+    if (!preview && !call) return [];
+    const label = call?.label || button.label?.trim() || t("Naam");
+    return [html`<button type="button" class="action-tile" title=${label} ?disabled=${preview}
+      @click=${call ? ev => { ev.stopPropagation(); p.call(call.domain, call.action, call.data); } : nothing}>
+      ${anyIco(button.icon || ACTION_CARD_ICON)}<span>${label}</span>
+    </button>`];
+  });
+  return actions.length || preview ? html`<div class="card action-card">
+    <div class="action-grid" @pointerdown=${ev => ev.stopPropagation()}>${actions}</div>
+  </div>` : nothing;
+}
 /** { label, tpl } for a key in pages[page].add: an entity, a template instance, or one of the panel's own cards */
 export function addedCard(p, key, pageKey) {
+  if (key.startsWith(ACTION_CARD_PREFIX)) {
+    const tpl = actionCard(p, cardCfg(p, key).buttons);
+    return tpl === nothing ? null : { label: t("Actiekaart"), tpl };
+  }
   if (key.startsWith("tpl:")) { const m = templateInstance(p, key); return m ? { label: m.name || t("Template"), tpl: templateCard(p, m, 0) } : null; }
   if (key.includes(".")) { const s = p.hass.states[key]; if (!s) return null; const e = { id: key, state: s, reg: p.hass.entities?.[key] || {} }; const tpl = cardFor(p, e); return tpl ? { label: label(p, e), tpl } : null; }
   const c = findCard(p, key, pageKey); return c ? { label: c.label, tpl: c.tpl } : null;

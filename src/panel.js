@@ -1,3 +1,4 @@
+import { ACTION_CARD_PREFIX } from "./action-card.js";
 // HaCasa Nova: a Home Assistant custom panel (panel_custom) that builds a home view and one
 // page per area, straight from the area/device/entity registries.
 import { loadCalendarColors } from "./calendar.js";
@@ -330,7 +331,7 @@ class HacasaNova extends LitElement {
   /** take a hand-added card off its page again: an add-list entry (a template instance also drops its settings), or a group / graph made for this page */
   async removeAdded(pageKey, key) {
     if (key.startsWith("group:") || key.startsWith("graph:")) { const kind = key.startsWith("group:") ? "groups" : "graphs", id = key.slice(6); await this.saveUser({ [kind]: (this.userConfig?.[kind] || this.config[kind] || []).filter(g => g.id !== id) }); await this.saveCardSettings(key, null); return; }
-    const pc = this.pageCfg(pageKey); await this.savePage(pageKey, { ...pc, add: (pc.add || []).filter(k => k !== key), keep: pc.keep?.filter(k => k !== key) }); if (key.startsWith("tpl:")) await this.saveCardSettings(key, null);
+    const pc = this.pageCfg(pageKey); await this.savePage(pageKey, { ...pc, add: (pc.add || []).filter(k => k !== key), keep: pc.keep?.filter(k => k !== key) }); if (key.startsWith("tpl:") || key.startsWith(ACTION_CARD_PREFIX)) await this.saveCardSettings(key, null);
   }
   /** template cards used to be pinned to a page (room); since 3.1 they are a library placed through edit mode: move the pins into the pages' add lists once */
   migrateTemplates() {
@@ -825,6 +826,7 @@ class HacasaNova extends LitElement {
   async saveOrder() { if (!this.editOrder) return; const pc = this.pageCfg(this.editKey); await this.savePage(this.editKey, { ...pc, order: this.editOrder }); }
   /** the card settings of a card by its page key (entity id, or device:<id> for appliances and power strips) */
   openCardForm(key) {
+    if (key.startsWith(ACTION_CARD_PREFIX)) { this.openPopup({ type: "actionCard", key }); return; }
     if (key.startsWith("device:")) {
       const dev = key.slice(7), a = this.rooms.flatMap(r => r.ents.appliances).find(x => x.device === dev), st = this.rooms.flatMap(r => r.ents.strips).find(x => x.device === dev);
       if (a) this.popup = { type: "appliance", a, form: true }; else if (st) this.popup = { type: "strip", st, form: true };

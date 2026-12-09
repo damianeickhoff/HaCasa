@@ -218,6 +218,15 @@ export const styles = css`
   .card{flex:none;width:var(--card-w);height:var(--card-h);background:var(--card);backdrop-filter:blur(16px) saturate(1.2);-webkit-backdrop-filter:blur(16px) saturate(1.2);border:1px solid var(--line);box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 12px 32px rgba(0,0,0,.18);--cp:22px;padding:var(--cp);display:grid;grid-template-columns:minmax(0,1fr) max-content;grid-template-rows:max-content 1fr max-content max-content 1fr 28px;grid-template-areas:"i c" ". ." "n n" "s s" ". ." "l l";scroll-snap-align:start;position:relative;border-radius:var(--r);overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;animation:rise .55s var(--ease) both;transition:transform .25s var(--ease),background .25s,border-color .25s,padding .3s}
   .card:nth-child(2){animation-delay:60ms}.card:nth-child(3){animation-delay:120ms}.card:nth-child(4){animation-delay:180ms}.card:nth-child(5){animation-delay:240ms}.card:nth-child(n+6){animation-delay:300ms}
   @media (hover:hover){ .card:hover{transform:translateY(-3px);background-color:rgba(255,255,255,.14)} .card.on:hover{background-color:rgba(255,255,255,.4)} .card.art:hover,.card.appart:hover{background-color:transparent} }
+  .card.action-card{display:block;cursor:default}
+  .action-grid{display:flex;flex-wrap:wrap;justify-content:center;align-content:safe center;gap:6px;height:100%;overflow:auto;scrollbar-width:thin;touch-action:pan-y}
+  .action-tile{flex:0 1 clamp(48px, 30%, 78px);min-width:0;min-height:44px;display:grid;justify-items:center;align-content:center;gap:3px;padding:4px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card);color:var(--fg);font:inherit;font-size:11px;cursor:pointer}
+  .action-tile:hover{background:var(--card-on)}
+  .action-tile span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .action-tile img.ico{width:18px;height:18px}
+  .action-tile ha-icon{--mdc-icon-size:18px}
+  .action-card-fields{border:0;min-inline-size:0}
+  .action-card-fields-row{padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid var(--line)}
   .card.on{background:var(--card-on);border-color:var(--line-on)}
   /* no opacity/filter here: both would turn the card into a backdrop root and kill the blur behind it */
   .card.unavailable{background:rgba(255,255,255,.04);border-style:dashed;color:var(--fg-3)}
@@ -666,6 +675,17 @@ export const styles = css`
   .card.value.noname .nm{display:none}
   /* "Kaart toevoegen" popup */
   .popup.addp{width:min(680px,calc(100vw - 32px));max-width:none;padding-bottom:0}
+  .popup.addp.action-card-editor{width:min(960px,calc(100vw - 32px))}
+  .popup.action-card-editor .fwrap{grid-template-columns:var(--card-w) minmax(0,1fr)}
+  .popup.action-card-editor .pvc{pointer-events:auto}
+  .popup.action-card-editor .action-tile:disabled{cursor:default}
+  .popup.action-card-editor .action-tile:disabled:hover{background:var(--card)}
+  .popup.action-card-editor .action-preview-note{font-size:12px;color:var(--fg-2);margin-top:8px}
+  .popup.action-card-editor .note{margin-bottom:12px}
+  @media (max-width:900px){
+    .popup.action-card-editor .fwrap{grid-template-columns:minmax(0,1fr)}
+    .popup.action-card-editor .pv{position:static;margin:0;padding:0;background:none;border:0;backdrop-filter:none}
+  }
   .popup.addp .foot{margin-top:22px}
   .popup.addp.nofoot{padding-bottom:30px}
   .popup .pages.types{grid-template-columns:repeat(3,1fr);margin-top:0;margin-bottom:6px}

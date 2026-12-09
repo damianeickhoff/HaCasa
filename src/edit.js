@@ -2,11 +2,12 @@
 // for cards added by hand) button and a grip to drag it into place. Hidden cards leave the strip; a toolbar above it has
 // "Verborgen kaarten" (a popup to bring them back) and "Kaart toevoegen". Cards hidden by a condition stay, dimmed. Also the "Kaart toevoegen" popup: an entity, one of the panel's own
 // cards (or a new group / graph, configured right there), or a template card from the library with its fields filled in.
+import { ACTION_CARD_PREFIX, ACTION_CARD_ICON, actionCall, defaultActionService } from "./action-card.js";
 import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { t, locale } from "./i18n.js";
 import { domain, num, unavailable, icon } from "./util.js";
-import { cardFor, homeCards, findCard, anyIco } from "./cards.js";
+import { cardFor, homeCards, findCard, anyIco, cardCfg, actionCard } from "./cards.js";
 import { GRAPH_HOURS } from "./graph.js";
 import { iconInput } from "./iconpicker.js";
 import { options, entityIds, numericIds, serviceNames } from "./lists.js";
@@ -120,7 +121,7 @@ export const editBar = (p, key) => html`<div class="banner ebar show">
 const areaOf = (p, id) => { const e = p.hass.entities?.[id]; return e?.area_id || (e?.device_id && p.hass.devices?.[e.device_id]?.area_id) || null; };
 const stateText = s => unavailable(s) ? t("Onbereikbaar") : s.state === "on" ? t("Aan") : s.state === "off" ? t("Uit") : num(s.state) != null ? `${s.state}${s.attributes.unit_of_measurement ? " " + s.attributes.unit_of_measurement : ""}` : s.state.length <= 14 ? s.state : "";
 /** add `key` to the page, then open its card settings */
-async function addKey(p, pageKey, key, { cardCfg = null, hideIn = null, haArea = false } = {}) {
+async function addKey(p, pageKey, key, { cardCfg = null, hideIn = null, haArea = false, configure = true } = {}) {
   if (haArea) await p.hass.callWS({ type: "config/entity_registry/update", entity_id: key, area_id: pageKey });
   else if (cardCfg) {
     // the page entry and the card's settings in one save: a template instance saved without its fields renders `$entity` once and errors (#167)
@@ -130,7 +131,7 @@ async function addKey(p, pageKey, key, { cardCfg = null, hideIn = null, haArea =
   } else { const pc = p.pageCfg(pageKey); await p.savePage(pageKey, { ...pc, add: [...new Set([...(pc.add || []), key])] }); }
   if (hideIn) { const pc = p.pageCfg(hideIn); await p.savePage(hideIn, { ...pc, hidden: [...new Set([...(pc.hidden || []), key])] }); }
   if (cardCfg) await p.saveCardSettings(key, cardCfg);
-  setTimeout(() => p.openCardForm(key), haArea ? 800 : 50);              // a registry change arrives through hass first
+  if (configure) setTimeout(() => p.openCardForm(key), haArea ? 800 : 50);              // a registry change arrives through hass first
 }
 /** a new group or graph for this page: straight into the config, then its card settings */
 async function addMade(p, pageKey, kind, item) {
@@ -173,6 +174,7 @@ export const CARD_TYPES = [
   { id: "scenes", group: "panel", label: "Scènes", sub: "scèneknoppen van een ruimte", icon: "mdi:palette-outline", roomKey: "scenes" },
   { id: "presets", group: "panel", label: "Lichtscènes", sub: "opgeslagen lichtstanden van een ruimte", icon: "mdi:lightbulb-group-outline", roomKey: "presets" },
   { id: "group", group: "panel", label: "Groep", sub: "meerdere lampen of stekkers als één kaart", icon: "mdi:shape-outline" },
+  { id: "actions", group: "panel", label: "Actiekaart", sub: "knoppen voor apparaten, scripts en automatiseringen", icon: ACTION_CARD_ICON },
   { id: "graph", group: "panel", label: "Grafiek", sub: "verloop van een sensor", icon: "mdi:chart-line" },
   { id: "tpl", group: "own", label: "Template", sub: "uit je eigen bibliotheek", icon: "mdi:code-braces" },
 ];
@@ -204,7 +206,7 @@ export function addPopup(p, pop) {
 
   if (step === 1) return html`<div class="popup addp nofoot">${head(t("Kaart toevoegen"), t("Welk soort kaart?"))}
     ${GROUPS.map(([g, lbl]) => html`<div class="glbl">${t(lbl)}</div><div class="pages types">${CARD_TYPES.filter(x => x.group === g).map(x => html`
-      <a @click=${() => x.key ? addPanel(x.key) : x.id === "group" ? upd({ step: 2, kind: x.id, gd: { kind: "light", style: "tiles", members: [] } }) : x.id === "graph" ? upd({ step: 2, kind: x.id, gd: { hours: 24 } }) : upd({ step: 2, kind: x.id, q: "" })}><ha-icon icon=${x.icon}></ha-icon><div>${t(x.label)}<small>${t(x.sub)}</small></div></a>`)}</div>`)}
+      <a @click=${() => x.key ? addPanel(x.key) : x.id === "actions" ? p.openPopup({ type: "actionCard", pageKey: key }) : x.id === "group" ? upd({ step: 2, kind: x.id, gd: { kind: "light", style: "tiles", members: [] } }) : x.id === "graph" ? upd({ step: 2, kind: x.id, gd: { hours: 24 } }) : upd({ step: 2, kind: x.id, q: "" })}><ha-icon icon=${x.icon}></ha-icon><div>${t(x.label)}<small>${t(x.sub)}</small></div></a>`)}</div>`)}
     </div>`;
 
   if (type?.roomKey && step === 2) {
@@ -306,4 +308,55 @@ export function addPopup(p, pop) {
     ${pop.other && pop.place !== "ha" ? html`<ul style="margin-top:4px"><li class="tap chk" @click=${() => upd({ hideOther: !pop.hideOther })}><ha-icon icon=${pop.hideOther ? "mdi:checkbox-marked-outline" : "mdi:checkbox-blank-outline"}></ha-icon><div>${t("Verbergen in {room}", { room: otherName })}<small>${t("anders staat hij in beide")}</small></div><span></span></li></ul>` : nothing}
     ${preview ? html`<div class="pvrow"><div class="pvc">${preview}</div><p class="cap">${t("Na het toevoegen open je meteen de kaartinstellingen voor naam, icoon en onderkant.")}</p></div>` : nothing}
     ${foot(html`<button class="on" @click=${() => addKey(p, key, id, { haArea: pop.place === "ha" && !isHome, hideIn: pop.hideOther && pop.place !== "ha" ? pop.other : null })}>${t("Toevoegen en instellen")}</button>`, backBtn(2))}</div>`;
+}
+
+
+export function actionCardEditor(p, pop) {
+  const existing = pop.key ? cardCfg(p, pop.key) : null;
+  const buttons = pop.buttons || existing?.buttons || [{}];
+  const set = next => p.openPopup({ ...pop, buttons: next });
+  const update = (index, patch) => set(buttons.map((button, i) => i === index ? { ...button, ...patch } : button));
+  const valid = buttons.length > 0 && buttons.every(actionCall);
+  const save = async () => {
+    if (!valid || pop.saving || p.notLoaded()) return;
+    const newKey = pop.newKey || ACTION_CARD_PREFIX + Date.now().toString(36);
+    p.openPopup({ ...pop, buttons, newKey, saving: true });
+    try {
+      if (pop.key) await p.saveCardSettings(pop.key, { ...existing, buttons });
+      else await addKey(p, pop.pageKey, newKey, { cardCfg: { buttons }, configure: false });
+      if (p.popup?.type === "actionCard" && p.popup.saving) p.popup = null;
+    } catch {
+      if (p.popup?.type === "actionCard" && p.popup.saving) p.openPopup({ ...pop, buttons, newKey });
+      p.showToast(t("Opslaan mislukt"));
+    }
+  };
+  return html`<div class="popup addp wide action-card-editor">
+    <h2>${t("Actiekaart")}<span class="hb"><button data-close title=${t("Sluiten")}><ha-icon icon="mdi:close"></ha-icon></button></span></h2>
+    <datalist id="action-card-entities">${options(entityIds(p.hass))}</datalist>
+    <datalist id="action-card-services">${options(serviceNames(p.hass))}</datalist>
+    <p class="sub">${t("Geef elke knop een naam en kies een icoon en entiteit. Tik na het opslaan op de knop om de actie uit te voeren.")}</p>
+    <div class="fwrap">
+    <div class="pv">
+      <div class="ey">${t("Voorbeeld")}</div>
+      <div class="pvc">${actionCard(p, buttons, true)}</div>
+      <p class="action-preview-note">${t("Knoppen in het voorbeeld voeren geen acties uit.")}</p>
+    </div>
+    <fieldset class="form action-card-fields" ?disabled=${!!pop.saving}>
+      <p class="note">${t("Laat Actie leeg voor de standaardactie: een lamp of schakelaar schakelen, een script starten of een automatisering uitvoeren.")}</p>
+      ${buttons.map((button, i) => html`<div class="action-card-fields-row">
+        <label class="f"><span>${t("Naam")}</span><input .value=${button.label || ""} @input=${ev => update(i, { label: ev.target.value })}></label>
+        <div class="f"><span>${t("Icoon")}</span>${iconInput(p, button.icon, icon => update(i, { icon }), ACTION_CARD_ICON)}</div>
+        <label class="f"><span>${t("Entiteit")}</span><input list="action-card-entities" .value=${button.entity || ""} @input=${ev => update(i, { entity: ev.target.value })}></label>
+        <label class="f"><span>${t("Actie")}</span><input list="action-card-services" .value=${button.service || ""} placeholder=${defaultActionService(button.entity) || "domain.service"} @input=${ev => update(i, { service: ev.target.value })}></label>
+        ${button.service?.trim() === "media_player.select_source" ? html`
+          <label class="f"><span>${t("Bron")}</span><input list=${"action-source-" + i} .value=${button.source || ""} @input=${ev => update(i, { source: ev.target.value })}></label>
+          <datalist id=${"action-source-" + i}>${options(p.hass.states[button.entity]?.attributes.source_list || [])}</datalist>` : nothing}
+        <label class="f"><span>${t("Data")} (JSON)</span><input .value=${button.data || ""} placeholder="{}" @input=${ev => update(i, { data: ev.target.value })}></label>
+        <button type="button" class="addbtn" @click=${() => set(buttons.filter((_, n) => n !== i))}>${t("Verwijderen")}</button>
+      </div>`)}
+      <button type="button" class="addbtn" @click=${() => set([...buttons, {}])}>+ ${t("Actie toevoegen")}</button>
+    </fieldset>
+    </div>
+    <div class="foot"><div class="modes n1"><button class="on" ?disabled=${!valid || !!pop.saving} @click=${save}>${t("Opslaan")}</button></div></div>
+  </div>`;
 }
