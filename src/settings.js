@@ -9,6 +9,7 @@ import { domain, slug, roomSlug, SUFFIX, VERSION } from "./util.js";
 import { QUICK_TYPES, QUICK_DOMAINS, triggerCandidates, selfUpdate } from "./features.js";
 import { PAGES } from "./pages.js";
 import { mediaCandidates } from "./integrations/medialib.js";
+import { muPlayers } from "./integrations/musiclib.js";
 import { defaultsGrid } from "./defaults.js";
 import { dragRows } from "./drag.js";
 import { iconInput } from "./iconpicker.js";
@@ -113,7 +114,7 @@ export const TABS = () => [
   { id: "standaard", label: t("Kaartstandaarden"), sub: t("tikken, vasthouden, onderaan per soort kaart"), icon: "mdi:card-bulleted-settings-outline" },
   { id: "kamers", label: t("Kamers"), sub: t("welke en in welke volgorde"), icon: "mdi:floor-plan" },
   { id: "startpagina", label: t("Startpagina"), sub: t("sensoren, weer, scènes, media"), icon: "mdi:home-outline" },
-  { id: "media", label: t("Media"), sub: t("mediatheek"), icon: "mdi:multimedia" },
+  { id: "media", label: t("Media"), sub: t("mediatheek, muziek"), icon: "mdi:multimedia" },
   { id: "acties", label: t("Snelle acties"), sub: t("knoppen onder de begroeting"), icon: "mdi:flash-outline" },
   { id: "meldingen", label: t("Bewegen & deurbel"), sub: t("bewegingsbalk, camera-popup"), icon: "mdi:motion-sensor" },
   { id: "agenda", label: t("Agenda & afval"), sub: t("kalenders en ophaaldagen"), icon: "mdi:calendar-blank-outline" },
@@ -226,7 +227,13 @@ export function renderSettings(p) {
         ${cands.length ? field(t("Bronnen"), chips(cands, md.sensors, cands.map(s => s.entity_id), l => setMd("sensors", l.length === cands.length ? undefined : l)), t("sensoren in het formaat van de Upcoming Media Card (Emby, mediarr …), JellyHA voor Jellyfin en de Plex-integratie; standaard alle"))
           : field(t("Bronnen"), html`<span class="mlnone">${t("geen gevonden")}</span>`, t("welke integraties je nodig hebt: zie Uitleg hieronder"))}
         <div class="f"><span>${t("Welke bronnen?")}<small>${t("wat herkend wordt en welke integraties je nodig hebt")}</small></span><button @click=${() => p.openPopup({ type: "mlhelp" })}>${t("Uitleg")}</button></div>
-        ${field(t("Titels per bron"), html`<input type="number" min="1" max="30" .value=${String(md.max || 12)} @change=${e => setMd("max", +e.target.value && +e.target.value !== 12 ? +e.target.value : undefined)}>`)}`); })()}`,
+        ${field(t("Titels per bron"), html`<input type="number" min="1" max="30" .value=${String(md.max || 12)} @change=${e => setMd("max", +e.target.value && +e.target.value !== 12 ? +e.target.value : undefined)}>`)}`); })()}
+      ${muPlayers(p).length ? (() => { const mu = d.music || {}, setMu = (k, v) => set("music", { ...mu, [k]: v });
+        return sec(t("Muziek"), t("je muziekbibliotheek uit Music Assistant: kaart op de startpagina, eigen pagina met zoeken en filters, afspelen en koppelen op je speakers"), html`
+        ${field(t("Tonen"), check(mu.off !== true, v => setMu("off", v ? undefined : true)))}
+        ${field(t("In de kamerbalk"), check(mu.room !== false, v => setMu("room", v ? undefined : false)), t("Muziek als laatste kamer in de balk met de kamers; anders via Meer"))}
+        ${field(t("Hoezen"), html`<span class="mlnone">${t("rechtstreeks van Music Assistant en de diensten")}</span>`, t("hoezen die Music Assistant zelf levert, komen via de Music Assistant-app in Home Assistant, zoals in het Music Assistant-paneel (alleen voor beheerders); voor anderen alleen als Music Assistant een https-adres heeft (Webserver → Basis-URL)"))}
+        ${field(t("Music Assistant-ID"), html`<input type="text" placeholder=${t("automatisch")} .value=${mu.entry || ""} @change=${e => setMu("entry", e.target.value.trim() || undefined)}>`, t("alleen nodig als de bibliotheek leeg blijft: de ID uit het adres van de integratie in Home Assistant"))}`); })() : nothing}`,
     acties: sec(t("Snelle acties"), t("knoppen onder de begroeting op de startpagina"), html`
       ${quick.map((q, i) => html`<div class="row quick">${text(q.label, v => setQuick(i, "label", v), "label")}${iconInput(p, q.icon, v => setQuick(i, "icon", v), "mdi:flash-outline")}
         <select @change=${e => setQuick(i, "type", e.target.value)}>${Object.entries(QUICK_TYPES()).map(([k, l]) => html`<option value=${k} ?selected=${(q.type || "scene") === k}>${l}</option>`)}</select>
