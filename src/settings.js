@@ -10,6 +10,7 @@ import { QUICK_TYPES, QUICK_DOMAINS, triggerCandidates, selfUpdate } from "./fea
 import { PAGES } from "./pages.js";
 import { mediaCandidates } from "./integrations/medialib.js";
 import { muPlayers } from "./integrations/musiclib.js";
+import { phoReady, phoFolders, phoKeywords } from "./integrations/photolib.js";
 import { defaultsGrid } from "./defaults.js";
 import { dragRows } from "./drag.js";
 import { iconInput } from "./iconpicker.js";
@@ -114,7 +115,7 @@ export const TABS = () => [
   { id: "standaard", label: t("Kaartstandaarden"), sub: t("tikken, vasthouden, onderaan per soort kaart"), icon: "mdi:card-bulleted-settings-outline" },
   { id: "kamers", label: t("Kamers"), sub: t("welke en in welke volgorde"), icon: "mdi:floor-plan" },
   { id: "startpagina", label: t("Startpagina"), sub: t("sensoren, weer, scènes, media"), icon: "mdi:home-outline" },
-  { id: "media", label: t("Media"), sub: t("mediatheek, muziek"), icon: "mdi:multimedia" },
+  { id: "media", label: t("Media"), sub: t("mediatheek, muziek, foto's"), icon: "mdi:multimedia" },
   { id: "acties", label: t("Snelle acties"), sub: t("knoppen onder de begroeting"), icon: "mdi:flash-outline" },
   { id: "meldingen", label: t("Bewegen & deurbel"), sub: t("bewegingsbalk, camera-popup"), icon: "mdi:motion-sensor" },
   { id: "agenda", label: t("Agenda & afval"), sub: t("kalenders en ophaaldagen"), icon: "mdi:calendar-blank-outline" },
@@ -233,7 +234,21 @@ export function renderSettings(p) {
         ${field(t("Tonen"), check(mu.off !== true, v => setMu("off", v ? undefined : true)))}
         ${field(t("In de kamerbalk"), check(mu.room !== false, v => setMu("room", v ? undefined : false)), t("Muziek als laatste kamer in de balk met de kamers; anders via Meer"))}
         ${field(t("Hoezen"), html`<span class="mlnone">${t("rechtstreeks van Music Assistant en de diensten")}</span>`, t("hoezen die Music Assistant zelf levert, komen via de Music Assistant-app in Home Assistant, zoals in het Music Assistant-paneel (alleen voor beheerders); voor anderen alleen als Music Assistant een https-adres heeft (Webserver → Basis-URL)"))}
-        ${field(t("Music Assistant-ID"), html`<input type="text" placeholder=${t("automatisch")} .value=${mu.entry || ""} @change=${e => setMu("entry", e.target.value.trim() || undefined)}>`, t("alleen nodig als de bibliotheek leeg blijft: de ID uit het adres van de integratie in Home Assistant"))}`); })() : nothing}`,
+        ${field(t("Music Assistant-ID"), html`<input type="text" placeholder=${t("automatisch")} .value=${mu.entry || ""} @change=${e => setMu("entry", e.target.value.trim() || undefined)}>`, t("alleen nodig als de bibliotheek leeg blijft: de ID uit het adres van de integratie in Home Assistant"))}`); })() : nothing}
+      ${phoReady(p) || d.photos?.off === true ? (() => { const ph = d.photos || {}, setPh = (k, v) => set("photos", { ...ph, [k]: v }), dirs = phoFolders(p);
+        return sec(t("Foto's"), t("foto's uit de mediabronnen van Home Assistant (de map media, Immich, Synology, Google Foto's): kaart op de startpagina, eigen pagina met mappen, diavoorstelling"), html`
+        ${field(t("Tonen"), check(ph.off !== true, v => setPh("off", v ? undefined : true)))}
+        ${field(t("In de kamerbalk"), check(ph.room !== false, v => setPh("room", v ? undefined : false)), t("Foto's als laatste kamer in de balk met de kamers; anders via Meer"))}
+        ${(() => { const sel = ph.folders?.length ? ph.folders : ph.folder ? [ph.folder] : [], tog = id => { const l = sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]; set("photos", { ...ph, folder: undefined, folders: l.length ? l : undefined }); };
+          return field(t("Mappen"), dirs.length ? html`<div class="chips">${dirs.map(f => html`<button class=${sel.includes(f.id) ? "on" : ""} @click=${() => tog(f.id)}>${f.name}</button>`)}</div>` : html`<span class="mlnone">${t("open eerst de fotopagina")}</span>`,
+            t("waar de kaart en de slaapstand hun foto's vandaan halen, inclusief submappen; niets gekozen = alle bronnen")); })()}
+        ${field(t("Alleen met sterren"), html`<select @change=${e => setPh("stars", +e.target.value || undefined)}>${[0, 1, 2, 3, 4, 5].map(n => html`<option value=${n} ?selected=${(+ph.stars || 0) === n}>${n ? "★".repeat(n) + (n < 5 ? " " + t("of meer") : "") : t("alle foto's")}</option>`)}</select>`, t("voor de kaart en de slaapstand; de sterren uit Lightroom, Foto's, digiKam … (leest de fotogegevens)"))}
+        ${(() => { const kws = phoKeywords(), cur = ph.keyword || "";
+          return field(t("Alleen met trefwoord"), html`<select @change=${e => setPh("keyword", e.target.value || undefined)}><option value="" ?selected=${!cur}>${t("alle foto's")}</option>${(cur && !kws.includes(cur) ? [cur, ...kws] : kws).map(k => html`<option value=${k} ?selected=${k === cur}>${k}</option>`)}</select>`,
+            kws.length ? t("voor de kaart en de slaapstand; de trefwoorden die de gelezen foto's dragen") : t("nog geen trefwoorden gelezen: open een map op de fotopagina")); })()}
+        ${field(t("Fotogegevens lezen"), check(ph.meta !== false, v => setPh("meta", v ? undefined : false)), t("datum, camera, plaats, trefwoorden en sterren uit EXIF, XMP en IPTC, om op te filteren; leest het begin van elke foto (128 KB) en onthoudt het in deze browser"))}
+        ${field(t("Wisseltijd"), html`<input type="number" min="3" max="120" .value=${String(ph.interval || 8)} @change=${e => setPh("interval", +e.target.value && +e.target.value !== 8 ? Math.max(3, +e.target.value) : undefined)}>`, t("seconden per foto in de diavoorstelling"))}
+        ${field(t("In de slaapstand"), check(!!ph.idle, v => setPh("idle", v || undefined)), (d.idleMinutes ?? 0) > 0 ? t("de diavoorstelling vult het slaapscherm, met een kleine klok; tik om te stoppen") : t("zet eerst ‘Slaapstand na’ bij Algemeen op een aantal minuten"))}`); })() : nothing}`,
     acties: sec(t("Snelle acties"), t("knoppen onder de begroeting op de startpagina"), html`
       ${quick.map((q, i) => html`<div class="row quick">${text(q.label, v => setQuick(i, "label", v), "label")}${iconInput(p, q.icon, v => setQuick(i, "icon", v), "mdi:flash-outline")}
         <select @change=${e => setQuick(i, "type", e.target.value)}>${Object.entries(QUICK_TYPES()).map(([k, l]) => html`<option value=${k} ?selected=${(q.type || "scene") === k}>${l}</option>`)}</select>

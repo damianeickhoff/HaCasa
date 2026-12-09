@@ -3,6 +3,7 @@ import { t, tn, locale, hourLabel } from "./i18n.js";
 import { html, nothing } from "lit";
 import { num, relTime, clock } from "./util.js";
 import { condText, condIcon } from "./cards.js";
+import { phoIdle } from "./integrations/photolib.js";
 
 /* ---------- persistent notifications (live subscription) ---------- */
 /** Home Assistant sends the full set once ("current"), then only what changed ("added", "updated", "removed"),
@@ -52,6 +53,7 @@ export function keypad(p, pop) {
 
 /* ---------- idle screen ---------- */
 export function idleScreen(p) {
+  const ph = phoIdle(p); if (ph) return ph;   // the photo slideshow (Settings → Media → Photos → On the idle screen)
   const w = p.home?.weather, h = p.home;
   const date = new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
   return html`<div class="idle" @pointerdown=${() => p.wake()}>

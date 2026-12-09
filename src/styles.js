@@ -16,6 +16,7 @@ import { popup2Styles } from "./popups2.js";
 import { skyStyles } from "./sky.js";
 import { mlibStyles } from "./integrations/medialib.js";
 import { muStyles } from "./integrations/musiclib.js";
+import { phoStyles } from "./integrations/photolib.js";
 
 // Started from our own Homio-style mockup; scoped to the panel host.
 export const styles = css`
@@ -1013,4 +1014,5 @@ export const styles = css`
   ${unsafeCSS(motionStyles)}
   ${unsafeCSS(mlibStyles)}
   ${unsafeCSS(muStyles)}
+  ${unsafeCSS(phoStyles)}
 `;
