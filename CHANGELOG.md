@@ -1,9 +1,23 @@
 # Changelog
 
-## Unreleased
+## 3.2.0-beta.6 (beta)
 
+Most of this came from MartijnThomas and coasting24, who sent a big batch of pull requests this week. Thanks both!
+
+- **Attention rules per entity (#265).** Under Settings → Home page → *Attention*: leave an entity out of Attention, give one battery its own limit, or only report a device as unavailable after a number of minutes. The battery limit moved here too. Thanks MartijnThomas!
+- **Actions card (#274).** A card with your own buttons: each has a name, an icon, an entity and an action (or the default one: toggle a light or switch, start a script, run an automation). A live preview shows it while you set it up. Thanks MartijnThomas!
+- **Thermostat card and popup (#271).** One row of mode buttons on the card (choose which under *Visible modes*), also on phones, and the popup gets fan speed and vertical and horizontal swing when the device has them. *Room temperature* shows a separate sensor instead of the thermostat's own reading. Thanks MartijnThomas!
+- **Colour temperature for light groups (#281).** The group popup switches between brightness and colour temperature, together or per lamp. Thanks MartijnThomas!
+- **Sensors page: choose what shows (#272).** *Choose* hides sensors right on the page, and *Edit sensors* in the More menu adds sensors that aren't in a room. Thanks MartijnThomas!
+- **Calendar (#278):** events a week or more away show a short date ("2 Jan"), and the calendar popup uses the colours you gave your calendars in Home Assistant. Thanks MartijnThomas!
+- **Hide temperature or humidity in a header (#279)** with *None* in the page settings. Thanks MartijnThomas!
+- **Performance mode (#275).** For a slow wall tablet: the cards get a blurred picture of the photo instead of a live blur, and the photo stands still. Settings → General → *Performance mode*, off by default. Thanks coasting24!
 - **Value cards stay after saving (#283).** A sensor that already belonged to the room in Home Assistant was saved, but its card never showed up, not even under hidden cards.
 - **Only your chosen calendars show (#269).** When the panel opened, events from every calendar were loaded before your settings arrived, and stayed for up to 10 minutes. The calendar now waits for your settings and reloads right away when the selection changes.
+- **Household card on phones (#280)** shows who is away again, and the count fits.
+- **Graph card icon (#270):** a sensor in % (CPU load, battery …) no longer gets the humidity drop. It uses the sensor's own icon, and you can still pick one in the card settings.
+- **Room photos switch smoothly (#276):** a big photo no longer paints in line by line; the old one stays until the new one is ready. The System page skips "Invalid Date" uptimes and text sensors as network values, and rounds its numbers. Thanks coasting24!
+- **Phones (#273):** brightness steps in a light group tile and long media titles no longer run into the controls. Thanks MartijnThomas!
 
 ## 3.2.0-beta.5 (beta)
 
