@@ -7,7 +7,7 @@ import { icon, isOn, unavailable, num, relTime, shortDate, domain, atHome } from
 import { name, deviceName } from "./model.js";
 import { PAGES, SENSOR_PAGE_SETTINGS, SENSOR_PAGE_DOMAINS, sensorPageDefaultIds } from "./pages.js";
 import { keypad, bars } from "./extras.js";
-import { eventWhen, timeline, applianceState } from "./extras2.js";
+import { eventDate, eventWhen, timeline, applianceState } from "./extras2.js";
 import { wasteColor, wasteWhen, condText, condIcon, condSvg, label, camStream, attFilter, ATT_FILTERS, mediaView , lightCaps, batteryOf, groupMembers, groupKind, groupCaps, cardType, anyIco, cardCfg, guardSwitch } from "./cards.js";
 import { roomPresets, snapshot, applyPreset, presetMatches, installUpdate, pendingUpdates } from "./features.js";
 import { modeList, toggleMode } from "./extras3.js";
