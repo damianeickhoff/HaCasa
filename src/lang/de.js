@@ -528,4 +528,5 @@ export default {
   "Fase": "Phase",
   "Verwacht verbruik": "Erwarteter Verbrauch",
   "Gestopt": "Gestoppt",
+  "Prestatiemodus": "Leistungsmodus", "voor een trage wandtablet: geen live vervaging achter de kaarten, de foto staat stil": "für ein langsames Wandtablet: kein Live-Weichzeichnen hinter den Karten, das Foto steht still",
 };

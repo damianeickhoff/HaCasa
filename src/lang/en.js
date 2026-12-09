@@ -596,4 +596,5 @@ export default {
   "Fase": "Phase",
   "Verwacht verbruik": "Expected use",
   "Gestopt": "Stopped",
+  "Prestatiemodus": "Performance mode", "voor een trage wandtablet: geen live vervaging achter de kaarten, de foto staat stil": "for a slow wall tablet: no live blur behind the cards, the photo stands still",
 };

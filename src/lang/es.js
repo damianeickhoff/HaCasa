@@ -253,4 +253,5 @@ export default {
   "Tik op een camera of sensor om hem te verbergen of weer te tonen.": "Toca una cámara o un sensor para ocultarlo o volver a mostrarlo.",
   "{n} nu": "{n} ahora",
   "{n}× in 24 uur": "{n}× en 24 horas",
+  "Prestatiemodus": "Modo de rendimiento", "voor een trage wandtablet: geen live vervaging achter de kaarten, de foto staat stil": "para una tableta de pared lenta: sin desenfoque en vivo detrás de las tarjetas, la foto queda quieta",
 };

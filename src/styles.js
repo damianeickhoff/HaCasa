@@ -343,6 +343,7 @@ export const styles = css`
   .card.appart{background:linear-gradient(135deg,color-mix(in srgb,var(--app,#8a8f96) 70%,#1c1c1c) 0%,color-mix(in srgb,var(--app,#8a8f96) 30%,#1c1c1c) 100%)}
   .card.appart .appi{position:absolute;left:calc(var(--card-w) * .17);top:50%;transform:translate(-50%,-50%);--mdc-icon-size:44px;opacity:.95}
   /* light colour tint */
+  .card.card.tinted{background:var(--tint)}   /* the light's colour (cards.js), over the card's live blur */
   .card.tinted .slider{background:rgba(255,255,255,.9)}
   /* vertical brightness / speed / position bar: full card height, fills from the bottom, value in the corner */
   .card.vs{padding-right:calc(var(--cp) + 26px)}
@@ -464,6 +465,27 @@ export const styles = css`
   .toast.info{background:rgba(255,255,255,.14);backdrop-filter:blur(20px) saturate(1.3);-webkit-backdrop-filter:blur(20px) saturate(1.3);border:1px solid var(--line);color:#fff;font-weight:600;letter-spacing:0}
   .popup{width:max-content;min-width:400px;max-width:min(620px,calc(100vw - 32px));max-height:80vh;overflow:auto;border-radius:10px;background:rgba(255,255,255,.10);backdrop-filter:blur(24px) saturate(1.3);-webkit-backdrop-filter:blur(24px) saturate(1.3);border:1px solid var(--line);box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 24px 60px rgba(0,0,0,.35);padding:28px 30px 26px;animation:upT .25s var(--ease);scrollbar-width:none}
   .overlay{animation:fadeIn .2s ease-out}
+  /* performance mode (perf.js): the photo stands still, the row's cards show a blurred bitmap of it (--bgblur, fixed to
+     the screen where the photo is: --bgat) under their tint instead of a live backdrop-filter; cards with their own full
+     background keep theirs */
+  :host(.calm) .bg:not(.out){animation:fadeIn .4s ease-out both}
+  :host(.perf) .strip .card{--hcn-tint:var(--card)}
+  :host(.perf) .strip .card:not(.appart):not(.art){backdrop-filter:none;-webkit-backdrop-filter:none;background:linear-gradient(var(--hcn-tint),var(--hcn-tint)),var(--bgblur) var(--bgat,0 0)/var(--bgsize) no-repeat fixed}
+  /* desktop: the cards are zoomed (--cz) and a zoomed element measures its fixed background in zoomed px, so the photo's place on the screen is divided by the zoom, or the bitmap drifts away from the photo */
+  @media (min-width:901px){ :host(.perf:not(.in-card)) .strip .card:not(.appart):not(.art){background-position:0 0,calc(var(--bgx,0px) / var(--cz,1)) calc(var(--bgy,0px) / var(--cz,1));background-size:auto,calc(var(--bgw) / var(--cz,1)) calc(var(--bgh) / var(--cz,1))} }
+  :host(.perf) .strip .card.on{--hcn-tint:var(--card-on)}
+  :host(.perf) .strip .card.tinted{--hcn-tint:var(--tintc)}   /* a lit card's colour (cards.js lightTint) over the bitmap */
+  :host(.perf) .strip .card.unavailable,:host(.perf) .strip .card.add{--hcn-tint:rgba(255,255,255,.04)}
+  /* no transform on these cards: Firefox drops a fixed background to "scroll" on a transformed element, so the bitmap
+     would jump. Entrance by opacity only, hover lift by top, no press shrink; same timing as without the mode */
+  :host(.perf) .strip .card{animation-name:fadeIn;transition:--hcn-tint .25s,top .25s var(--ease),border-color .25s,padding .3s}
+  :host(.perf) .strip .card:active{transform:none}
+  @media (hover:hover){
+    :host(.perf) .strip .card:hover{transform:none;top:-3px;--hcn-tint:rgba(255,255,255,.14)}
+    :host(.perf) .strip .card.on:hover{--hcn-tint:rgba(255,255,255,.4)}
+    :host(.perf) .strip .card.unavailable:hover,:host(.perf) .strip .card.add:hover{--hcn-tint:rgba(255,255,255,.04)}
+  }
+  :host(.calm) .overlay{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(20,20,20,.72)}
   .popup h2{font-size:13px;font-weight:700;letter-spacing:2px;text-transform:uppercase;opacity:.8;display:flex;justify-content:space-between;align-items:center;gap:16px}
   .popup h2 .hb{display:flex;gap:6px;flex:none}
   .popup h2 .bk{display:flex;align-items:center;gap:10px;min-width:0}
