@@ -645,7 +645,7 @@ class HacasaNova extends LitElement {
     const phone = matchMedia("(max-width:900px)").matches;
     return html`${wxDefs}
       ${hold ? html`<div class="bg out" style="--bg:url(&quot;${hold}&quot;)"></div>` : this._prevBg ? html`<div class="bg out" style="--bg:url(&quot;${this._prevBg}&quot;)"></div>` : nothing}
-      ${!ready ? nothing : keyed(bg || "plain", isPage && !bg ? html`<div class="bg plain"></div>` : html`<div class=${classMap({ bg: true, grad: !this.bgOk(bg) })} style=${this.bgStyle(bg, room?.slug)}></div>`)}
+      ${!ready ? nothing : keyed(bg || "plain", isPage && !bg ? html`<div class="bg plain"></div>` : html`<div class=${classMap({ bg: true, grad: !this.bgOk(bg), [lib?.bgClass || "x"]: !!lib?.bgClass })} style=${this.bgStyle(bg, room?.slug)}></div>`)}
       <nav class=${classMap({ nav: true, open: this.drawer, srch: !!this.searchOpen, topnav: this.config.phoneNav === "top" })}>
         <a class="logo" @click=${() => this.go(null)}><span class="mark"><img class="ico logo" src=${icon("hacasa")} alt="HaCasa"></span>${brandTitle(this.config.title || t("Thuis") + ".")}</a>
         ${this.renderLinks(room, isPage)}
@@ -734,6 +734,7 @@ class HacasaNova extends LitElement {
   /** a library page, laid out like a room: its title block, then its cards in the strip */
   renderLib(lp) {
     const m = lp.room(this);
+    if (m.carousel) return html`${m.title}${m.carousel}`;   // the music page's own row (an album's tracks, the queue)
     return html`${m.title}
       <div class="strip" @pointerdown=${this._stripDown} @wheel=${this._stripWheel} @scroll=${this._stripScroll}>${this.stripRows(m.cards)}</div>${this.stripFades()}`;
   }
