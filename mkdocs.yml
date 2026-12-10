@@ -59,6 +59,7 @@ nav:
       - Theme for Home Assistant: theme.md
   - Help:
       - Troubleshooting: troubleshooting.md
+      - Roadmap: roadmap.md
       - Development: development.md
       - Changelog: changelog.md
       - HaCasa v2 (legacy): legacy.md
