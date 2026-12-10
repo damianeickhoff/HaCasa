@@ -18,6 +18,7 @@ import { modeList, toggleMode } from "./extras3.js";
 import { field, text, select, check, condFields } from "./settings.js";
 import { pillEditor, pillList, pillMatches } from "./pills.js";
 import { headerSensorFields } from "./header-settings.js";
+import { globalKeyOf, globalCardFields } from "./card-globals.js";
 import { dragRows } from "./drag.js";
 import { defaultsForm, DEFAULT_TYPES } from "./defaults.js";
 import { LANGUAGES } from "./i18n.js";
@@ -131,7 +132,8 @@ function cardForm(p, pop) {
   p._preview = { id, draft, gd, tpl: previewTemplates(p, id, draft) };
   // the card on this page, else in any room, else wherever it lives (the home page, or an entity card built on the spot)
   try { preview = (p.pageCards(pageKey).find(c => c.key === id) || p.rooms.flatMap(r => p.roomCards(r, true)).find(c => c.key === id) || addedCard(p, id, pageKey))?.tpl || null; } catch (e) { preview = null; } finally { p._preview = null; }
-  const changed = Object.keys(draft).filter(k => draft[k] !== undefined && k !== "noAppliance").length;
+  const changed = Object.keys(draft).filter(k => draft[k] !== undefined && k !== "noAppliance" && k !== "_g").length;
+  const gkey = globalKeyOf(p, id, pop);   // the panel-wide settings only this card uses (weather sources, scenes …)
   const sh = (lbl, cnt) => html`<div class="sh">${lbl}${cnt ? html`<span class="cnt">${cnt}</span>` : nothing}</div>`;
   const row = (lbl, ctrl, sub) => html`<div class="f"><span>${lbl}${sub ? html`<small>${sub}</small>` : nothing}</span>${ctrl}</div>`;
   /** pill choice; `def` is what applies when nothing is chosen (built in, or Card defaults) and picking it stores nothing */
@@ -167,8 +169,9 @@ function cardForm(p, pop) {
     </div>
     <div class="form">
       <div class="grp">${sh(t("Weergave"))}
-        ${builtin && !gd && !["ev", "garden", "todo", "people"].includes(id) ? row(t("Kaart van het paneel"), html`<span class="note">${t("Naam en inhoud volgen de instellingen van het paneel; hieronder kun je de kaart op voorwaarde verbergen.")}</span>`) : nothing}
+        ${builtin && !gd && !gkey && !["ev", "garden", "todo", "people"].includes(id) ? row(t("Kaart van het paneel"), html`<span class="note">${t("Naam en inhoud volgen de instellingen van het paneel; hieronder kun je de kaart op voorwaarde verbergen.")}</span>`) : nothing}
         ${builtin ? panelCardFields(p, id, draft, upd, row) : nothing}
+        ${gkey ? globalCardFields(p, gkey, draft, upd, row) : nothing}
         ${grp ? html`${row(t("Naam"), html`<div class="two"><input type="text" .value=${gd.name || ""} @change=${e => gupd({ name: e.target.value || undefined })}>${iconInput(p, gd.icon, v => gupd({ icon: v }), "mdi:shape-outline")}</div>`)}
           ${row(t("Soort"), html`<div class="seg">${[["light", t("Lampen")], ["plug", t("Stekkers & schakelaars")]].map(([v, l]) => html`<button class=${gkind === v ? "on" : ""} @click=${() => gupd({ kind: v, members: (gd.members || []).filter(x => x.startsWith("light.") === (v === "light")) })}>${l}</button>`)}</div>`, gkind === "light" ? t("helderheid-stappen of kleuren onderaan, zoals op een lampkaart") : t("schakelaars, stekkers en ventilatoren"))}
           ${row(t("Stijl"), html`<div class="seg">${[["tiles", t("tegels (tikken schakelt)")], ["list", t("lijst")], ["count", t("teller")]].map(([v, l]) => html`<button class=${(gd.style || "tiles") === v ? "on" : ""} @click=${() => gupd({ style: v })}>${l}</button>`)}</div>`)}
@@ -248,7 +251,7 @@ function cardForm(p, pop) {
     </div>
   </div>
   <div class="foot"><div class="modes n2">
-    <button class="on" @click=${async () => { const a = acts.filter(x => x && x.label && x.service); await saveMade(); p.saveCardSettings(id, { ...draft, actions: a.length ? a : undefined }); }}>${t("Opslaan")}</button>
+    <button class="on" @click=${async () => { const a = acts.filter(x => x && x.label && x.service), { _g, ...rest } = draft; await saveMade(); if (_g) await p.saveGlobal(_g); p.saveCardSettings(id, { ...rest, actions: a.length ? a : undefined }); }}>${t("Opslaan")}</button>
     <button @click=${() => { if (confirm(t("Weet je het zeker?"))) p.saveCardSettings(id, null); }}>${t("Herstel")}</button>
   </div></div>`;
 }
@@ -526,7 +529,7 @@ export function renderPopup(p, pop) {
           <button class="addline" @click=${() => upd({ lines: [...(d.lines || []), { icon: "mdi:text", text: "" }] })}>${t("+ eigen regel")}</button></div>
         ${pillEditor(p, pop, key, d, upd)}
         <div class="modes n3" style="margin-top:18px">
-          <button class="on" @click=${async () => { if (isHome) { const hm = { ...(p.userConfig?.home || {}), temperature: d.temperature, humidity: d.humidity, headerSensors: d.headerSensors }; if (hm.temperature !== p.userConfig?.home?.temperature || hm.humidity !== p.userConfig?.home?.humidity || JSON.stringify(hm.headerSensors) !== JSON.stringify(p.userConfig?.home?.headerSensors)) await p.saveUser({ home: hm }); }
+          <button class="on" @click=${async () => { if (isHome) { const hm = { ...(p.userConfig?.home || {}), temperature: d.temperature, humidity: d.humidity, headerSensors: d.headerSensors }; if (hm.temperature !== p.userConfig?.home?.temperature || hm.humidity !== p.userConfig?.home?.humidity || JSON.stringify(hm.headerSensors) !== JSON.stringify(p.userConfig?.home?.headerSensors)) await p.saveGlobal({ home: { temperature: d.temperature, humidity: d.humidity, headerSensors: d.headerSensors } }); }
             p.savePage(key, { title: d.title, image: d.image, bgMode: d.bgMode, times: (d.times || []).filter(x => x.from && x.image).length ? d.times.filter(x => x.from && x.image) : undefined, imageLit: d.imageLit, fx: (d.fx || []).filter(f => f.entity && f.at).length ? d.fx.filter(f => f.entity && f.at) : undefined, temperature: isHome ? undefined : d.temperature, humidity: isHome ? undefined : d.humidity, headerSensors: isHome ? undefined : d.headerSensors, lines: (d.lines || []).filter(l => l.text).length ? d.lines.filter(l => l.text) : undefined, hidden: d.hidden.length ? d.hidden : undefined, order: d.order.length ? d.order : undefined, ticker: Object.values(d.ticker).some(v => v === false) ? Object.fromEntries(Object.entries(d.ticker).filter(([, v]) => v === false)) : undefined, tickerSkip: d.tickerSkip.length ? d.tickerSkip : undefined, tickerWhen: d.tickerWhen, add: d.add, keep: d.keep, pills: d.pills }); }}>${t("Opslaan")}</button>
           <button @click=${() => p.savePage(key, null)}>${t("Herstel")}</button>
           <button data-close>${t("Annuleren")}</button></div></div>`;

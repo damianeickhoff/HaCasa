@@ -17,6 +17,7 @@ import { lightCard, switchCard, mediaCard, coverCard, climateCard, sensorCard, s
 import { editStrip, editBar, editTools, canEdit } from "./edit.js";
 import { renderPopup, moreItems } from "./popups.js";
 import { renderSettings, loadUserConfig, saveUserConfig, mergeConfig, diffConfig } from "./settings.js";
+import { applyGlobal } from "./card-globals.js";
 import { renderPage, PAGES, PAGE_ALIAS, PAGE_URL, pageKey, LIB_PAGES } from "./pages.js";
 import { slidesLayer } from "./integrations/photolib.js";
 import { nowPlaying } from "./nowplaying.js";
@@ -54,7 +55,7 @@ class HacasaNova extends LitElement {
   static properties = {
     hass: { attribute: false }, narrow: { type: Boolean }, route: { attribute: false }, panel: { attribute: false },
     config: { state: true }, popup: { state: true }, drawer: { state: true }, edit: { state: true }, editKey: { state: true }, editOrder: { state: true }, editDrag: { state: true }, iconPick: { state: true }, now: { state: true },
-    draft: { state: true }, saved: { state: true }, roomDrag: { state: true }, ghLatest: { state: true }, stab: { state: true }, attFilter: { state: true }, search: { state: true }, sysInfo: { state: true }, netHist: { state: true }, battEta: { state: true }, notifications: { state: true }, idle: { state: true }, toast: { state: true }, events: { state: true }, birthdayEvents: { state: true }, templates: { state: true }, navFloor: { state: true }, searchOpen: { state: true }, wx: { state: true }, stripScrolled: { state: true }, lightHist: { state: true }, climateHist: { state: true }, plugHist: { state: true }, plugTimers: { state: true }, sensFilter: { state: true }, sensGroup: { state: true }, pageFilter: { state: true }, pageGroup: { state: true }, energyHist: { state: true }, graphHist: { state: true }, todo: { state: true },
+    draft: { state: true }, saved: { state: true }, roomDrag: { state: true }, ghLatest: { state: true }, stab: { state: true }, sq: { state: true }, sopen: { state: true }, attFilter: { state: true }, search: { state: true }, sysInfo: { state: true }, netHist: { state: true }, battEta: { state: true }, notifications: { state: true }, idle: { state: true }, toast: { state: true }, events: { state: true }, birthdayEvents: { state: true }, templates: { state: true }, navFloor: { state: true }, searchOpen: { state: true }, wx: { state: true }, stripScrolled: { state: true }, lightHist: { state: true }, climateHist: { state: true }, plugHist: { state: true }, plugTimers: { state: true }, sensFilter: { state: true }, sensGroup: { state: true }, pageFilter: { state: true }, pageGroup: { state: true }, energyHist: { state: true }, graphHist: { state: true }, todo: { state: true },
   };
 
   constructor() {
@@ -351,6 +352,9 @@ class HacasaNova extends LitElement {
   /** the stored settings have not been read yet (or reading failed): saving now would replace them with just this change */
   notLoaded() { if (this.userConfig !== undefined) return false; this.showToast(t("Opslaan mislukt")); return true; }
   /** merge a patch into the per-user settings and save it */
+  /** panel-wide settings changed outside the settings page (a card's or a page's settings): stored, and copied into an
+   *  open settings draft too, or saving that draft would put the old values back */
+  async saveGlobal(g) { if (this.notLoaded()) return; await this.saveUser(applyGlobal(this.userConfig, g)); if (this.draft) this.draft = applyGlobal(this.draft, g); }
   async saveUser(patch) { if (this.notLoaded()) return; this.userConfig = { ...(this.userConfig || {}), ...patch }; await saveUserConfig(this.hass, this.userConfig); this.applyConfig(); }
   /** wizard result -> user settings (null = skipped: only remember that it ran) */
   async finishWizard(d) {

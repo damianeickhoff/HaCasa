@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **A tidier settings page.** Fourteen tabs became seven categories (Appearance, Rooms and pages, Home page, Devices and behaviour, Connections, Cards, Backup and about), each with small groups instead of one long form, and a search box that finds any setting. On a phone you tap into a category and back.
+- **Card settings live on the card.** Weather sources (warnings, UV, air quality, pollen), the thermostat, the alarm, scenes, birthdays and the photo filters are now set in that card's own settings (⋯ → Card settings, or tap it in edit mode). Your existing choices carry over. The home page header readings stay in the page settings.
+
 ## 3.2.0-beta.9 (beta)
 
 - **Weather warnings and pollen.** An official warning (KNMI through NL Weather, or DWD) leads the line under the greeting and sits at the top of the weather popup. The popup also shows pollen (DWD Pollenflug, Kleenex Pollenradar), UV and outdoor air quality when you have them. From coasting24's fork; Kleenex and KNMI thanks to MartijnThomas.
