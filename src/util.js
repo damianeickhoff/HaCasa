@@ -83,3 +83,7 @@ export function navigate(path) {
 // buttons, scenes and events are "unknown" until first used: only a real "unavailable" counts as offline for them
 const STATELESS = ["button", "input_button", "scene", "event", "notify"];
 export const isDown = e => STATELESS.includes(domain(e.id)) ? e.state?.state === "unavailable" : unavailable(e.state);
+
+/** click on a settings row (<label class="f">): a label passes its clicks on to the first control inside it, which for a
+ *  row of pills (buttons) silently picks the first pill. Only an input, select or textarea gets the click passed on */
+export const labelClick = e => { if (e.target.closest("button, input, select, textarea, a")) return; const c = e.currentTarget.control; if (!c || c.tagName === "BUTTON") e.preventDefault(); };

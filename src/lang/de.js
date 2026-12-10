@@ -964,4 +964,13 @@ export default {
   "Vraag iets of geef een opdracht, zoals ‘Zet de lampen in de woonkamer aan’.": "Frag etwas oder gib einen Befehl, etwa ‚Schalte das Licht im Wohnzimmer ein‘.",
   "Typ een bericht": "Nachricht eingeben",
   "Versturen": "Senden",
+  // 3.2 adding a card opens the full editor
+  "Zoek een kaart of apparaat": "Karte oder Gerät suchen",
+  "Apparaten en entiteiten": "Geräte und Entitäten",
+  "Kaart toegevoegd": "Karte hinzugefügt",
+  "Toevoegen": "Hinzufügen",
+  "Stel de kaart in zoals je wilt; hij komt op de pagina zodra je op Toevoegen tikt": "Richte die Karte nach Wunsch ein; sie kommt auf die Seite, sobald du auf Hinzufügen tippst",
+  "Waar": "Wo",
+  "Geef de groep een naam en kies de onderdelen": "Gib der Gruppe einen Namen und wähle die Mitglieder",
+  "Kies een sensor": "Wähle einen Sensor",
 };

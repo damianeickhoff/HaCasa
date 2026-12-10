@@ -3,7 +3,7 @@ import { airflowControls } from "./climate-airflow.js";
 import { t, locale, timeOpts } from "./i18n.js";
 import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
-import { icon, isOn, unavailable, num, relTime, shortDate, domain, atHome } from "./util.js";
+import { icon, isOn, unavailable, num, relTime, shortDate, domain, atHome, labelClick } from "./util.js";
 import { name, deviceName } from "./model.js";
 import { mlibHelp } from "./integrations/medialib.js";
 import { muSpeakers, muPlaylists } from "./integrations/musiclib.js";
@@ -12,7 +12,7 @@ import { bgEditor } from "./livephoto.js";
 import { leavingPopup, coversPopup, nightDefault } from "./situation.js";
 import { keypad, bars } from "./extras.js";
 import { eventDate, eventWhen, timeline, applianceState } from "./extras2.js";
-import { wasteColor, wasteWhen, condText, condIcon, condSvg, label, camStream, attFilter, ATT_FILTERS, mediaView , lightCaps, batteryOf, groupMembers, groupKind, groupCaps, cardType, anyIco, cardCfg, guardSwitch } from "./cards.js";
+import { wasteColor, wasteWhen, condText, condIcon, condSvg, label, camStream, attFilter, ATT_FILTERS, mediaView , lightCaps, batteryOf, groupMembers, groupKind, groupCaps, cardType, anyIco, cardCfg, guardSwitch, groupCard } from "./cards.js";
 import { roomPresets, snapshot, applyPreset, presetMatches, installUpdate, pendingUpdates } from "./features.js";
 import { modeList, toggleMode } from "./extras3.js";
 import { field, text, select, check, condFields } from "./settings.js";
@@ -24,9 +24,9 @@ import { defaultsForm, DEFAULT_TYPES } from "./defaults.js";
 import { LANGUAGES } from "./i18n.js";
 import { fetchHistory } from "./extras2.js";
 import { washDataButtons, washDataRows } from "./integrations/washdata.js";
-import { actionCardEditor, addPopup, hiddenPopup, canEdit, isBuiltin, TPL_ASK, groupCandidates, hoursLabel } from "./edit.js";
+import { actionCardEditor, addPopup, hiddenPopup, canEdit, isBuiltin, TPL_ASK, groupCandidates, hoursLabel, addKey } from "./edit.js";
 import { templateOf, pressDir, lightState, addedCard, climateCard, climateModeLabel } from "./cards.js";
-import { GRAPH_HOURS } from "./graph.js";
+import { GRAPH_HOURS, graphCard } from "./graph.js";
 import { iconInput } from "./iconpicker.js";
 import { options, entityIds, numericIds, serviceNames } from "./lists.js";
 import { lightsPopup, weatherPopup, energyPopup, mediaPopup, agendaPopup } from "./popups2.js";
@@ -44,7 +44,7 @@ const cardKeyOf = (p, pop) => {
   return id && keys.includes(id) ? id : PANEL_POPUPS.includes(pop.type) && keys.includes(pop.type) ? pop.type : null;
 };
 /** popups that get the ⋯ menu: an entity, or a card on the page */
-const hasMenu = (p, pop) => pop.type !== "cardcfg" && !!(entityOf(pop) || cardKeyOf(p, pop));
+const hasMenu = (p, pop) => pop.type !== "cardcfg" && !pop.adding && !!(entityOf(pop) || cardKeyOf(p, pop));
 /** header buttons: ⋯ (card options) when the popup belongs to an entity or a card, and close */
 const hbtns = (p, pop) => html`<span class="hb">${hasMenu(p, pop) ? html`<button class=${pop.menu ? "on" : ""} title=${t("Opties")} @click=${ev => { ev.stopPropagation(); p.openPopup({ ...pop, menu: !pop.menu, form: false }); }}><ha-icon icon="mdi:dots-horizontal"></ha-icon></button>` : nothing}<button data-close title=${t("Sluiten")}><img src=${icon("close")} alt="sluiten" data-close></button></span>`;
 /** the ••• menu: a dropdown under the button (desktop) or a sheet at the bottom (phone), outside .popup so its scroll box can't clip it */
@@ -72,6 +72,7 @@ const wrap = (title, big, sub, body, cls = "") => {
   const { p, pop } = CUR;
   const form = !!(pop.form && entityOf(pop));                // popups without an entity (presets) render their own form
   if (form) { body = cardForm(p, pop); title = html`<span>${t("Kaart instellen")}<span class="rm"> · ${title}</span></span>`; sub = t("Zo ziet de kaart eruit met deze instellingen"); }
+  if (form && pop.adding) { const a = pop.adding, pg = a.page === "home" ? t("Startpagina") : (p.rooms.find(r => r.id === a.page)?.name || a.page); title = html`<span>${t("Kaart toevoegen")}<span class="rm"> · ${pg}</span></span>`; big = a.label || big; sub = t("Stel de kaart in zoals je wilt; hij komt op de pagina zodra je op Toevoegen tikt"); }
   // .pw: the popup plus its ••• menu; a click anywhere in it (outside the menu) closes the menu
   if (pop.back && !form) title = html`<span class="bk"><button class="back" title=${t("Terug")} @click=${ev => { ev.stopPropagation(); p.openPopup(pop.back); }}><ha-icon icon="mdi:arrow-left"></ha-icon></button>${title}</span>`;   // opened from another popup (a light from its group): arrow back
   return html`<div class="pw" @click=${() => { if (pop.menu) p.openPopup({ ...pop, menu: false }); }}><div class=${form ? "popup wide cardf" : "popup " + cls}><h2>${title} ${hbtns(p, pop)}</h2><div class="big">${big}</div><div class="sub">${sub}</div>${body}</div>${pop.menu && hasMenu(p, pop) ? optionsMenu(p, pop) : nothing}</div>`;
@@ -114,9 +115,11 @@ function cardForm(p, pop) {
   const upd = patch => p.openPopup({ ...pop, draft: { ...draft, ...patch } });
   const dom = id.split(".")[0], defs = (p.config.cardDefaults || {})[cardType(p, id)] || {}, st = p.hass.states[id];
   // a group or graph: its definition is edited right here (pop.gd) and saved with the card settings
-  const grp = id.startsWith("group:") ? (p.config.groups || []).find(g => g.id === id.slice(6)) : null, grf = id.startsWith("graph:") ? (p.config.graphs || []).find(g => g.id === id.slice(6)) : null;
+  const adding = pop.adding || null, made = adding?.made;   // adding a card: nothing is stored until Add
+  const grp = id.startsWith("group:") ? (p.config.groups || []).find(g => g.id === id.slice(6)) || (made === "groups" ? { id: id.slice(6) } : null) : null;
+  const grf = id.startsWith("graph:") ? (p.config.graphs || []).find(g => g.id === id.slice(6)) || (made === "graphs" ? { id: id.slice(6) } : null) : null;
   const gd = pop.gd || (grp ? { ...grp } : grf ? { ...grf } : null), gupd = patch => p.openPopup({ ...pop, gd: { ...gd, ...patch } });
-  const saveMade = async () => { if (gd) await p.saveUser({ [grp ? "groups" : "graphs"]: (p.userConfig?.[grp ? "groups" : "graphs"] || p.config[grp ? "groups" : "graphs"] || []).map(x => x.id === gd.id ? gd : x) }); };
+  const saveMade = async () => { if (gd && !made) await p.saveUser({ [grp ? "groups" : "graphs"]: (p.userConfig?.[grp ? "groups" : "graphs"] || p.config[grp ? "groups" : "graphs"] || []).map(x => x.id === gd.id ? gd : x) }); };
   const gkind = grp ? groupKind(gd) : null, gm = grp ? groupMembers(p, gd) : [];                              // a light group gets the light card's bottom lane
   const appliance = pop.type === "appliance", canToggle = ["light", "switch", "input_boolean", "fan", "lock"].includes(dom) || (appliance && !!pop.a.switch) || !!grp;
   // what the card itself honours (cards.js): tap / hold, the template texts, and custom action buttons on the bottom line.
@@ -132,6 +135,7 @@ function cardForm(p, pop) {
   p._preview = { id, draft, gd, tpl: previewTemplates(p, id, draft) };
   // the card on this page, else in any room, else wherever it lives (the home page, or an entity card built on the spot)
   try { preview = (p.pageCards(pageKey).find(c => c.key === id) || p.rooms.flatMap(r => p.roomCards(r, true)).find(c => c.key === id) || addedCard(p, id, pageKey))?.tpl || null; } catch (e) { preview = null; } finally { p._preview = null; }
+  if (adding && gd) { p._preview = { id, draft, gd, tpl: {} }; try { preview = (grp ? groupCard(p, gd) : graphCard(p, gd)) || null; } catch (e) { preview = null; } finally { p._preview = null; } }   // not stored yet, so not on any page
   const changed = Object.keys(draft).filter(k => draft[k] !== undefined && k !== "noAppliance" && k !== "_g").length;
   const gkey = globalKeyOf(p, id, pop);   // the panel-wide settings only this card uses (weather sources, scenes …)
   const sh = (lbl, cnt) => html`<div class="sh">${lbl}${cnt ? html`<span class="cnt">${cnt}</span>` : nothing}</div>`;
@@ -160,6 +164,27 @@ function cardForm(p, pop) {
   const jsonOk = s => { if (!s) return true; try { JSON.parse(s); return true; } catch { return false; } };
   const tplCount = ["tplState", "tplSub", "tplFoot", "tplVisible", "visEntity"].filter(k => draft[k]).length, visMode = pop.visMode || (draft.tplVisible ? "tpl" : "simple");
   const battery = batteryOf(p, pop.e || { id, reg: p.hass.entities?.[id] });
+  // adding: where the card goes (an entity from another room, or moving it in Home Assistant), and what Add still needs
+  const placeGrp = () => {
+    const a = adding, home = a.page === "home", where = home ? t("Startpagina") : (p.rooms.find(r => r.id === a.page)?.name || a.page), otherName = a.other ? (p.rooms.find(r => r.id === a.other)?.name || a.other) : null;
+    const set = patch => p.openPopup({ ...pop, adding: { ...a, ...patch } }), canHa = !home && canEdit(p) && !a.same;
+    if (!canHa && !a.other) return nothing;
+    return html`<div class="grp">${sh(t("Plaatsen"))}
+      ${canHa ? row(t("Waar"), html`<div class="seg">${[["hacasa", t("Alleen in HaCasa")], ["ha", t("Ruimte in Home Assistant wijzigen")]].map(([v, l]) => html`<button class=${a.place === v ? "on" : ""} @click=${() => set({ place: v })}>${l}</button>`)}</div>`,
+        a.place === "ha" ? t("Verplaatst de entiteit naar {room} — ook in andere dashboards, automatiseringen en spraakassistenten.", { room: where }) : otherName ? t("De kaart komt in {room}. In Home Assistant blijft de entiteit in {other}.", { room: where, other: otherName }) : t("De kaart komt in {room}; in Home Assistant verandert niets.", { room: where })) : nothing}
+      ${a.other && a.place !== "ha" ? row(t("Verbergen in {room}", { room: otherName }), html`<input type="checkbox" .checked=${!!a.hideOther} @change=${e => set({ hideOther: e.target.checked || undefined })}>`, t("anders staat hij in beide")) : nothing}
+    </div>`;
+  };
+  const needsEnt = inst && !once && /\$entity(?!\w)/.test([tc?.state, tc?.label, tc?.visible, tc?.data, tc?.path].join(" "));
+  const addWhy = !adding ? "" : grp && !(gd.name && gd.members?.length) ? t("Geef de groep een naam en kies de onderdelen") : grf && !gd.entity ? t("Kies een sensor") : needsEnt && !draft.fields?.entity ? t("Kies een entiteit") : "";
+  const addNow = async () => {
+    if (addWhy || p.notLoaded()) return;
+    const a = acts.filter(x => x && x.label && x.service), { _g, ...rest } = draft, cfg = { ...rest, actions: a.length ? a : undefined }, has = Object.values(cfg).some(v => v !== undefined);
+    if (_g) await p.saveGlobal(_g);
+    if (made) { await p.saveUser({ [made]: [...(p.userConfig?.[made] || p.config[made] || []), { ...gd, room: adding.page }] }); if (has) await p.saveCardSettings(id, cfg); }
+    else await addKey(p, adding.page, id, { cardCfg: has ? cfg : null, haArea: adding.place === "ha" && adding.page !== "home", hideIn: adding.hideOther && adding.place !== "ha" ? adding.other : null, configure: false });
+    p.popup = null; p.showToast(t("Kaart toegevoegd"), 2500, "ok");
+  };
   return html`<div class="fwrap">
     <div class="pv">
       <div class="ey">${t("Voorbeeld")}<span>${t("live")}</span></div>
@@ -168,6 +193,7 @@ function cardForm(p, pop) {
       <div class="prow"><span>${t("Afwijkend van Kaartstandaarden")}</span><b>${changed}</b></div>
     </div>
     <div class="form">
+      ${adding && !gd && !inst ? placeGrp() : nothing}
       <div class="grp">${sh(t("Weergave"))}
         ${builtin && !gd && !gkey && !["ev", "garden", "todo", "people"].includes(id) ? row(t("Kaart van het paneel"), html`<span class="note">${t("Naam en inhoud volgen de instellingen van het paneel; hieronder kun je de kaart op voorwaarde verbergen.")}</span>`) : nothing}
         ${builtin ? panelCardFields(p, id, draft, upd, row) : nothing}
@@ -251,9 +277,10 @@ function cardForm(p, pop) {
     </div>
   </div>
   <div class="foot"><div class="modes n2">
+    ${adding ? html`<button class="on" ?disabled=${!!addWhy} @click=${addNow}>${t("Toevoegen")}</button><button @click=${() => p.openPopup(adding.back)}>${t("Terug")}</button>` : html`
     <button class="on" @click=${async () => { const a = acts.filter(x => x && x.label && x.service), { _g, ...rest } = draft; await saveMade(); if (_g) await p.saveGlobal(_g); p.saveCardSettings(id, { ...rest, actions: a.length ? a : undefined }); }}>${t("Opslaan")}</button>
-    <button @click=${() => { if (confirm(t("Weet je het zeker?"))) p.saveCardSettings(id, null); }}>${t("Herstel")}</button>
-  </div></div>`;
+    <button @click=${() => { if (confirm(t("Weet je het zeker?"))) p.saveCardSettings(id, null); }}>${t("Herstel")}</button>`}
+  </div>${addWhy ? html`<div class="fnote">${addWhy}</div>` : nothing}</div>`;
 }
 
 /** Home Assistant's <ha-camera-stream>, true once it is there. HA loads it with its picture cards, so ask for one and render again when it arrives. */
@@ -507,8 +534,8 @@ export function renderPopup(p, pop) {
       const defImage = isHome ? (p.config.homeImage || "") : ((p.config.roomImage || "").replace("{slug}", r.slug));
       return html`<div class="popup wide"><h2>${t("Pagina instellen")} ${hbtns(p, pop)}</h2><div class="big">${isHome ? t("Startpagina") : r.name}</div><div class="sub">${t("Titel, foto, kaarten en de meldingenregel van deze pagina")}</div>
         <div class="form">
-          <label class="f"><span>${t("Titel")}</span><input type="text" .value=${d.title || ""} placeholder=${isHome ? (p.config.home?.greeting || t("automatisch (Goedemorgen …)")) : (p.hass.areas?.[key]?.name || r.name)} @change=${e => upd({ title: e.target.value || undefined })}></label>
-          <label class="f"><span>${t("Foto")}<small>${t("pad of URL")}</small></span><input type="text" .value=${d.image || ""} placeholder=${defImage} @change=${e => upd({ image: e.target.value || undefined })}></label>
+          <label class="f" @click=${labelClick}><span>${t("Titel")}</span><input type="text" .value=${d.title || ""} placeholder=${isHome ? (p.config.home?.greeting || t("automatisch (Goedemorgen …)")) : (p.hass.areas?.[key]?.name || r.name)} @change=${e => upd({ title: e.target.value || undefined })}></label>
+          <label class="f" @click=${labelClick}><span>${t("Foto")}<small>${t("pad of URL")}</small></span><input type="text" .value=${d.image || ""} placeholder=${defImage} @change=${e => upd({ image: e.target.value || undefined })}></label>
           ${html`
           ${field(t("Temperatuur"), select(hass, "sensor", d.temperature, v => upd({ temperature: v || undefined }), { none: true, empty: isHome ? t("gemiddelde van de kamers") : t("automatisch (sensoren in de kamer)"), filter: s => s.attributes.device_class === "temperature" }))}
           ${field(t("Luchtvochtigheid"), select(hass, "sensor", d.humidity, v => upd({ humidity: v || undefined }), { none: true, empty: isHome ? t("gemiddelde van de kamers") : t("automatisch (sensoren in de kamer)"), filter: s => s.attributes.device_class === "humidity" }))}`}
@@ -573,8 +600,8 @@ export function renderPopup(p, pop) {
       const list = roomPresets(p, r), d = pop.draft || {}, editing = pop.edit ? list.find(x => x.id === pop.edit) : null;
       const upd = patch => p.openPopup({ ...pop, draft: { ...d, ...patch } });
       const body = pop.form ? html`<div class="form">
-          <label class="f"><span>${t("Naam")}</span><input type="text" .value=${d.name ?? editing?.name ?? ""} placeholder=${t("bv. Film, Lezen, Gezellig")} @change=${e => upd({ name: e.target.value })}></label>
-          <label class="f"><span>${t("Icoon")}</span>${iconInput(p, d.icon ?? editing?.icon, v => upd({ icon: v || "" }), "mdi:movie-open-outline")}</label>
+          <label class="f" @click=${labelClick}><span>${t("Naam")}</span><input type="text" .value=${d.name ?? editing?.name ?? ""} placeholder=${t("bv. Film, Lezen, Gezellig")} @change=${e => upd({ name: e.target.value })}></label>
+          <label class="f" @click=${labelClick}><span>${t("Icoon")}</span>${iconInput(p, d.icon ?? editing?.icon, v => upd({ icon: v || "" }), "mdi:movie-open-outline")}</label>
           <div class="sub" style="margin-top:12px">${editing ? t("Bewaart de opgeslagen lampstanden; alleen naam en icoon wijzigen.") : t("Slaat de huidige stand van {n} lampen op: aan/uit, helderheid en kleur.", { n: r.ents.lights.length })}</div>
           <div class="modes n2" style="margin-top:14px">
             <button class="on" @click=${() => p.savePreset(r, { id: editing?.id || Date.now().toString(36), name: (d.name ?? editing?.name) || t("Scène"), icon: (d.icon ?? editing?.icon) || undefined, states: editing ? editing.states : snapshot(p, r) })}>${t("Opslaan")}</button>
@@ -605,7 +632,7 @@ export function renderPopup(p, pop) {
     case "tpl": {
       const list = p.draft?.templates || [], tp = list[pop.index]; if (!tp) return nothing;
       const upd = patch => { p.draft = { ...p.draft, templates: list.map((x, j) => j === pop.index ? { ...x, ...patch } : x) }; };
-      const f = (lbl, ctrl, sub) => html`<label class="f"><span>${lbl}${sub ? html`<small>${sub}</small>` : nothing}</span>${ctrl}</label>`;
+      const f = (lbl, ctrl, sub) => html`<label class="f" @click=${labelClick}><span>${lbl}${sub ? html`<small>${sub}</small>` : nothing}</span>${ctrl}</label>`;
       const txt = (k, ph) => html`<input type="text" .value=${tp[k] || ""} placeholder=${ph} @change=${e => upd({ [k]: e.target.value || undefined })}>`;
       return html`<div class="popup wide"><h2>${t("Templatekaart")} ${hbtns(p, pop)}</h2><div class="big">${tp.name || t("Nieuwe kaart")}</div><div class="sub">${t("Een sjabloon in je bibliotheek: plaats het via Bewerken → Kaart toevoegen → Template, zo vaak je wilt. Tekst en label zijn Jinja-templates; Home Assistant rendert ze live. Opslaan gebeurt met de knop op de instellingenpagina.")}</div>
         <div class="form">

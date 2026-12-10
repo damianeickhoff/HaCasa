@@ -6,7 +6,7 @@ import { ACTION_CARD_PREFIX, ACTION_CARD_ICON, actionCall, defaultActionService 
 import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { t, locale } from "./i18n.js";
-import { domain, num, unavailable, icon } from "./util.js";
+import { domain, num, unavailable, icon, labelClick } from "./util.js";
 import { cardFor, homeCards, findCard, anyIco, cardCfg, actionCard } from "./cards.js";
 import { GRAPH_HOURS } from "./graph.js";
 import { iconInput } from "./iconpicker.js";
@@ -121,7 +121,7 @@ export const editBar = (p, key) => html`<div class="banner ebar show">
 const areaOf = (p, id) => { const e = p.hass.entities?.[id]; return e?.area_id || (e?.device_id && p.hass.devices?.[e.device_id]?.area_id) || null; };
 const stateText = s => unavailable(s) ? t("Onbereikbaar") : s.state === "on" ? t("Aan") : s.state === "off" ? t("Uit") : num(s.state) != null ? `${s.state}${s.attributes.unit_of_measurement ? " " + s.attributes.unit_of_measurement : ""}` : s.state.length <= 14 ? s.state : "";
 /** add `key` to the page, then open its card settings */
-async function addKey(p, pageKey, key, { cardCfg = null, hideIn = null, haArea = false, configure = true } = {}) {
+export async function addKey(p, pageKey, key, { cardCfg = null, hideIn = null, haArea = false, configure = true } = {}) {
   if (haArea) await p.hass.callWS({ type: "config/entity_registry/update", entity_id: key, area_id: pageKey });
   else if (cardCfg) {
     // the page entry and the card's settings in one save: a template instance saved without its fields renders `$entity` once and errors (#167)
@@ -139,6 +139,11 @@ async function addMade(p, pageKey, kind, item) {
   await p.saveUser({ [kind]: [...(p.userConfig?.[kind] || p.config[kind] || []), { ...item, id, room: pageKey }] });
   p.popup = null; setTimeout(() => p.openCardForm((kind === "groups" ? "group:" : "graph:") + id), 50);
 }
+/** a new group or graph: straight into the full card editor; nothing is stored until Add, so closing it leaves no half-made card */
+const newMade = (p, pageKey, made, gd, label, back) => { const id = (made === "groups" ? "grp" : "gr") + Date.now().toString(36);
+  p.openPopup({ type: "cardcfg", key: (made === "groups" ? "group:" : "graph:") + id, form: true, gd: { ...gd, id }, adding: { page: pageKey, made, label, back } }); };
+/** an entity: its own full card editor, with where the card goes at the top */
+const addEntity = (p, pageKey, x, back) => { p.openCardForm(x.id); if (p.popup) p.popup = { ...p.popup, menu: false, adding: { page: pageKey, label: x.name, place: "hacasa", other: x.other, same: x.same, back } }; };
 /* ---------- card types, like Home Assistant's card picker: pick a type, then configure it ---------- */
 const DOOR_DC = ["door", "garage_door", "opening", "garage"], MOTION_DC = ["motion", "occupancy", "presence"];
 const dcOf = s => s.attributes?.device_class;
@@ -190,14 +195,18 @@ export function addPopup(p, pop) {
   const key = pop.key, isHome = key === "home", room = isHome ? null : p.rooms.find(r => r.id === key), where = isHome ? t("Startpagina") : (room?.name || key);
   const upd = patch => p.openPopup({ ...pop, ...patch });
   const type = CARD_TYPES.find(x => x.id === pop.kind) || null, step = pop.step || 1;
-  const stepLabels = [t("Soort"), t("Kiezen"), type?.id === "tpl" || type?.group === "own" ? t("Invullen") : t("Plaatsen")];
+  const stepLabels = [t("Soort"), t("Kiezen"), type?.id === "tpl" || type?.group === "own" ? t("Invullen") : t("Instellen")];
   const steps = html`<div class="steps">${stepLabels.map((l, i) => html`${i ? html`<i class="ln"></i>` : nothing}<span class=${i + 1 === step ? "on" : i + 1 < step ? "done" : ""}><i>${i + 1 < step ? "✓" : i + 1}</i>${l}</span>`)}</div>`;
   const head = (big, sub) => html`<h2>${where}<span class="hb"><button data-close title=${t("Sluiten")}><ha-icon icon="mdi:close"></ha-icon></button></span></h2><div class="big">${big}</div><div class="sub">${sub}</div>${steps}`;
   /** the row of buttons stays in view (the lists above it can be long) */
   const foot = (...btns) => html`<div class="foot"><div class=${`modes n${btns.length}`}>${btns}</div></div>`;
   const backBtn = to => html`<button @click=${() => upd({ step: to, gd: undefined })}>${t("Terug")}</button>`;
-  const f = (lbl, ctrl, sub) => html`<label class="f"><span>${lbl}${sub ? html`<small>${sub}</small>` : nothing}</span>${ctrl}</label>`;
+  const f = (lbl, ctrl, sub) => html`<label class="f" @click=${labelClick}><span>${lbl}${sub ? html`<small>${sub}</small>` : nothing}</span>${ctrl}</label>`;
   const have = new Set(p.pageCards(key).map(c => c.key));
+  const roomName = a => p.rooms.find(r => r.id === a)?.name || p.hass.areas?.[a]?.name || a;
+  const entInfo = s => { const a = areaOf(p, s.entity_id); return { s, id: s.entity_id, name: s.attributes.friendly_name || s.entity_id, area: a, areaName: a ? roomName(a) : "", here: have.has(s.entity_id) || (isHome && a === key), same: a === key, other: a && a !== key && p.rooms.some(r => r.id === a) ? a : null }; };
+  const entRow = (x, ty) => html`<li class=${classMap({ tap: !x.here, dim: x.here })} @click=${() => { if (!x.here) addEntity(p, key, x, { ...pop }); }}>
+      <ha-icon icon=${x.s.attributes.icon || ty.icon}></ha-icon><div>${x.name}${x.area && x.area !== key ? html`<span class="tag">${x.areaName}</span>` : nothing}<small>${x.id}${x.here ? " · " + t("staat al op deze pagina") : ""}</small></div><span class="val">${stateText(x.s)}</span></li>`;
 
   /** a panel card by key: unhide it when it is hidden here, add it when it exists elsewhere, else say what is missing */
   const addPanel = async k => {
@@ -211,11 +220,21 @@ export function addPopup(p, pop) {
     await addKey(p, key, k);
   };
 
-  if (step === 1) return html`<div class="popup addp nofoot">${head(t("Kaart toevoegen"), t("Welk soort kaart?"))}
-    ${GROUPS.map(([g, lbl]) => html`<div class="glbl">${t(lbl)}</div><div class="pages types">${CARD_TYPES.filter(x => x.group === g).map(x => html`
-      <a @click=${() => x.key ? addPanel(x.key) : x.id === "actions" ? p.openPopup({ type: "actionCard", pageKey: key }) : x.id === "group" ? upd({ step: 2, kind: x.id, gd: { kind: "light", style: "tiles", members: [] } }) : x.id === "graph" ? upd({ step: 2, kind: x.id, gd: { hours: 24 } }) : upd({ step: 2, kind: x.id, q: "" })}><ha-icon icon=${x.icon}></ha-icon><div>${t(x.label)}<small>${t(x.sub)}</small></div></a>`)}</div>`)}
+  if (step === 1) {
+    const q = (pop.q || "").toLowerCase().trim(), hit = x => !q || t(x.label).toLowerCase().includes(q) || t(x.sub).toLowerCase().includes(q);
+    const pick = x => x.key ? addPanel(x.key) : x.id === "actions" ? p.openPopup({ type: "actionCard", pageKey: key }) : x.id === "group" ? newMade(p, key, "groups", { kind: "light", style: "tiles", members: [] }, t("Nieuwe groep"), { ...pop }) : x.id === "graph" ? newMade(p, key, "graphs", { hours: 24 }, t("Nieuwe grafiek"), { ...pop }) : upd({ step: 2, kind: x.id, q: "" });
+    const ents = q.length < 2 ? [] : Object.values(p.hass.states).map(s => ({ s, ty: CARD_TYPES.find(x => x.match?.(s)) }))
+      .filter(x => x.ty && !p.hass.entities?.[x.s.entity_id]?.hidden && ((x.s.attributes.friendly_name || "").toLowerCase().includes(q) || x.s.entity_id.includes(q)))
+      .sort((a, b) => (a.s.attributes.friendly_name || "").localeCompare(b.s.attributes.friendly_name || "", locale())).slice(0, 8);
+    const types = GROUPS.map(([g, lbl]) => [lbl, CARD_TYPES.filter(x => x.group === g && hit(x))]).filter(([, l]) => l.length);
+    return html`<div class="popup addp nofoot">${head(t("Kaart toevoegen"), t("Welk soort kaart?"))}
+      <div class="sinput"><ha-icon icon="mdi:magnify"></ha-icon><input type="search" .value=${pop.q || ""} placeholder=${t("Zoek een kaart of apparaat")} aria-label=${t("Zoek een kaart of apparaat")} autofocus @input=${ev => upd({ q: ev.target.value })}></div>
+      ${types.map(([lbl, list]) => html`<div class="glbl">${t(lbl)}</div><div class="pages types">${list.map(x => html`
+        <a @click=${() => pick(x)}><ha-icon icon=${x.icon}></ha-icon><div>${t(x.label)}<small>${t(x.sub)}</small></div></a>`)}</div>`)}
+      ${ents.length ? html`<div class="glbl">${t("Apparaten en entiteiten")}<b>${ents.length}</b></div><ul class="ents">${ents.map(x => entRow(entInfo(x.s), x.ty))}</ul>` : nothing}
+      ${q && !types.length && !ents.length ? html`<div class="sub" style="margin-top:16px">${t("Niets gevonden")}</div>` : nothing}
     </div>`;
-
+  }
   if (type?.roomKey && step === 2) {
     // scenes / light scenes belong to a room: pick whose
     const opts = [...(type.roomKey === "scenes" ? [{ k: "scenes", label: t("Startpagina"), ok: homeCards(p, p.home, true).some(c => c.key === "scenes") }] : []), ...p.rooms.map(r => ({ k: r.id === key ? type.roomKey : `room:${r.id}:${type.roomKey}`, label: r.name, ok: p.roomCards(r, true).some(c => c.key === type.roomKey) }))]
@@ -224,33 +243,11 @@ export function addPopup(p, pop) {
       <ul class="ents">${opts.map(o => html`<li class=${classMap({ tap: o.ok && !o.here, dim: !o.ok || o.here })} @click=${() => { if (o.ok && !o.here) addPanel(o.k); }}><ha-icon icon=${type.icon}></ha-icon><div>${o.label}<small>${o.here ? t("staat al op deze pagina") : o.ok ? "" : t("niets beschikbaar")}</small></div><ha-icon icon="mdi:plus"></ha-icon></li>`)}</ul>
       ${foot(backBtn(1))}</div>`;
   }
-  if (type?.id === "group") {
-    const gd = pop.gd || { kind: "light", style: "tiles", members: [] }, g = patch => upd({ gd: { ...gd, ...patch } }), cands = groupCandidates(p, gd.kind), ok = !!(gd.name && gd.members.length);
-    return html`<div class="popup addp">${head(t("Nieuwe groep"), t("Eén kaart voor meerdere lampen, schakelaars of stekkers"))}
-      <div class="form">
-        ${f(t("Naam"), html`<input type="text" .value=${gd.name || ""} placeholder=${t("bv. Sfeerlampen")} @change=${e => g({ name: e.target.value || undefined })}>`)}
-        ${f(t("Icoon"), html`${iconInput(p, gd.icon, v => g({ icon: v }), "mdi:shape-outline")}`)}
-        ${f(t("Soort"), html`<div class="seg">${[["light", t("Lampen")], ["plug", t("Stekkers & schakelaars")]].map(([v, l]) => html`<button class=${gd.kind === v ? "on" : ""} @click=${() => g({ kind: v, members: [] })}>${l}</button>`)}</div>`, gd.kind === "light" ? t("helderheid-stappen of kleuren onderaan, zoals op een lampkaart") : t("schakelaars, stekkers en ventilatoren"))}
-        ${f(t("Stijl"), html`<div class="seg">${[["tiles", t("tegels (tikken schakelt)")], ["list", t("lijst")], ["count", t("teller")]].map(([v, l]) => html`<button class=${(gd.style || "tiles") === v ? "on" : ""} @click=${() => g({ style: v })}>${l}</button>`)}</div>`)}
-        ${f(t("Onderdelen"), html`<div class="chips">${cands.map(c => html`<button class=${gd.members.includes(c.id) ? "on" : ""} @click=${() => g({ members: gd.members.includes(c.id) ? gd.members.filter(x => x !== c.id) : [...gd.members, c.id] })}>${c.name}</button>`)}</div>`, t("{n} gekozen", { n: gd.members.length }))}
-      </div>
-      ${foot(html`<button class="on" ?disabled=${!ok} @click=${() => ok && addMade(p, key, "groups", gd)}>${t("Toevoegen en instellen")}</button>`, backBtn(1))}</div>`;
-  }
-  if (type?.id === "graph") {
-    const gd = pop.gd || { hours: 24 }, g = patch => upd({ gd: { ...gd, ...patch } }), ok = !!gd.entity;
-    return html`<div class="popup addp">${head(t("Nieuwe grafiek"), t("De lijn van een sensor over de laatste uren of dagen"))}
-      <div class="form">
-        ${f(t("Sensor"), html`<input type="text" list="hcn-numeric" .value=${gd.entity || ""} placeholder="sensor.x" @change=${e => g({ entity: e.target.value || undefined })}><datalist id="hcn-numeric">${options(numericIds(p.hass))}</datalist>`, t("elke numerieke sensor: temperatuur, vochtigheid, vermogen, …"))}
-        ${f(t("Naam"), html`<input type="text" .value=${gd.name || ""} placeholder=${gd.entity ? (p.hass.states[gd.entity]?.attributes.friendly_name || "") : ""} @change=${e => g({ name: e.target.value || undefined })}>`, t("leeg = naam van de sensor"))}
-        ${f(t("Periode"), html`<div class="seg">${GRAPH_HOURS.map(n => html`<button class=${(+gd.hours || 24) === n ? "on" : ""} @click=${() => g({ hours: n })}>${hoursLabel(n)}</button>`)}</div>`)}
-      </div>
-      ${foot(html`<button class="on" ?disabled=${!ok} @click=${() => ok && addMade(p, key, "graphs", gd)}>${t("Toevoegen en instellen")}</button>`, backBtn(1))}</div>`;
-  }
   if (type?.id === "tpl" && step === 2) {
     const list = p.config.templates || [];
     return html`<div class="popup addp">${head(t("Kaart toevoegen"), t("Een nieuwe templatekaart, of een uit je bibliotheek"))}
       <ul class="ents"><li class="tap" @click=${() => upd({ step: 3, pick: "new", nt: { icon: "mdi:code-braces", keep: false } })}><ha-icon icon="mdi:plus-box-outline"></ha-icon><div>${t("Nieuwe templatekaart")}<small>${t("eenmalig voor deze pagina, of bewaren in je bibliotheek")}</small></div><ha-icon icon="mdi:chevron-right"></ha-icon></li></ul>
-      ${list.length ? html`<div class="glbl">${t("Bibliotheek")}<b>${list.length}</b></div><ul class="ents">${list.map(tc => html`<li class="tap" @click=${() => upd({ step: 3, pick: tc.id, fields: {} })}>${anyIco(tc.icon || "mdi:code-braces")}<div>${tc.name || t("Naamloos")}<small>${tc.state || ""}</small></div><ha-icon icon="mdi:chevron-right"></ha-icon></li>`)}</ul>` : nothing}
+      ${list.length ? html`<div class="glbl">${t("Bibliotheek")}<b>${list.length}</b></div><ul class="ents">${list.map(tc => html`<li class="tap" @click=${() => p.openPopup({ type: "cardcfg", key: `tpl:${tc.id}:${Date.now().toString(36)}`, form: true, draft: { fields: {} }, adding: { page: key, label: tc.name || t("Template"), back: { ...pop } } })}>${anyIco(tc.icon || "mdi:code-braces")}<div>${tc.name || t("Naamloos")}<small>${tc.state || ""}</small></div><ha-icon icon="mdi:chevron-right"></ha-icon></li>`)}</ul>` : nothing}
       ${foot(backBtn(1))}</div>`;
   }
   if (type?.id === "tpl" && step === 3 && pop.pick === "new") {
@@ -259,8 +256,9 @@ export function addPopup(p, pop) {
     const txt = (k, ph, sub) => f(t(k === "state" ? "Tekst" : k === "label" ? "Label" : k === "visible" ? "Zichtbaar (voorwaarde)" : k === "name" ? "Naam" : k === "icon" ? "Icoon" : k), html`<input type="text" .value=${nt[k] || ""} placeholder=${ph} @change=${e => n({ [k]: e.target.value || undefined })}>`, sub);
     const place = async () => {
       const def = { name: nt.name, icon: nt.icon, state: nt.state, label: nt.label, visible: nt.visible, visibleInvert: nt.visibleInvert, tap: nt.tap, service: nt.service, data: nt.data, path: nt.path };
-      if (nt.keep) { const id = "tpl" + Date.now().toString(36); await p.saveUser({ templates: [...(p.userConfig?.templates || p.config.templates || []), { ...def, id, room: "none" }] }); await addKey(p, key, `tpl:${id}:${Date.now().toString(36)}`, { cardCfg: { fields: { entity: nt.entity } } }); }
-      else await addKey(p, key, `tpl:once:${Date.now().toString(36)}`, { cardCfg: { once: def, fields: { entity: nt.entity } } });
+      if (nt.keep) { const id = "tpl" + Date.now().toString(36); await p.saveUser({ templates: [...(p.userConfig?.templates || p.config.templates || []), { ...def, id, room: "none" }] }); await addKey(p, key, `tpl:${id}:${Date.now().toString(36)}`, { cardCfg: { fields: { entity: nt.entity } }, configure: false }); }
+      else await addKey(p, key, `tpl:once:${Date.now().toString(36)}`, { cardCfg: { once: def, fields: { entity: nt.entity } }, configure: false });
+      p.popup = null; p.showToast(t("Kaart toegevoegd"), 2500, "ok");
     };
     return html`<div class="popup addp">${head(t("Nieuwe templatekaart"), t("Tekst en label zijn Jinja-templates; Home Assistant rendert ze live"))}
       <div class="form">
@@ -274,49 +272,23 @@ export function addPopup(p, pop) {
         ${nt.tap === "navigate" ? f(t("Pad"), html`<input type="text" .value=${nt.path || ""} placeholder="/energy" @change=${e => n({ path: e.target.value || undefined })}>`) : nothing}
         ${f(t("Bewaren"), html`<div class="seg">${[[false, t("eenmalig, alleen hier")], [true, t("ook in mijn bibliotheek")]].map(([v, l]) => html`<button class=${!!nt.keep === v ? "on" : ""} @click=${() => n({ keep: v })}>${l}</button>`)}</div>`, t("een bewaarde template plaats je later opnieuw via Eigen kaarten"))}
       </div>
-      ${foot(html`<button class="on" ?disabled=${!ok} @click=${() => ok && place()}>${t("Toevoegen en instellen")}</button>`, backBtn(2))}</div>`;
-  }
-  if (type?.id === "tpl" && step === 3) {
-    const tc = (p.config.templates || []).find(x => x.id === pop.pick); if (!tc) return nothing;
-    const fields = pop.fields || {}, setF = (k, v) => upd({ fields: { ...fields, [k]: v } }), ask = TPL_ASK.filter(([k]) => (tc.ask || []).includes(k));
-    // only the entity is needed, and only when the template uses $entity; an empty field keeps the template's own text (its placeholder)
-    const ok = !/\$entity(?!\w)/.test([tc.state, tc.label, tc.visible, tc.data, tc.path].join(" ")) || !!fields.entity;
-    return html`<div class="popup addp">${head(tc.name || t("Template"), t("Vul de velden van deze kaart in"))}
-      <div class="form">
-        ${f(t("Entiteit"), html`<input type="text" list="hcn-entities" .value=${fields.entity || ""} placeholder="sensor.x" @change=${e => setF("entity", e.target.value || undefined)}><datalist id="hcn-entities">${options(entityIds(p.hass))}</datalist>`, t("voor $entity in de templates, details (vasthouden) en schakelen"))}
-        ${ask.map(([k, l]) => f(t(l), html`<input type="text" .value=${fields[k] || ""} placeholder=${tc[k] || ""} @change=${e => setF(k, e.target.value || undefined)}>`, t("door de template gevraagd")))}
-      </div>
-      ${foot(html`<button class="on" ?disabled=${!ok} @click=${() => ok && addKey(p, key, `tpl:${tc.id}:${Date.now().toString(36)}`, { cardCfg: { fields } })}>${t("Toevoegen en instellen")}</button>`, backBtn(2))}</div>`;
+      ${foot(html`<button class="on" ?disabled=${!ok} @click=${() => ok && place()}>${t("Toevoegen")}</button>`, backBtn(2))}</div>`;
   }
   if (type?.match && step === 2) {
     const q = (pop.q || "").toLowerCase().trim();
-    const roomName = a => p.rooms.find(r => r.id === a)?.name || p.hass.areas?.[a]?.name || a;
-    const all = Object.values(p.hass.states).filter(s => type.match(s) && !p.hass.entities?.[s.entity_id]?.hidden)
-      .map(s => { const a = areaOf(p, s.entity_id); return { s, id: s.entity_id, name: s.attributes.friendly_name || s.entity_id, area: a, areaName: a ? roomName(a) : "", here: have.has(s.entity_id) || (isHome && a === key) }; })
+    const all = Object.values(p.hass.states).filter(s => type.match(s) && !p.hass.entities?.[s.entity_id]?.hidden).map(entInfo)
       .filter(x => !q || x.name.toLowerCase().includes(q) || x.id.includes(q) || x.areaName.toLowerCase().includes(q))
       .sort((a, b) => a.name.localeCompare(b.name, locale()));
     const here = [isHome ? t("Al op de startpagina") : t("In deze ruimte"), all.filter(x => x.area === key || (x.here && !x.area))], rest = [[t("Zonder ruimte"), all.filter(x => !x.area && !x.here)], [t("In een andere ruimte"), all.filter(x => x.area && x.area !== key)]];
     const groups = (isHome ? [...rest, here] : [here, ...rest]).filter(g => g[1].length);   // a room lists its own entities first
-    const row = x => html`<li class=${classMap({ tap: !x.here, dim: x.here })} @click=${() => { if (!x.here) upd({ step: 3, pick: x.id, other: x.area && x.area !== key && p.rooms.some(r => r.id === x.area) ? x.area : null, same: x.area === key, place: "hacasa" }); }}>
-      <ha-icon icon=${x.s.attributes.icon || type.icon}></ha-icon><div>${x.name}${x.area && x.area !== key ? html`<span class="tag">${x.areaName}</span>` : nothing}<small>${x.id}</small></div><span class="val">${stateText(x.s)}</span></li>`;
     return html`<div class="popup addp">${head(t(type.label), t("Kies een apparaat of entiteit"))}
-      <div class="sinput"><ha-icon icon="mdi:magnify"></ha-icon><input type="search" .value=${pop.q || ""} placeholder=${t("Zoek op naam, id of ruimte")} autofocus @input=${e => upd({ q: e.target.value })}></div>
-      ${groups.map(([lbl, list]) => html`<div class="glbl">${lbl}<b>${list.length}</b></div><ul class="ents">${list.slice(0, 40).map(row)}</ul>`)}
+      <div class="sinput"><ha-icon icon="mdi:magnify"></ha-icon><input type="search" .value=${pop.q || ""} placeholder=${t("Zoek op naam, id of ruimte")} autofocus @input=${ev => upd({ q: ev.target.value })}></div>
+      ${groups.map(([lbl, list]) => html`<div class="glbl">${lbl}<b>${list.length}</b></div><ul class="ents">${list.slice(0, 40).map(x => entRow(x, type))}</ul>`)}
       ${!all.length ? html`<div class="sub" style="margin-top:16px">${t("Niets gevonden")}</div>` : nothing}
       ${foot(backBtn(1))}</div>`;
   }
-  const id = pop.pick, s = p.hass.states[id], e = { id, state: s, reg: p.hass.entities?.[id] || {} }, otherName = pop.other ? (p.rooms.find(r => r.id === pop.other)?.name || pop.other) : null;
-  const preview = s ? cardFor(p, e) : null;
-  return html`<div class="popup addp">${head(s?.attributes.friendly_name || id, t("Waar hoort de kaart?"))}
-    <ul class="place">
-      <li class=${pop.place === "hacasa" ? "on tap" : "tap"} @click=${() => upd({ place: "hacasa" })}><ha-icon icon=${pop.place === "hacasa" ? "mdi:radiobox-marked" : "mdi:radiobox-blank"}></ha-icon><div>${t("Alleen in HaCasa")}<small>${isHome ? t("De kaart komt op de startpagina; in Home Assistant verandert niets.") : pop.same ? t("De entiteit hoort al bij deze ruimte; de kaart komt erbij.") : otherName ? t("De kaart komt in {room}. In Home Assistant blijft de entiteit in {other}.", { room: where, other: otherName }) : t("De kaart komt in {room}; in Home Assistant verandert niets.", { room: where })}</small></div><span class="st">${t("aanbevolen")}</span></li>
-      ${!isHome && canEdit(p) && !pop.same ? html`<li class=${pop.place === "ha" ? "on tap" : "tap"} @click=${() => upd({ place: "ha" })}><ha-icon icon=${pop.place === "ha" ? "mdi:radiobox-marked" : "mdi:radiobox-blank"}></ha-icon><div>${t("Ruimte in Home Assistant wijzigen")}<small>${t("Verplaatst de entiteit naar {room} — ook in andere dashboards, automatiseringen en spraakassistenten.", { room: where })}</small></div><span class="st adm">${t("beheerder")}</span></li>` : nothing}
-    </ul>
-    ${pop.other && pop.place !== "ha" ? html`<ul style="margin-top:4px"><li class="tap chk" @click=${() => upd({ hideOther: !pop.hideOther })}><ha-icon icon=${pop.hideOther ? "mdi:checkbox-marked-outline" : "mdi:checkbox-blank-outline"}></ha-icon><div>${t("Verbergen in {room}", { room: otherName })}<small>${t("anders staat hij in beide")}</small></div><span></span></li></ul>` : nothing}
-    ${preview ? html`<div class="pvrow"><div class="pvc">${preview}</div><p class="cap">${t("Na het toevoegen open je meteen de kaartinstellingen voor naam, icoon en onderkant.")}</p></div>` : nothing}
-    ${foot(html`<button class="on" @click=${() => addKey(p, key, id, { haArea: pop.place === "ha" && !isHome, hideIn: pop.hideOther && pop.place !== "ha" ? pop.other : null })}>${t("Toevoegen en instellen")}</button>`, backBtn(2))}</div>`;
+  return nothing;
 }
-
 
 export function actionCardEditor(p, pop) {
   const existing = pop.key ? cardCfg(p, pop.key) : null;
@@ -351,14 +323,14 @@ export function actionCardEditor(p, pop) {
     <fieldset class="form action-card-fields" ?disabled=${!!pop.saving}>
       <p class="note">${t("Laat Actie leeg voor de standaardactie: een lamp of schakelaar schakelen, een script starten of een automatisering uitvoeren.")}</p>
       ${buttons.map((button, i) => html`<div class="action-card-fields-row">
-        <label class="f"><span>${t("Naam")}</span><input .value=${button.label || ""} @input=${ev => update(i, { label: ev.target.value })}></label>
+        <label class="f" @click=${labelClick}><span>${t("Naam")}</span><input .value=${button.label || ""} @input=${ev => update(i, { label: ev.target.value })}></label>
         <div class="f"><span>${t("Icoon")}</span>${iconInput(p, button.icon, icon => update(i, { icon }), ACTION_CARD_ICON)}</div>
-        <label class="f"><span>${t("Entiteit")}</span><input list="action-card-entities" .value=${button.entity || ""} @input=${ev => update(i, { entity: ev.target.value })}></label>
-        <label class="f"><span>${t("Actie")}</span><input list="action-card-services" .value=${button.service || ""} placeholder=${defaultActionService(button.entity) || "domain.service"} @input=${ev => update(i, { service: ev.target.value })}></label>
+        <label class="f" @click=${labelClick}><span>${t("Entiteit")}</span><input list="action-card-entities" .value=${button.entity || ""} @input=${ev => update(i, { entity: ev.target.value })}></label>
+        <label class="f" @click=${labelClick}><span>${t("Actie")}</span><input list="action-card-services" .value=${button.service || ""} placeholder=${defaultActionService(button.entity) || "domain.service"} @input=${ev => update(i, { service: ev.target.value })}></label>
         ${button.service?.trim() === "media_player.select_source" ? html`
-          <label class="f"><span>${t("Bron")}</span><input list=${"action-source-" + i} .value=${button.source || ""} @input=${ev => update(i, { source: ev.target.value })}></label>
+          <label class="f" @click=${labelClick}><span>${t("Bron")}</span><input list=${"action-source-" + i} .value=${button.source || ""} @input=${ev => update(i, { source: ev.target.value })}></label>
           <datalist id=${"action-source-" + i}>${options(p.hass.states[button.entity]?.attributes.source_list || [])}</datalist>` : nothing}
-        <label class="f"><span>${t("Data")} (JSON)</span><input .value=${button.data || ""} placeholder="{}" @input=${ev => update(i, { data: ev.target.value })}></label>
+        <label class="f" @click=${labelClick}><span>${t("Data")} (JSON)</span><input .value=${button.data || ""} placeholder="{}" @input=${ev => update(i, { data: ev.target.value })}></label>
         <button type="button" class="addbtn" @click=${() => set(buttons.filter((_, n) => n !== i))}>${t("Verwijderen")}</button>
       </div>`)}
       <button type="button" class="addbtn" @click=${() => set([...buttons, {}])}>+ ${t("Actie toevoegen")}</button>

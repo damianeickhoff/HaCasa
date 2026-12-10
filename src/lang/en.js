@@ -1003,4 +1003,13 @@ export default {
   "Vraag iets of geef een opdracht, zoals ‘Zet de lampen in de woonkamer aan’.": "Ask something or give a command, like ‘Turn on the living room lights’.",
   "Typ een bericht": "Type a message",
   "Versturen": "Send",
+  // 3.2 adding a card opens the full editor
+  "Zoek een kaart of apparaat": "Search for a card or device",
+  "Apparaten en entiteiten": "Devices and entities",
+  "Kaart toegevoegd": "Card added",
+  "Toevoegen": "Add",
+  "Stel de kaart in zoals je wilt; hij komt op de pagina zodra je op Toevoegen tikt": "Set the card up the way you want; it lands on the page when you tap Add",
+  "Waar": "Where",
+  "Geef de groep een naam en kies de onderdelen": "Give the group a name and choose its members",
+  "Kies een sensor": "Choose a sensor",
 };

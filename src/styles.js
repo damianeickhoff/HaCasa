@@ -604,8 +604,9 @@ export const styles = css`
   .popup .coll small{display:block;font-size:12px;font-weight:500;opacity:.7}
   .popup .coll ha-icon.chev{margin-left:auto;--mdc-icon-size:18px;opacity:.6;transition:transform .2s}
   .popup .coll.open ha-icon.chev{transform:rotate(180deg)}
-  .popup .foot{position:sticky;bottom:0;margin:4px -30px 0;padding:14px 30px 20px;border-top:1px solid var(--line);background:rgba(44,46,50,.6);backdrop-filter:blur(24px) saturate(1.3);-webkit-backdrop-filter:blur(24px) saturate(1.3);border-radius:0 0 10px 10px}
+  .popup .foot{position:sticky;bottom:0;margin:4px -30px 0;padding:14px 30px 20px;border-top:1px solid var(--line);background:rgba(34,36,40,.96);backdrop-filter:blur(24px) saturate(1.3);-webkit-backdrop-filter:blur(24px) saturate(1.3);border-radius:0 0 10px 10px}
   .popup .foot .modes{margin:0}
+  .popup .foot .fnote{font-size:12px;color:var(--fg-3);text-align:center;margin-top:9px}
   @media (max-width:900px){ .popup h2 .rm{display:none} .popup .fwrap{grid-template-columns:1fr;gap:18px} .popup .pv{top:-26px;z-index:2;margin:0 -24px;padding:12px 24px;background:rgba(40,42,46,.94);backdrop-filter:blur(24px) saturate(1.3);-webkit-backdrop-filter:blur(24px) saturate(1.3);border-bottom:1px solid var(--line)} .popup .pv .tip,.popup .pv .prow{display:none} .popup .pvc .card{width:min(100%, calc((100vw - 46px) / 2))} .popup .foot{margin:4px -24px 0;padding:12px 24px 18px} .popup .act .ed{grid-template-columns:1fr} }
   .popup .form .chk3{display:flex;gap:14px;font-weight:600}
   .popup .form .chk3 label{display:inline-flex;align-items:center;gap:6px}

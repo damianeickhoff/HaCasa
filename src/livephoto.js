@@ -9,6 +9,7 @@
 import { html, svg, nothing } from "lit";
 import { t } from "./i18n.js";
 import { cardCfg } from "./cards.js";
+import { labelClick } from "./util.js";
 
 export const FX_KINDS = { glow: "Gloed (apparaat)", screen: "Scherm", waves: "Geluidsgolven", lamp: "Lamp", ring: "Bewegingsring" };
 const OFF = new Set(["off", "idle", "standby", "closed", "not_home", "finished", "ready", "stopped", "inactive", "docked", "unavailable", "unknown", "none", "", "0"]);
@@ -107,7 +108,7 @@ export function liveEditor(p, pop, d, upd, baseUrl) {
   const place = ev => { if (picking == null) return; const b = ev.currentTarget.getBoundingClientRect(); const x = ((ev.clientX - b.left) / b.width * 100).toFixed(1), y = ((ev.clientY - b.top) / b.height * 100).toFixed(1);
     p.openPopup({ ...pop, draft: { ...d, fx: fx.map((f, j) => j === picking ? { ...f, at: `${x},${y}` } : f) }, fxPick: undefined }); };
   return html`
-    <div class="form" style="margin-top:8px"><label class="f"><span>${t("Foto met licht aan")}<small>${t("dezelfde foto met de lampen aan; vervaagt erin zolang er in deze kamer licht brandt")}</small></span><input type="text" .value=${d.imageLit || ""} placeholder="/local/images/rooms/…-aan.jpg" @change=${e => upd({ imageLit: e.target.value || undefined })}></label></div>
+    <div class="form" style="margin-top:8px"><label class="f" @click=${labelClick}><span>${t("Foto met licht aan")}<small>${t("dezelfde foto met de lampen aan; vervaagt erin zolang er in deze kamer licht brandt")}</small></span><input type="text" .value=${d.imageLit || ""} placeholder="/local/images/rooms/…-aan.jpg" @change=${e => upd({ imageLit: e.target.value || undefined })}></label></div>
     <div class="prow" style="margin-top:18px"><span>${t("Effecten")}</span><b>${t("{n} op de foto", { n: fx.length })}</b></div>
     <div class="form lfxed">
       ${baseUrl ? html`<div class=${picking != null ? "lfxprev pick" : "lfxprev"} @click=${place}><img src=${baseUrl} alt="">

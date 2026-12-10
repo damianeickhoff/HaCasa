@@ -6,7 +6,7 @@ import { situationOf, SITUATION_LABEL } from "./situation.js";
 import { t, locale, LANGUAGES } from "./i18n.js";
 import { attentionSettings } from "./attention-settings.js";
 import { html, nothing } from "lit";
-import { domain, slug, roomSlug, SUFFIX, VERSION } from "./util.js";
+import { domain, slug, roomSlug, SUFFIX, VERSION, labelClick } from "./util.js";
 import { QUICK_TYPES, QUICK_DOMAINS, triggerCandidates, selfUpdate } from "./features.js";
 import { headerSensorFields } from "./header-settings.js";
 import { PAGES } from "./pages.js";
@@ -61,7 +61,7 @@ export function mergeConfig(...layers) {
 /* ---------- small form helpers ---------- */
 /** while the settings search builds every category: the rows it meets ({ cat, grp, label, sub }), else null */
 let INDEX = null, CUR_CAT = null, CUR_GRP = null;
-export const field = (label, control, sub) => { if (INDEX) INDEX.push({ cat: CUR_CAT, grp: CUR_GRP, label, sub }); return html`<label class="f"><span>${label}${sub ? html`<small>${sub}</small>` : nothing}</span>${control}</label>`; };
+export const field = (label, control, sub) => { if (INDEX) INDEX.push({ cat: CUR_CAT, grp: CUR_GRP, label, sub }); return html`<label class="f" @click=${labelClick}><span>${label}${sub ? html`<small>${sub}</small>` : nothing}</span>${control}</label>`; };
 /** a row like field() whose control is a button or holds several controls (a label would pass its clicks on to the first one) */
 const fdiv = (label, control, sub) => { if (INDEX) INDEX.push({ cat: CUR_CAT, grp: CUR_GRP, label, sub }); return html`<div class="f"><span>${label}${sub ? html`<small>${sub}</small>` : nothing}</span>${control}</div>`; };
 export const text = (v, on, ph = "") => html`<input type="text" .value=${v ?? ""} placeholder=${ph} @change=${e => on(e.target.value || null)}>`;
