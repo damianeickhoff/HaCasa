@@ -11,23 +11,19 @@ Both use the same settings, so you can switch later.
 
 === "Marketplace (recommended)"
 
-    Home Assistant 2026.11 and newer have the Marketplace built in. Click the button and confirm adding the repository:
+    Home Assistant 2026.11 and newer have the Marketplace built in, and HaCasa Nova is in its catalogue. Go to **Settings → Marketplace**, search for **HaCasa Nova**, open it and choose **Download**. Reload the browser when Home Assistant asks.
 
-    [![Open your Home Assistant instance and add HaCasa Nova to the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=damianeickhoff&repository=HaCasa&category=plugin)
+    Or open it straight away with the button:
 
-    Then choose **Download** and reload the browser when Home Assistant asks.
-
-    Adding a repository that isn't in the Marketplace catalogue needs the Marketplace to be connected to GitHub; it asks you to connect when it isn't yet. Without the button: **Settings → Marketplace → ⋮ → Custom repositories → Add from link**, paste `https://github.com/damianeickhoff/HaCasa` and pick type **Dashboard**, then open **HaCasa Nova** and choose **Download**.
+    [![Open HaCasa Nova in the Marketplace of your Home Assistant.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=damianeickhoff&repository=HaCasa&category=plugin)
 
     The Marketplace installs the file at `/config/www/community/HaCasa/hacasa-nova.js`, which Home Assistant serves as `/local/community/HaCasa/hacasa-nova.js`, and adds it as a dashboard resource.
 
 === "HACS (older Home Assistant)"
 
     1. Open **HACS** in Home Assistant.
-    2. Open the menu (⋮, top right) and choose **Custom repositories**.
-    3. Add `https://github.com/damianeickhoff/HaCasa` with type **Dashboard**.
-    4. Search for **HaCasa Nova**, open it and choose **Download**.
-    5. Reload the browser when HACS asks.
+    2. Search for **HaCasa Nova**, open it and choose **Download**.
+    3. Reload the browser when HACS asks.
 
     HACS installs the file in the same place, `/local/community/HaCasa/hacasa-nova.js`, and adds it as a dashboard resource.
 

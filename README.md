@@ -2,25 +2,19 @@
 
 <img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/header.webp" alt="HaCasa Nova: a modern, room-first panel for your Home Assistant" width="100%">
 
-**The HaCasa reboot.** A room-first Home Assistant panel, built on the [Homio](https://github.com/iamtherufus/Homio) design by [iamtherufus](https://github.com/iamtherufus).
+<a href="https://damianeickhoff.github.io/HaCasa/#demo"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/demo/hero.webp" alt="A room photo lighting up as the lamps turn on, then swiping to the next room" width="100%"></a>
 
-[![Marketplace](https://img.shields.io/badge/Marketplace-custom%20repository-41BDF5?style=flat-square)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=damianeickhoff&repository=HaCasa&category=plugin)
+**Your own room photos, lighting up with your lamps.** HaCasa Nova turns your Home Assistant areas into rooms, with a home page that follows the time of day and pages for your movies, music and photos. Everything is set up in the panel: no YAML, no templates.
+
+[![Marketplace](https://img.shields.io/badge/Marketplace-HaCasa%20Nova-41BDF5?style=flat-square)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=damianeickhoff&repository=HaCasa&category=plugin)
 [![Release](https://img.shields.io/github/v/release/damianeickhoff/HaCasa?style=flat-square&label=release)](https://github.com/damianeickhoff/HaCasa/releases)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.4%2B-18BCF2?style=flat-square)](https://www.home-assistant.io/)
 [![License](https://img.shields.io/github/license/damianeickhoff/HaCasa?style=flat-square)](https://github.com/damianeickhoff/HaCasa/blob/main/LICENSE)
 [![Discord](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Fv10%2Finvites%2F2Xgtqm8Xmw%3Fwith_counts%3Dtrue&query=%24.approximate_member_count&suffix=%20members&label=Discord&logo=discord&logoColor=white&color=5865F2&style=flat-square)](https://discord.gg/2Xgtqm8Xmw)
 
-[Documentation](https://damianeickhoff.github.io/HaCasa/) · [Demo video](https://damianeickhoff.github.io/HaCasa/#demo) · [Install](#install) · [Discussions](https://github.com/damianeickhoff/HaCasa/discussions) · [Discord](https://discord.gg/2Xgtqm8Xmw) · [Screenshots](#screenshots) · [HaCasa v2 (legacy)](https://github.com/damianeickhoff/HaCasa/tree/legacy)
+[Documentation](https://damianeickhoff.github.io/HaCasa/) · [Watch the 40-second demo](https://damianeickhoff.github.io/HaCasa/#demo) · [Install](#install) · [Discussions](https://github.com/damianeickhoff/HaCasa/discussions) · [Discord](https://discord.gg/2Xgtqm8Xmw) · [Screenshots](#screenshots) · [HaCasa v2 (legacy)](https://github.com/damianeickhoff/HaCasa/tree/legacy)
 
 </div>
-
-<details>
-<summary><b>▶ Watch the 40-second demo</b></summary>
-<br>
-<a href="https://damianeickhoff.github.io/HaCasa/#demo"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/demo/poster-play.webp" alt="HaCasa Nova: watch the 40-second demo" width="100%"></a>
-</details>
-
-> ⚠️ **HaCasa Nova is a work in progress and needs testing.** This first release has only been run on a handful of homes, so expect rough edges: things may break or change between versions. Try it next to your current dashboard rather than replacing it, and please [report what you run into](https://github.com/damianeickhoff/HaCasa/issues/new/choose). Known issues are tracked in [#158](https://github.com/damianeickhoff/HaCasa/issues/158).
 
 ## Why a reboot?
 
@@ -38,8 +32,10 @@ The look comes from [Homio](https://github.com/iamtherufus/Homio) by iamtherufus
 
 | | |
 |---|---|
-| **Home view** | Greeting, date, indoor climate, weather with hourly forecast, a rotating line of things worth knowing (waste pickup, open doors, appointments), status pills and quick actions. |
+| **Home view** | Greeting, date, indoor climate, weather with hourly forecast, a rotating line of things worth knowing (waste pickup, open doors, appointments), status pills and quick actions. It can follow the time of day: weather and agenda in the morning, lights and covers in the evening, a dimmed photo with *All shut?* at night. |
 | **Room pages** | One page per area with a photo, its temperature and humidity, and a scrolling strip of cards. Swipe or scroll between rooms. |
+| **Living photos** | Add a second photo of the room with the lights on and it fades in when a lamp turns on, with small effects for a TV, a speaker or a running appliance. Or let the photo change with the time of day. |
+| **Movies, music, photos** | Recently added movies and series from Plex, Jellyfin or Emby, your Music Assistant library, and pictures from Home Assistant's media sources (Immich, Synology, Google Photos …), each as a home card and a page of its own. |
 | **Cards** | Lights (vertical dimmer, brightness steps or colour dots), switches and smart plugs (live watts, kWh today, timers), media with artwork and transport, covers, thermostats (drag rail, modes, presets), fans, locks, vacuums, humidifiers, cameras, appliances (Home Connect, Miele …: programme, progress, finish time), groups, scenes and Jinja template cards. |
 | **Pages** | Sensors (attention first, per room or per kind, trend bars), Energy (today per hour, biggest consumers), Automations (toggle, errors, last run), Cameras and System (CPU, memory, disk, network, updates). |
 | **Attention** | Unavailable devices, low batteries, pending updates and persistent notifications in one place, with one-tap install for updates. |
@@ -77,24 +73,13 @@ You need Home Assistant **2024.4 or newer**. HaCasa Nova can run as its own side
 
 ### 1. Download from the Marketplace
 
-On Home Assistant **2026.11 or newer**, click the button and confirm adding the repository:
+HaCasa Nova is in the Marketplace that Home Assistant 2026.11 and newer have built in. Go to **Settings → Marketplace**, search for **HaCasa Nova**, open it and choose **Download**. Reload your browser when Home Assistant asks.
 
-[![Open your Home Assistant instance and add HaCasa Nova to the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=damianeickhoff&repository=HaCasa&category=plugin)
+Or click the button to open it straight away:
 
-Then choose **Download** and reload your browser when Home Assistant asks.
+[![Open HaCasa Nova in the Marketplace of your Home Assistant.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=damianeickhoff&repository=HaCasa&category=plugin)
 
-Adding a repository that isn't in the Marketplace catalogue needs the Marketplace to be connected to GitHub; it asks you to connect when it isn't yet. Without the button: **Settings → Marketplace → ⋮ → Custom repositories → Add from link**, paste `https://github.com/damianeickhoff/HaCasa` and pick type **Dashboard**, then open **HaCasa Nova** and choose **Download**.
-
-<details>
-<summary>Older Home Assistant (HACS)</summary>
-
-1. Open **HACS**.
-2. Open the menu (⋮, top right) and choose **Custom repositories**.
-3. Add `https://github.com/damianeickhoff/HaCasa` with type **Dashboard**.
-4. Search for **HaCasa Nova**, open it and choose **Download**.
-5. Reload your browser when HACS asks.
-
-</details>
+On an older Home Assistant with HACS it works the same way: open **HACS**, search for **HaCasa Nova** and choose **Download**.
 
 <details>
 <summary>Manual download</summary>
@@ -130,7 +115,7 @@ The icon works everywhere Home Assistant takes an icon, so `hacasa:logo` can als
 
 ### 2b. Or use it as a dashboard card (no YAML)
 
-The Marketplace (or HACS) registers the file as a dashboard resource for you. Then:
+The Marketplace registers the file as a dashboard resource for you. Then:
 
 1. **Settings → Dashboards → Add dashboard → New dashboard from scratch**, then open it.
 2. Edit the dashboard, change the view type to **Panel (single card)**.
