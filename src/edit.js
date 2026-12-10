@@ -209,20 +209,20 @@ export function addPopup(p, pop) {
       <ha-icon icon=${x.s.attributes.icon || ty.icon}></ha-icon><div>${x.name}${x.area && x.area !== key ? html`<span class="tag">${x.areaName}</span>` : nothing}<small>${x.id}${x.here ? " · " + t("staat al op deze pagina") : ""}</small></div><span class="val">${stateText(x.s)}</span></li>`;
 
   /** a panel card by key: unhide it when it is hidden here, add it when it exists elsewhere, else say what is missing */
-  const addPanel = async k => {
-    const pc = p.pageCfg(key);
-    if ((pc.hidden || []).includes(k)) { await p.setHidden(key, k, false); p.popup = null; return; }
+  const addPanel = async (k, label) => {
+    const pc = p.pageCfg(key), unhide = (pc.hidden || []).includes(k), edit = () => p.openPopup({ type: "cardcfg", key: k, form: true, adding: { page: key, label, unhide, back: { ...pop } } });
+    if (unhide) { edit(); return; }   // hidden here: Add shows it again
     if (have.has(k)) { p.showToast(t("Deze kaart staat al op deze pagina")); return; }
     const exists = isHome ? homeCards(p, p.home, true).some(c => c.key === k) : (p.roomCards(room, true).some(c => c.key === k) || !!findCard(p, k, key));
-    if (!exists && ["ev", "garden"].includes(k)) { p.popup = null; setTimeout(() => p.openCardForm(k), 50); return; }   // set up right here; the card appears once its entities are chosen
+    if (!exists && ["ev", "garden"].includes(k)) { edit(); return; }   // set up right here; the card appears once its entities are chosen
     if (!exists && ["medialib", "musiclib", "photolib"].includes(k)) { p.showToast(t("Deze kaart is nog niet ingesteld: zie Instellingen → Media")); return; }   // no media source found yet
     if (!exists) { p.showToast(t("Deze kaart is nog niet ingesteld: zie Instellingen → Startpagina")); return; }
-    await addKey(p, key, k);
+    edit();
   };
 
   if (step === 1) {
     const q = (pop.q || "").toLowerCase().trim(), hit = x => !q || t(x.label).toLowerCase().includes(q) || t(x.sub).toLowerCase().includes(q);
-    const pick = x => x.key ? addPanel(x.key) : x.id === "actions" ? p.openPopup({ type: "actionCard", pageKey: key }) : x.id === "group" ? newMade(p, key, "groups", { kind: "light", style: "tiles", members: [] }, t("Nieuwe groep"), { ...pop }) : x.id === "graph" ? newMade(p, key, "graphs", { hours: 24 }, t("Nieuwe grafiek"), { ...pop }) : upd({ step: 2, kind: x.id, q: "" });
+    const pick = x => x.key ? addPanel(x.key, t(x.label)) : x.id === "actions" ? p.openPopup({ type: "actionCard", pageKey: key, back: { ...pop } }) : x.id === "group" ? newMade(p, key, "groups", { kind: "light", style: "tiles", members: [] }, t("Nieuwe groep"), { ...pop }) : x.id === "graph" ? newMade(p, key, "graphs", { hours: 24 }, t("Nieuwe grafiek"), { ...pop }) : upd({ step: 2, kind: x.id, q: "" });
     const ents = q.length < 2 ? [] : Object.values(p.hass.states).map(s => ({ s, ty: CARD_TYPES.find(x => x.match?.(s)) }))
       .filter(x => x.ty && !p.hass.entities?.[x.s.entity_id]?.hidden && ((x.s.attributes.friendly_name || "").toLowerCase().includes(q) || x.s.entity_id.includes(q)))
       .sort((a, b) => (a.s.attributes.friendly_name || "").localeCompare(b.s.attributes.friendly_name || "", locale())).slice(0, 8);
@@ -240,7 +240,7 @@ export function addPopup(p, pop) {
     const opts = [...(type.roomKey === "scenes" ? [{ k: "scenes", label: t("Startpagina"), ok: homeCards(p, p.home, true).some(c => c.key === "scenes") }] : []), ...p.rooms.map(r => ({ k: r.id === key ? type.roomKey : `room:${r.id}:${type.roomKey}`, label: r.name, ok: p.roomCards(r, true).some(c => c.key === type.roomKey) }))]
       .map(o => ({ ...o, here: have.has(o.k) }));
     return html`<div class="popup addp">${head(t(type.label), t("Van welke ruimte?"))}
-      <ul class="ents">${opts.map(o => html`<li class=${classMap({ tap: o.ok && !o.here, dim: !o.ok || o.here })} @click=${() => { if (o.ok && !o.here) addPanel(o.k); }}><ha-icon icon=${type.icon}></ha-icon><div>${o.label}<small>${o.here ? t("staat al op deze pagina") : o.ok ? "" : t("niets beschikbaar")}</small></div><ha-icon icon="mdi:plus"></ha-icon></li>`)}</ul>
+      <ul class="ents">${opts.map(o => html`<li class=${classMap({ tap: o.ok && !o.here, dim: !o.ok || o.here })} @click=${() => { if (o.ok && !o.here) addPanel(o.k, t(type.label) + " · " + o.label); }}><ha-icon icon=${type.icon}></ha-icon><div>${o.label}<small>${o.here ? t("staat al op deze pagina") : o.ok ? "" : t("niets beschikbaar")}</small></div><ha-icon icon="mdi:plus"></ha-icon></li>`)}</ul>
       ${foot(backBtn(1))}</div>`;
   }
   if (type?.id === "tpl" && step === 2) {
@@ -303,7 +303,7 @@ export function actionCardEditor(p, pop) {
     try {
       if (pop.key) await p.saveCardSettings(pop.key, { ...existing, buttons });
       else await addKey(p, pop.pageKey, newKey, { cardCfg: { buttons }, configure: false });
-      if (p.popup?.type === "actionCard" && p.popup.saving) p.popup = null;
+      if (p.popup?.type === "actionCard" && p.popup.saving) { p.popup = null; if (!pop.key) p.showToast(t("Kaart toegevoegd"), 2500, "ok"); }
     } catch {
       if (p.popup?.type === "actionCard" && p.popup.saving) p.openPopup({ ...pop, buttons, newKey });
       p.showToast(t("Opslaan mislukt"));
@@ -336,6 +336,7 @@ export function actionCardEditor(p, pop) {
       <button type="button" class="addbtn" @click=${() => set([...buttons, {}])}>+ ${t("Actie toevoegen")}</button>
     </fieldset>
     </div>
-    <div class="foot"><div class="modes n1"><button class="on" ?disabled=${!valid || !!pop.saving} @click=${save}>${t("Opslaan")}</button></div></div>
+    <div class="foot">${pop.key ? html`<div class="modes n1"><button class="on" ?disabled=${!valid || !!pop.saving} @click=${save}>${t("Opslaan")}</button></div>`
+      : html`<div class="modes n2"><button class="on" ?disabled=${!valid || !!pop.saving} @click=${save}>${t("Toevoegen")}</button><button @click=${() => p.openPopup(pop.back || { type: "add", key: pop.pageKey })}>${t("Terug")}</button></div>`}</div>
   </div>`;
 }

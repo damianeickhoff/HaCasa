@@ -86,14 +86,14 @@ export function renderPills(p, key, h, { list, preview = false } = {}) {
     const r = resolve(p, key, x, h, preview); if (!r) continue;
     out.push({ ...r, cond: cond || r.cond, id: x.id });
   }
-  const admin = !!p.hass?.user?.is_admin;
-  if (!out.length && (preview || !admin)) return preview ? html`<div class="pills"><span class="none">${t("Geen pillen zichtbaar")}</span></div>` : nothing;
+  const admin = !!p.hass?.user?.is_admin, editing = admin && p.editing?.(key);   // the + to add a pill only shows while the page is in edit mode
+  if (!out.length && (preview || !editing)) return preview ? html`<div class="pills"><span class="none">${t("Geen pillen zichtbaar")}</span></div>` : nothing;
   if (preview) return html`<div class="pills">${out.map(x => html`<button class=${classMap({ on: !!x.on, cond: !!x.cond, tap: !!x.tap })} @click=${ev => ev.stopPropagation()}>${x.icon}<span>${x.text}</span></button>`)}</div>`;
   // admins edit a pill right here: hold it, or tap it while the page is in edit mode (popup "pilledit" in popups.js)
-  const editing = admin && p.editing?.(key), edit = x => () => p.openPopup({ type: "pilledit", key, pill: x.id });
+  const edit = x => () => p.openPopup({ type: "pilledit", key, pill: x.id });
   const add = () => { const id = "p" + Date.now().toString(36); p.openPopup({ type: "pilledit", key, pill: id, draft: { pills: [...pillList(p, key), { id, icon: "mdi:information-outline", text: "" }] } }); };
   return html`<div class=${classMap({ pills: true, editable: !!editing })}>${out.map(x => html`<button class=${classMap({ on: !!x.on, cond: !!x.cond, tap: !!x.tap || editing })} @click=${ev => ev.stopPropagation()}
-    ${pressDir(p, { tap: editing ? edit(x) : () => x.tap?.(), hold: admin ? edit(x) : null })}>${x.icon}<span>${x.text}</span>${editing ? html`<ha-icon class="pedit" icon="mdi:pencil-outline"></ha-icon>` : nothing}</button>`)}${admin ? html`<button class="padd" title=${t("Pil toevoegen")} @click=${ev => { ev.stopPropagation(); add(); }}><ha-icon icon="mdi:plus"></ha-icon></button>` : nothing}</div>`;
+    ${pressDir(p, { tap: editing ? edit(x) : () => x.tap?.(), hold: admin ? edit(x) : null })}>${x.icon}<span>${x.text}</span>${editing ? html`<ha-icon class="pedit" icon="mdi:pencil-outline"></ha-icon>` : nothing}</button>`)}${editing ? html`<button class="padd" title=${t("Pil toevoegen")} @click=${ev => { ev.stopPropagation(); add(); }}><ha-icon icon="mdi:plus"></ha-icon></button>` : nothing}</div>`;
 }
 
 /* ---------- editor (page settings popup) ---------- */

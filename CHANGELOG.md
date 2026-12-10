@@ -2,9 +2,12 @@
 
 ## Unreleased
 
+- **New cards are only added when you tap Add.** That goes for every kind of card, the built-in HaCasa cards and the action card included. Back or the X leaves the page as it was. Editing a card you already have still says Save.
+- **The top-right buttons can be changed in edit mode.** Tap one of them (or the pencil next to them) while editing a page and you get the same options as in Settings.
+- The + for adding a pill below the greeting only shows in edit mode.
 - **Adding a card goes straight to its editor.** Pick a kind (now with a search box that also finds your devices), pick the device, and you land in the full card settings with a live preview. Where the card goes sits at the top. Nothing lands on the page until you tap Add, so closing halfway leaves no half-made card. Groups and graphs open the full editor right away.
 - **Pills only react to a tap on the pill.** Tapping the text or the empty space of a settings row no longer picks its first option.
-- The button bar at the bottom of the card popups is solid again instead of see-through.
+- The button bar at the bottom of the card popups blurs what scrolls behind it, so the buttons stay readable.
 - **Your own top bar.** Under Settings → Appearance → Top bar you can hide the people and alarm pills, pick who the people pill counts and which alarm it shows, and add two new ones: Home Assistant's notifications, in a dropdown where you can also dismiss them, and Assist, a chat with Home Assistant's own assistant (the preferred one, or the one you pick).
 - **A tidier settings page.** Fourteen tabs became seven categories (Appearance, Rooms and pages, Home page, Devices and behaviour, Connections, Cards, Backup and about), each with small groups instead of one long form, and a search box that finds any setting. On a phone you tap into a category and back.
 - **Card settings live on the card.** Weather sources (warnings, UV, air quality, pollen), the thermostat, the alarm, scenes, birthdays and the photo filters are now set in that card's own settings (⋯ → Card settings, or tap it in edit mode). Your existing choices carry over. The home page header readings stay in the page settings.

@@ -27,6 +27,7 @@ import { washDataButtons, washDataRows } from "./integrations/washdata.js";
 import { actionCardEditor, addPopup, hiddenPopup, canEdit, isBuiltin, TPL_ASK, groupCandidates, hoursLabel, addKey } from "./edit.js";
 import { templateOf, pressDir, lightState, addedCard, climateCard, climateModeLabel } from "./cards.js";
 import { GRAPH_HOURS, graphCard } from "./graph.js";
+import { topbarPopup } from "./topbar.js";
 import { iconInput } from "./iconpicker.js";
 import { options, entityIds, numericIds, serviceNames } from "./lists.js";
 import { lightsPopup, weatherPopup, energyPopup, mediaPopup, agendaPopup } from "./popups2.js";
@@ -181,7 +182,8 @@ function cardForm(p, pop) {
     if (addWhy || p.notLoaded()) return;
     const a = acts.filter(x => x && x.label && x.service), { _g, ...rest } = draft, cfg = { ...rest, actions: a.length ? a : undefined }, has = Object.values(cfg).some(v => v !== undefined);
     if (_g) await p.saveGlobal(_g);
-    if (made) { await p.saveUser({ [made]: [...(p.userConfig?.[made] || p.config[made] || []), { ...gd, room: adding.page }] }); if (has) await p.saveCardSettings(id, cfg); }
+    if (adding.unhide) { await p.setHidden(adding.page, id, false); if (has) await p.saveCardSettings(id, cfg); }
+    else if (made) { await p.saveUser({ [made]: [...(p.userConfig?.[made] || p.config[made] || []), { ...gd, room: adding.page }] }); if (has) await p.saveCardSettings(id, cfg); }
     else await addKey(p, adding.page, id, { cardCfg: has ? cfg : null, haArea: adding.place === "ha" && adding.page !== "home", hideIn: adding.hideOther && adding.place !== "ha" ? adding.other : null, configure: false });
     p.popup = null; p.showToast(t("Kaart toegevoegd"), 2500, "ok");
   };
@@ -720,6 +722,7 @@ export function renderPopup(p, pop) {
     case "add": return addPopup(p, pop);
     case "actionCard": return actionCardEditor(p, pop);
     case "hidden": return hiddenPopup(p, pop);
+    case "topbar": return topbarPopup(p, pop);
     case "cardcfg": return wrap(roomName, p.pageCards(p.room?.id || "home").find(c => c.key === pop.key)?.label || ({ ev: t("Auto"), garden: t("Tuin"), todo: t("Lijst") })[pop.key] || pop.key, "", nothing);
     case "value": {
       const s = hass.states[pop.e.id] || pop.e.state, v = num(s?.state), unit = s?.attributes?.unit_of_measurement || "";
