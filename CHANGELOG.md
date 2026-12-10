@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Your own top bar.** Under Settings → Appearance → Top bar you can hide the people and alarm pills, pick who the people pill counts and which alarm it shows, and add two new ones: Home Assistant's notifications, in a dropdown where you can also dismiss them, and Assist, a chat with Home Assistant's own assistant (the preferred one, or the one you pick).
 - **A tidier settings page.** Fourteen tabs became seven categories (Appearance, Rooms and pages, Home page, Devices and behaviour, Connections, Cards, Backup and about), each with small groups instead of one long form, and a search box that finds any setting. On a phone you tap into a category and back.
 - **Card settings live on the card.** Weather sources (warnings, UV, air quality, pollen), the thermostat, the alarm, scenes, birthdays and the photo filters are now set in that card's own settings (⋯ → Card settings, or tap it in edit mode). Your existing choices carry over. The home page header readings stay in the page settings.
 

@@ -21,6 +21,7 @@ import { phoStyles } from "./integrations/photolib.js";
 import { liveStyles } from "./livephoto.js";
 import { weatherInfoStyles } from "./weather-info.js";
 import { situationStyles } from "./situation.js";
+import { topbarStyles } from "./topbar.js";
 
 // Started from our own Homio-style mockup; scoped to the panel host.
 export const styles = css`
@@ -71,7 +72,7 @@ export const styles = css`
   .ham{width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.12);backdrop-filter:blur(16px);color:#fff;cursor:pointer;display:grid;place-items:center;flex:none}
   .ham ha-icon{--mdc-icon-size:20px}
   .pill{border-radius:999px;background:rgba(255,255,255,.10);backdrop-filter:blur(20px) saturate(1.3);-webkit-backdrop-filter:blur(20px) saturate(1.3);border:1px solid var(--line);box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 10px 30px rgba(0,0,0,.18)}
-  .links{position:absolute;left:50%;top:0;transform:translateX(-50%);display:flex;gap:2px;padding:4px;max-width:calc(100% - 560px);width:max-content;overflow:visible}   /* max-content: left:50% would otherwise halve the room it may take */
+  .links{position:absolute;left:50%;top:0;transform:translateX(-50%);display:flex;gap:2px;padding:4px;max-width:calc(100% - 2 * var(--side, 280px));width:max-content;overflow:visible}   /* max-content: left:50% would otherwise halve the room it may take */
   /* one row of rooms; the ones that don't fit go under the "+N" pill (#195), "Meer" and search stay put (fitRooms() measures the wrap) */
   .links .rl{display:flex;flex-wrap:wrap;gap:2px;min-width:0;flex:0 1 auto}
   .links .ovf b{font-weight:700}
@@ -111,7 +112,6 @@ export const styles = css`
   .people.pill{display:inline-flex;align-items:center;gap:7px;padding:0 14px 0 12px;cursor:pointer;font-size:14px;font-weight:700}
   .people.pill ha-icon{--mdc-icon-size:18px}
   .people.pill .pc small{font-weight:700;color:var(--fg-3);font-size:inherit}
-  .people.pill + .alarm.pill{margin-left:calc(8px - var(--navgap))}
   .alarm.pill{display:inline-flex;align-items:center;gap:9px;font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;padding:0 16px;cursor:pointer;white-space:nowrap}
   .alarm.pill ha-icon{--mdc-icon-size:17px}
   .alarm.pill i{width:8px;height:8px;border-radius:50%;background:#fff;opacity:.4;flex:none}
@@ -804,7 +804,7 @@ export const styles = css`
 
   /* phone bar at the top (config.phoneNav "top"): search + menu buttons in the top bar, the room list as a left drawer, as in 3.0 */
   @media (max-width:900px){
-    .nav.topnav{grid-template-columns:minmax(0,1fr) max-content max-content max-content max-content}
+    .nav.topnav{grid-template-columns:minmax(0,1fr) max-content max-content max-content}
     .nav.topnav .sbtn,.nav.topnav .menu{display:grid}
     .nav.topnav .searchbar{position:absolute;top:calc(100% + 8px);left:0;right:0;transform:none;width:auto;animation:none;z-index:8}
     .nav.topnav.open .links{position:fixed;top:0;left:0;right:auto;bottom:0;width:260px;max-height:none;padding:calc(90px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) 20px 30px;border-radius:0;gap:4px;background:rgba(28,28,32,.55);backdrop-filter:blur(28px) saturate(1.3);-webkit-backdrop-filter:blur(28px) saturate(1.3);border:0;border-right:1px solid var(--line);box-shadow:20px 0 60px rgba(0,0,0,.35);animation:none}
@@ -837,7 +837,7 @@ export const styles = css`
     .strip,.page,.settings,.popup,.nav.open .links{touch-action:pan-y}
     .links .rl{display:contents}   /* phone menu: the rooms are a plain list again */
     .links .ovf{display:none}
-    .nav{top:calc(20px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));display:grid;grid-template-columns:minmax(0,1fr) max-content max-content;height:46px;grid-column-gap:10px;animation:none}   /* hidden links and time take no column, so the pills end at the right padding */
+    .nav{top:calc(20px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));display:grid;grid-template-columns:minmax(0,1fr) max-content;height:46px;grid-column-gap:10px;animation:none}   /* hidden links and time take no column, so the pills end at the right padding */
     .nav > span:empty{display:none}
     .nav .links + *{margin-left:0}
     .nav.open .links .sep,.nav.open .links a.search{display:none}
@@ -847,7 +847,6 @@ export const styles = css`
     .people.pill{justify-self:end;min-width:44px;padding:0 13px 0 12px;justify-content:center;gap:6px}
     .people.pill .pc{font-size:13px}
     .people.pill .pc small{display:none}
-    .people.pill + .alarm.pill{margin-left:0}
     .time{display:none}
     .alarm.pill{min-width:44px;padding:0 13px 0 12px;justify-content:center;gap:7px}
     .alarm.pill .al{display:none}
@@ -1039,6 +1038,7 @@ export const styles = css`
   ${unsafeCSS(extraStyles)}
   ${unsafeCSS(extra2Styles)}
   ${unsafeCSS(settingsStyles)}
+  ${unsafeCSS(topbarStyles)}
   ${unsafeCSS(iconPickerStyles)}
   ${unsafeCSS(featureStyles)}
   ${unsafeCSS(searchStyles)}

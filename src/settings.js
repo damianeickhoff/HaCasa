@@ -119,7 +119,7 @@ const chips = (states, cur, allIds, setList, extra = () => nothing) => html`<div
  *  the whole panel, or what several cards share, lives here: what one card uses is in that card's settings
  *  (card-globals.js), what one page uses in its page settings */
 export const CATEGORIES = () => [
-  { id: "look", label: t("Weergave"), sub: t("taal, uiterlijk, telefoon, slaapstand"), icon: "mdi:palette-outline" },
+  { id: "look", label: t("Weergave"), sub: t("taal, uiterlijk, bovenbalk, telefoon, slaapstand"), icon: "mdi:palette-outline" },
   { id: "rooms", label: t("Kamers en pagina's"), sub: t("kamers, pagina's, Meer-menu"), icon: "mdi:floor-plan" },
   { id: "home", label: t("Startpagina"), sub: t("meldingen, aandacht, situatie, snelle acties"), icon: "mdi:home-outline", note: t("Wat de startpagina doet, naast de kaarten zelf.") },
   { id: "dev", label: t("Apparaten en gedrag"), sub: t("tikken, lampen, beweging, deurbel, modi"), icon: "mdi:gesture-tap" },
@@ -168,6 +168,7 @@ export function renderSettings(p) {
   const ename = id => id && hass.states[id] ? hass.states[id].attributes.friendly_name || id : null;
   const phOn = phoReady(p) || d.photos?.off === true, muOn = muPlayers(p).length > 0 || !!d.music;
   const su = selfUpdate(p);
+  const tbc = d.topbar || {}, setTb = (k, v) => set("topbar", { ...tbc, [k]: v }), everyone = ofDomains(hass, "person");
 
   const content = {
     look: () => html`
@@ -180,6 +181,15 @@ export function renderSettings(p) {
         ${field(t("Rijen kaarten"), pills([{ v: "", l: t("1 rij") }, { v: "2", l: t("2 rijen") }], d.cardRows === 2 ? "2" : "", "", v => set("cardRows", v ? 2 : undefined)), t("op een groot scherm; de kaarten worden kleiner om te passen, op een laag scherm blijft het één rij"))}
         ${field(t("Animaties"), check(!d.noMotion, v => set("noMotion", v ? undefined : true)), t("overgangen en kleine bewegingen; uit = alles direct, handig op een trage wandtablet"))}
         ${field(t("Prestatiemodus"), check(!!d.perfMode, v => set("perfMode", v ? true : undefined)), t("voor een trage wandtablet: geen live vervaging achter de kaarten, de foto staat stil"))}`)}
+      ${grp(t("Bovenbalk"), () => html`
+        ${field(t("Wie is thuis"), check(tbc.people !== false, v => setTb("people", v ? undefined : false)), t("hoeveel mensen thuis zijn; tik voor wie waar is"))}
+        ${tbc.people !== false && everyone.length ? fdiv(t("Wie telt mee"), html`${chips(everyone, tbc.persons || null, everyone.map(s => s.entity_id), l => setTb("persons", l.length === everyone.length ? undefined : l))}`, t("standaard iedereen")) : nothing}
+        ${field(t("Alarm"), check(tbc.alarm !== false, v => setTb("alarm", v ? undefined : false)), t("de stand van het alarm; tik voor de bediening"))}
+        ${tbc.alarm !== false ? field(t("Welk alarm"), select(hass, "alarm_control_panel", tbc.alarmEntity, v => setTb("alarmEntity", v || undefined), { empty: t("zoals de beveiligingskaart") })) : nothing}
+        ${field(t("Meldingen"), check(!!tbc.notifications, v => setTb("notifications", v || undefined)), t("de meldingen van Home Assistant, in een lijstje onder de knop; wissen kan daar ook"))}
+        ${field(t("Assist"), check(!!tbc.assist, v => setTb("assist", v || undefined)), t("praat met de assistent van Home Assistant, zoals in zijn eigen Assist-venster"))}
+        ${tbc.assist ? (() => { if (!p._pipes && hass.callWS) { p._pipes = []; hass.callWS({ type: "assist_pipeline/pipeline/list" }).then(r => { p._pipes = r.pipelines || []; p.requestUpdate(); }).catch(() => {}); }
+          return field(t("Assistent"), html`<select @change=${e => setTb("pipeline", e.target.value || undefined)}><option value="" ?selected=${!tbc.pipeline}>${t("de voorkeursassistent van Home Assistant")}</option>${(p._pipes || []).map(x => html`<option value=${x.id} ?selected=${tbc.pipeline === x.id}>${x.name}</option>`)}</select>`, t("ingesteld bij Instellingen › Spraakassistenten in Home Assistant")); })() : nothing}`, { foot: t("de knoppen rechtsboven, naast de klok") })}
       ${grp(t("Op telefoon"), () => html`
         ${field(t("Balk op telefoon"), pills([{ v: "", l: t("onderaan") }, { v: "top", l: t("bovenaan") }], d.phoneNav, "", v => set("phoneNav", v)), t("onderaan: thuis, kamers, twee sneltoetsen en meer; bovenaan: menu- en zoekknop in de bovenbalk zoals in 3.0"))}
         ${d.phoneNav !== "top" ? [0, 1].map(i => field(t("Sneltoets {n}", { n: i + 1 }), html`<select @change=${e => { const cur = d.bottomTabs || ["sensoren", "energie"]; const next = [...cur]; next[i] = e.target.value; set("bottomTabs", next); }}><option value="" ?selected=${(d.bottomTabs || ["sensoren", "energie"])[i] === ""}>${t("geen")}</option>${Object.entries(PAGES).map(([k, v]) => html`<option value=${k} ?selected=${(d.bottomTabs || ["sensoren", "energie"])[i] === k}>${t(v.label)}</option>`)}</select>`, i === 0 ? t("pagina's in de balk onderaan, naast de kamers") : "")) : nothing}

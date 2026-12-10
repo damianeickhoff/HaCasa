@@ -18,6 +18,7 @@ import { editStrip, editBar, editTools, canEdit } from "./edit.js";
 import { renderPopup, moreItems } from "./popups.js";
 import { renderSettings, loadUserConfig, saveUserConfig, mergeConfig, diffConfig } from "./settings.js";
 import { applyGlobal } from "./card-globals.js";
+import { topPills, topDrop, sideRoom } from "./topbar.js";
 import { renderPage, PAGES, PAGE_ALIAS, PAGE_URL, pageKey, LIB_PAGES } from "./pages.js";
 import { slidesLayer } from "./integrations/photolib.js";
 import { nowPlaying } from "./nowplaying.js";
@@ -55,7 +56,7 @@ class HacasaNova extends LitElement {
   static properties = {
     hass: { attribute: false }, narrow: { type: Boolean }, route: { attribute: false }, panel: { attribute: false },
     config: { state: true }, popup: { state: true }, drawer: { state: true }, edit: { state: true }, editKey: { state: true }, editOrder: { state: true }, editDrag: { state: true }, iconPick: { state: true }, now: { state: true },
-    draft: { state: true }, saved: { state: true }, roomDrag: { state: true }, ghLatest: { state: true }, stab: { state: true }, sq: { state: true }, sopen: { state: true }, attFilter: { state: true }, search: { state: true }, sysInfo: { state: true }, netHist: { state: true }, battEta: { state: true }, notifications: { state: true }, idle: { state: true }, toast: { state: true }, events: { state: true }, birthdayEvents: { state: true }, templates: { state: true }, navFloor: { state: true }, searchOpen: { state: true }, wx: { state: true }, stripScrolled: { state: true }, lightHist: { state: true }, climateHist: { state: true }, plugHist: { state: true }, plugTimers: { state: true }, sensFilter: { state: true }, sensGroup: { state: true }, pageFilter: { state: true }, pageGroup: { state: true }, energyHist: { state: true }, graphHist: { state: true }, todo: { state: true },
+    draft: { state: true }, saved: { state: true }, roomDrag: { state: true }, ghLatest: { state: true }, stab: { state: true }, sq: { state: true }, sopen: { state: true }, tdrop: { state: true }, chat: { state: true }, attFilter: { state: true }, search: { state: true }, sysInfo: { state: true }, netHist: { state: true }, battEta: { state: true }, notifications: { state: true }, idle: { state: true }, toast: { state: true }, events: { state: true }, birthdayEvents: { state: true }, templates: { state: true }, navFloor: { state: true }, searchOpen: { state: true }, wx: { state: true }, stripScrolled: { state: true }, lightHist: { state: true }, climateHist: { state: true }, plugHist: { state: true }, plugTimers: { state: true }, sensFilter: { state: true }, sensGroup: { state: true }, pageFilter: { state: true }, pageGroup: { state: true }, energyHist: { state: true }, graphHist: { state: true }, todo: { state: true },
   };
 
   constructor() {
@@ -72,7 +73,7 @@ class HacasaNova extends LitElement {
     this.loadConfig();
     this._clock = setInterval(() => { this.now = clock(); if (attentionTimed(this.config?.home)) this.requestUpdate(); }, 15000);   // a delayed attention alert shows up without a state change
     this._ticker = setInterval(() => this.nextTickerLine(), 4000);
-    this._onKey = e => { if (e.key === "Escape") { if (this.iconPick) { this.iconPick = null; return; } if (this.popup?.menu) { this.popup = { ...this.popup, menu: false }; return; } if (!this.popup && this.edit) { this.stopEdit(); return; } this.popup = null; this.search = ""; this.searchOpen = false; } };
+    this._onKey = e => { if (e.key === "Escape") { if (this.tdrop) { this.tdrop = null; return; } if (this.iconPick) { this.iconPick = null; return; } if (this.popup?.menu) { this.popup = { ...this.popup, menu: false }; return; } if (!this.popup && this.edit) { this.stopEdit(); return; } this.popup = null; this.search = ""; this.searchOpen = false; } };
     addEventListener("keydown", this._onKey);
     // inside a Lovelace card the dashboard owns the URL path, so rooms are routed through the hash
     if (this.hashMode) { this._onHash = () => { this.route = { path: location.hash.replace(/^#/, "") || "/", prefix: "" }; }; addEventListener("hashchange", this._onHash); this._onHash(); }
@@ -649,24 +650,21 @@ class HacasaNova extends LitElement {
     // in over the old (.bg.out, gone after the fade)
     const ready = !bg || !this.bgOk(bg) || this.bgReady(bg), hold = !ready && this._shownBg ? this._shownBg : null;
     if (ready && bg !== this._shownBg) { if (this._shownBg && this.bgOk(this._shownBg)) { this._prevBg = this._shownBg; clearTimeout(this._bgT); this._bgT = setTimeout(() => { this._prevBg = null; this.requestUpdate(); }, 500); } this._shownBg = bg; }
-    const alarm = h.alarm, armed = alarm && alarm.state !== "disarmed" && !unavailable(alarm);
-    const alarmLbl = alarm ? ({ disarmed: t("Uit"), armed_home: t("Thuis"), armed_away: t("Weg"), armed_night: t("Nacht"), armed_vacation: t("Vakantie"), arming: t("Inschakelen"), pending: t("Wachten"), triggered: t("Alarm"), unavailable: "?" }[alarm.state] || alarm.state) : null;
-    const alarmCls = alarm ? ({ disarmed: "off", armed_home: "home", arming: "arming", pending: "arming", triggered: "triggered", unavailable: "off" }[alarm.state] || "armed") : "";
     const phone = matchMedia("(max-width:900px)").matches;
     return html`${wxDefs}
       ${hold ? html`<div class="bg out" style="--bg:url(&quot;${hold}&quot;)"></div>` : this._prevBg ? html`<div class="bg out" style="--bg:url(&quot;${this._prevBg}&quot;)"></div>` : nothing}
       ${!ready ? nothing : keyed(bg || "plain", isPage && !bg ? html`<div class="bg plain"></div>` : html`<div class=${classMap({ bg: true, grad: !this.bgOk(bg), [lib?.bgClass || "x"]: !!lib?.bgClass })} style=${this.bgStyle(bg, room?.slug)}>${!isPage && this.bgOk(bg) ? liveLayer(this, room, bg) : nothing}</div>`)}
-      <nav class=${classMap({ nav: true, open: this.drawer, srch: !!this.searchOpen, topnav: this.config.phoneNav === "top" })}>
+      <nav class=${classMap({ nav: true, open: this.drawer, srch: !!this.searchOpen, topnav: this.config.phoneNav === "top" })} style=${"--side:" + sideRoom(this) + "px"}>
         <a class="logo" @click=${() => this.go(null)}><span class="mark"><img class="ico logo" src=${icon("hacasa")} alt="HaCasa"></span>${brandTitle(this.config.title || t("Thuis") + ".")}</a>
         ${this.renderLinks(room, isPage)}
-        ${h.persons.length ? html`<div class="people pill" title=${t("Wie is thuis")} @click=${() => this.openPopup({ type: "people" })}><ha-icon icon="mdi:account-group-outline"></ha-icon><span class="pc">${h.home}<small>/${h.persons.length}</small></span></div>` : nothing}
-        ${alarm ? html`<div class=${classMap({ alarm: true, pill: true, armed, [alarmCls]: true })} @click=${() => this.openPopup({ type: "security" })}><ha-icon icon=${alarm.state === "triggered" ? "mdi:shield-alert" : alarm.state === "arming" || alarm.state === "pending" ? "mdi:shield-sync" : armed ? "mdi:shield-home" : "mdi:shield-home-outline"}></ha-icon><span class="al">${alarmLbl}</span><i></i></div>` : html`<span></span>`}
+        ${topPills(this)}
         <div class="time"><b>${this.now}</b></div>
         ${phone && this.config.phoneNav === "top" ? html`
           <button class=${classMap({ sbtn: true, on: !!this.searchOpen })} title=${t("Zoeken")} @click=${() => { this.searchOpen = !this.searchOpen; if (!this.searchOpen) this.search = ""; this.drawer = false; }}><img src=${icon(this.searchOpen ? "close" : "search")} alt=""></button>
           <button class="menu" title=${t("Menu")} @click=${() => { this.drawer = !this.drawer; this.navFloor = this.drawer ? this.floorOf(room) : null; }}><img src=${icon(this.drawer ? "close" : "menu")} alt="menu"></button>
           ${this.searchOpen && !this.settings ? searchBar(this) : nothing}` : nothing}
       </nav>
+      ${topDrop(this)}
       ${phone && (this.config.phoneNav !== "top" || this.edit) ? this.renderBottomNav(room, isPage) : nothing}
       ${nowPlaying(this, phone)}
       ${keyed(this.settings ? "settings" : this.page || (room ? room.id : "home"), this.settings ? renderSettings(this) : lib ? this.renderLib(lib) : this.page ? renderPage(this, this.page) : room ? this.renderRoom(room) : this.renderHome(h))}
@@ -718,7 +716,7 @@ class HacasaNova extends LitElement {
     const rl = this.renderRoot.querySelector(".links:not(.floors) .rl"), ovf = rl?.querySelector(".ovf");
     if (!ovf || matchMedia("(max-width:900px)").matches) return;
     const links = [...rl.children].filter(a => a.tagName === "A");
-    const sig = [this.offsetWidth, ...links.map(a => a.textContent + a.classList.contains("active"))].join("|");
+    const sig = [this.offsetWidth, sideRoom(this), ...links.map(a => a.textContent + a.classList.contains("active"))].join("|");
     if (!links.length || rl.dataset.fit === sig) return;
     rl.dataset.fit = sig;
     for (const a of links) a.classList.remove("ovh");

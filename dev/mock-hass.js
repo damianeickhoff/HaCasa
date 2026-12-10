@@ -198,7 +198,14 @@ export function makeHass(onChange) {
     user: { id: "u1", name: "Alex", is_admin: true },
     areas, devices, entities, states, floors, language: lang,
     locale: { language: lang, time_format: new URLSearchParams(location.search).get("time") || "language" },  // ?time=12 | 24 | language | system
-    connection: { subscribeMessage(cb, msg) { console.log("[mock] subscribe", msg.type); if (msg.type === "render_template") {
+    connection: { subscribeMessage(cb, msg) { console.log("[mock] subscribe", msg.type);
+      if (msg.type === "assist_pipeline/run") { const q = msg.input.text.toLowerCase(), cid = msg.conversation_id || "mock-conv";
+        const reply = /licht|light|lamp/.test(q) ? "Turned on the lights in the living room." : /weer|weather/.test(q) ? "It's 14 °C and partly cloudy, rain expected around 10:00." : /fail|error/.test(q) ? null : "Sorry, I couldn't understand that";
+        setTimeout(() => cb({ type: "run-start", data: { pipeline: msg.pipeline || "p1" } }), 50);
+        if (!reply) setTimeout(() => cb({ type: "error", data: { code: "intent-failed", message: "Unexpected error during intent recognition" } }), 400);
+        else setTimeout(() => { cb({ type: "intent-end", data: { intent_output: { conversation_id: cid, response: { response_type: reply.startsWith("Sorry") ? "error" : "action_done", speech: { plain: { speech: reply } } } } } }); cb({ type: "run-end", data: null }); }, 900);
+        return Promise.resolve(() => {}); }
+      if (msg.type === "render_template") {
       // like HA with report_errors: an unknown entity ($entity left in) errors, a little later than a normal result; "warn" sends a WARNING first
       if (/\$entity(?!\w)/.test(msg.template)) { setTimeout(() => cb({ error: "UndefinedError: 'None' has no attribute 'last_changed'", level: "ERROR" }), 300); return Promise.resolve(() => {}); }
       if (msg.template.includes("warn")) setTimeout(() => cb({ error: "Template variable warning: no such attribute", level: "WARNING" }), 20);
@@ -244,6 +251,7 @@ export function makeHass(onChange) {
     },
     callWS(msg) {
       console.log("[mock] callWS", msg);
+      if (msg.type === "assist_pipeline/pipeline/list") return Promise.resolve({ pipelines: [{ id: "p1", name: "Home Assistant", language: "en" }, { id: "p2", name: "OpenAI", language: "en" }], preferred_pipeline: "p1" });
       if (msg.type === "todo/item/list") return Promise.resolve({ items: todoItems.map(x => ({ ...x })) });
       if (msg.type === "call_service" && msg.domain === "calendar") { const t = new Date(), at = (d, h, m = 0) => { const x = new Date(t); x.setDate(x.getDate() + d); x.setHours(h, m, 0, 0); return x.toISOString(); }, day = d => { const x = new Date(t); x.setDate(x.getDate() + d); return x.toISOString().slice(0, 10); };
         return Promise.resolve({ response: {
