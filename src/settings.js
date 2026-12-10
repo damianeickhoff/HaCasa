@@ -128,7 +128,7 @@ export const CATEGORIES = () => [
   { id: "about", label: t("Back-up en info"), sub: t("bestand, versie, opnieuw beginnen"), icon: "mdi:information-outline" },
 ];
 /** on a phone the list and a category share the screen: start each at the top */
-const toTop = p => { if (matchMedia("(max-width:900px)").matches) requestAnimationFrame(() => p.shadowRoot?.querySelector(".settings")?.scrollIntoView({ block: "start" })); };
+const toTop = p => requestAnimationFrame(() => { const c = p.shadowRoot?.querySelector(".settings .scontent"); if (c) c.scrollTop = 0; });
 /** the tab ids before 3.2, should anything still set one */
 const OLD_TABS = { algemeen: "look", paginas: "rooms", kamers: "rooms", meer: "rooms", startpagina: "home", acties: "home", standaard: "dev", meldingen: "dev", modi: "dev", media: "conn", agenda: "conn", energie: "conn", templates: "cards", kaarten: "cards" };
 
@@ -345,7 +345,6 @@ export function renderSettings(p) {
   }
   if (p._sflash) { const g = p._sflash; p._sflash = null; requestAnimationFrame(() => { const el = [...(p.shadowRoot?.querySelectorAll(".sgrp") || [])].find(s => s.dataset.g === g); if (el) { el.scrollIntoView({ block: "start", behavior: "smooth" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1700); } }); }
 
-  requestAnimationFrame(() => { const sec = p.shadowRoot?.querySelector(".settings"), ph = sec?.querySelector(".phead"); if (ph) sec.style.setProperty("--phh", ph.offsetHeight + "px"); });
   return html`<section class=${p.sopen ? "settings page open" : "settings page"}>
     <header class="phead"><div><div class="peb">HaCasa Nova<i class="dt"></i>${VERSION}</div><h1>${t("HaCasa instellingen")}</h1></div>
       <div class="actions">
@@ -371,10 +370,11 @@ export function renderSettings(p) {
 }
 
 export const settingsStyles = `
-  .settings{--spt:16px;--acc:#f2694b;--pane:rgba(20,22,26,.55);--pline:rgba(255,255,255,.09);--lst:rgba(255,255,255,.07);--sep:rgba(255,255,255,.07)}
-  .settings .phead{position:sticky;top:calc(-1 * var(--spt));z-index:5;margin:calc(-1 * var(--spt)) calc(-1 * var(--pad)) 18px;padding:var(--spt) var(--pad) 16px;align-items:center;background:rgba(22,24,28,.97);backdrop-filter:blur(24px) saturate(1.2);-webkit-backdrop-filter:blur(24px) saturate(1.2);border-bottom:1px solid var(--pline)}
-  .settings .sbody{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start}
-  .settings .tabs{display:flex;flex-direction:column;gap:2px;position:sticky;top:calc(var(--phh,120px) - var(--spt) + 12px);max-height:calc(100% - 24px);padding:12px;border-radius:14px;background:var(--pane);border:1px solid var(--pline);backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3)}
+  .settings{--spt:16px;--acc:#f2694b;--pane:rgba(20,22,26,.42);--pline:rgba(255,255,255,.08);--lst:rgba(255,255,255,.06);--sep:rgba(255,255,255,.07)}
+  .settings.page{display:flex;flex-direction:column;overflow:hidden;padding-bottom:28px}
+  .settings .phead{flex:none;align-items:center;margin-bottom:22px}
+  .settings .sbody{flex:1;min-height:0;display:grid;grid-template-columns:300px minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:20px}
+  .settings .tabs{display:flex;flex-direction:column;gap:2px;align-self:start;max-height:100%;overflow:auto;scrollbar-width:thin;padding:12px;border-radius:14px;background:var(--pane);border:1px solid var(--pline);backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3)}
   .settings .tabs>button{display:flex;align-items:center;gap:14px;text-align:left;padding:9px 12px;min-height:54px;border-radius:10px;background:none;font-size:15px;font-weight:600;line-height:1.25;color:var(--fg-2);transition:background .15s,color .15s}
   .settings .tabs>button>ha-icon{flex:none;--mdc-icon-size:22px;opacity:.85}
   .settings .tabs>button:hover{background:rgba(255,255,255,.06);color:#fff}
@@ -394,7 +394,7 @@ export const settingsStyles = `
   .settings .sres small{display:block;font-size:12px;font-weight:500;color:var(--fg-3);margin-top:2px}
   .settings .sres i{display:inline-block;margin-top:4px;padding:1px 8px;border-radius:999px;background:rgba(242,105,75,.3);font-style:normal;font-size:11px;font-weight:700}
   .settings .snone{padding:10px 12px;font-size:13px;color:var(--fg-2)}
-  .settings .scontent{border-radius:14px;background:var(--pane);border:1px solid var(--pline);backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3);padding:26px 28px 12px}
+  .settings .scontent{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.22) transparent;border-radius:14px;background:var(--pane);border:1px solid var(--pline);backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3);padding:26px 28px 12px}
   .settings .sback{display:none}
   .settings .shead{display:flex;gap:16px;align-items:center;margin-bottom:22px}
   .settings .shead>ha-icon{flex:none;--mdc-icon-size:34px}
@@ -407,11 +407,11 @@ export const settingsStyles = `
   .settings .sbanner>ha-icon{--mdc-icon-size:24px;color:#ff8f74;flex:none}
   .settings .sbanner>div{flex:1 1 260px}
   .settings .sbanner>button{background:var(--acc);border-radius:999px}
-  .settings .sgrp{margin-bottom:22px;scroll-margin-top:calc(var(--phh,120px) - var(--spt) + 12px)}
+  .settings .sgrp{margin-bottom:22px;scroll-margin-top:12px}
   .settings .sgrp h3{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13.5px;font-weight:600;color:var(--fg-2);margin:0 0 8px 4px}
   .settings .sgrp h3 small{font-size:12px;font-weight:500;text-align:right;color:var(--fg-3)}
   .settings .sfoot{font-size:12.5px;color:var(--fg-3);margin:8px 4px 0;line-height:1.45}
-  .settings .list{border-radius:12px;background:var(--lst);border:1px solid var(--pline);overflow:hidden}
+  .settings .list{border-radius:12px;background:var(--lst);overflow:hidden}
   .settings .list>*+*{border-top:1px solid var(--sep)}
   .settings .sgrp.flash .list,.settings .sgrp.flash .dsec{animation:sflash 1.7s ease}
   @keyframes sflash{0%,45%{background:rgba(242,105,75,.22)}100%{background:var(--lst)}}
@@ -435,7 +435,7 @@ export const settingsStyles = `
   .settings .dsec{margin-top:0}
   .settings .dsec+.dsec{margin-top:14px}
   .settings .dgrid{display:grid;grid-template-columns:repeat(auto-fill,calc(var(--card-w) * .62 + 22px));gap:12px}
-  .settings .dtile{display:flex;flex-direction:column;gap:10px;padding:10px;border-radius:var(--r-sm);background:rgba(255,255,255,.06);border:1px solid var(--line);text-align:left;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s}
+  .settings .dtile{display:flex;flex-direction:column;gap:10px;padding:10px;border-radius:12px;background:var(--lst);border:0;text-align:left;font-weight:600;cursor:pointer;transition:background .15s}
   .settings .dtile:hover{background:rgba(255,255,255,.12);border-color:var(--line-on)}
   .settings .dpv{position:relative;width:calc(var(--card-w) * .62);height:calc(var(--card-h) * .62);max-width:100%;overflow:hidden;border-radius:6px;pointer-events:none}
   .settings .dsc{position:absolute;top:0;left:0;width:var(--card-w);height:var(--card-h);transform:scale(.62);transform-origin:0 0}
@@ -453,7 +453,7 @@ export const settingsStyles = `
   .settings .chk3 label{display:inline-flex;align-items:center;gap:6px}
   .settings select[multiple]{height:auto;padding:6px}
   .settings .hint{font-size:13px;opacity:.85;margin-top:12px;line-height:1.5}
-  .settings input,.settings select{width:100%;border:1px solid var(--pline);border-radius:10px;padding:10px 12px;background:rgba(0,0,0,.25);color:#fff;font:inherit;font-size:14px;outline:none;min-width:0}
+  .settings input,.settings select{width:100%;border:0;border-radius:10px;padding:10px 12px;background:rgba(0,0,0,.22);color:#fff;font:inherit;font-size:14px;outline:none;min-width:0}
   .settings select{color-scheme:dark}
   .settings select option{color:#fff;background:#2b2b2b}
   .settings .rooms{list-style:none}
@@ -489,14 +489,13 @@ export const settingsStyles = `
   @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.35)}50%{box-shadow:0 0 0 8px rgba(255,255,255,0)}}
   @media (max-width:900px){
     .settings{--spt:24px}
-    .settings.page{padding-top:var(--spt)}
+    .settings.page{padding-top:var(--spt);padding-bottom:calc(96px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))}
+    .settings .phead{margin-bottom:14px}
     .settings .phead{flex-direction:row;align-items:flex-start;gap:10px}
-    .settings .phead{padding-bottom:12px}
     .settings .phead .peb{display:none}
     .settings .phead h1{font-size:26px;letter-spacing:-1px;margin-top:4px}
-    .settings .phead{margin-bottom:20px}
     .settings .sbody{grid-template-columns:minmax(0,1fr)}
-    .settings .tabs{position:static;max-height:none}
+    .settings .tabs{position:static}
     .settings .scols{columns:1}
     .settings .tabs>button.on{background:none}
     .settings.open .tabs,.settings:not(.open) .scontent{display:none}
