@@ -975,6 +975,9 @@ export default {
   "Kies een sensor": "Wähle einen Sensor",
   // 3.2 top bar in edit mode
   "de knoppen rechtsboven, naast de klok; ook aan te passen in de bewerkmodus": "die Knöpfe oben rechts neben der Uhr; auch im Bearbeitungsmodus änderbar",
-  "Bovenbalk aanpassen": "Obere Leiste anpassen",
   "Kies welke knoppen rechtsboven staan, naast de klok.": "Wähle, welche Knöpfe oben rechts neben der Uhr stehen.",
+  "Volgorde": "Reihenfolge",
+  "Naar links": "Nach links",
+  "Naar rechts": "Nach rechts",
+  "van links naar rechts; uitgezette knoppen staan grijs": "von links nach rechts; ausgeschaltete Knöpfe sind grau",
 };

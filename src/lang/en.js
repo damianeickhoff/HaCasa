@@ -1014,6 +1014,9 @@ export default {
   "Kies een sensor": "Choose a sensor",
   // 3.2 top bar in edit mode
   "de knoppen rechtsboven, naast de klok; ook aan te passen in de bewerkmodus": "the buttons top right, next to the clock; you can also change them in edit mode",
-  "Bovenbalk aanpassen": "Edit top bar",
   "Kies welke knoppen rechtsboven staan, naast de klok.": "Choose which buttons sit top right, next to the clock.",
+  "Volgorde": "Order",
+  "Naar links": "Move left",
+  "Naar rechts": "Move right",
+  "van links naar rechts; uitgezette knoppen staan grijs": "left to right; buttons that are off are greyed out",
 };

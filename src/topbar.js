@@ -14,6 +14,9 @@ export const pillPersons = p => { const ids = tb(p).persons; return ids ? ids.ma
 export const pillAlarm = p => { const id = tb(p).alarmEntity; return id ? p.hass.states[id] || null : p.home.alarm; };
 
 /** the pills, in one group so the bar keeps its layout whichever are on */
+const TB_KEYS = ["people", "alarm", "notif", "assist"];
+/** the buttons left to right: the saved order, then any key it doesn't list yet */
+const tbOrder = c => { const o = (c.order || []).filter(k => TB_KEYS.includes(k)); return [...o, ...TB_KEYS.filter(k => !o.includes(k))]; };
 export function topPills(p) {
   const c = tb(p), persons = c.people === false ? [] : pillPersons(p), alarm = c.alarm === false ? null : pillAlarm(p);
   const armed = alarm && alarm.state !== "disarmed" && !unavailable(alarm);
@@ -22,19 +25,19 @@ export function topPills(p) {
   const notes = p.notifications || [], drop = p.tdrop;
   const editing = !!p.edit && !p.settings, cfg = ev => { ev.stopPropagation(); p.tdrop = null; p.openPopup({ type: "topbar" }); };
   const toggle = k => ev => { if (editing) return cfg(ev); ev.stopPropagation(); p.tdrop = drop === k ? null : k; if (p.tdrop === "assist") assistOpen(p); };
-  return html`<div class=${editing ? "npills editable" : "npills"}>
-    ${persons.length ? html`<div class="people pill" title=${t("Wie is thuis")} @click=${ev => editing ? cfg(ev) : p.openPopup({ type: "people" })}><ha-icon icon="mdi:account-group-outline"></ha-icon><span class="pc">${persons.filter(atHome).length}<small>/${persons.length}</small></span></div>` : nothing}
-    ${alarm ? html`<div class=${classMap({ alarm: true, pill: true, armed, [alarmCls]: true })} @click=${ev => editing ? cfg(ev) : p.openPopup({ type: "security", entity: alarm.entity_id })}><ha-icon icon=${alarm.state === "triggered" ? "mdi:shield-alert" : alarm.state === "arming" || alarm.state === "pending" ? "mdi:shield-sync" : armed ? "mdi:shield-home" : "mdi:shield-home-outline"}></ha-icon><span class="al">${alarmLbl}</span><i></i></div>` : nothing}
-    ${c.notifications ? html`<button class=${classMap({ npill: true, pill: true, on: drop === "notif", has: notes.length > 0 })} title=${t("Meldingen")} aria-expanded=${drop === "notif"} @click=${toggle("notif")}><ha-icon icon=${notes.length ? "mdi:bell-badge-outline" : "mdi:bell-outline"}></ha-icon>${notes.length ? html`<b>${notes.length}</b>` : nothing}</button>` : nothing}
-    ${c.assist ? html`<button class=${classMap({ npill: true, pill: true, on: drop === "assist" })} title=${t("Assist")} aria-expanded=${drop === "assist"} @click=${toggle("assist")}><ha-icon icon="mdi:comment-processing-outline"></ha-icon></button>` : nothing}
-    ${editing ? html`<button class="npill pill tbedit" title=${t("Bovenbalk aanpassen")} @click=${cfg}><ha-icon icon="mdi:pencil-outline"></ha-icon></button>` : nothing}
-  </div>`;
+  const parts = {
+    people: persons.length ? html`<div class="people pill" title=${t("Wie is thuis")} @click=${ev => editing ? cfg(ev) : p.openPopup({ type: "people" })}><ha-icon icon="mdi:account-group-outline"></ha-icon><span class="pc">${persons.filter(atHome).length}<small>/${persons.length}</small></span></div>` : nothing,
+    alarm: alarm ? html`<div class=${classMap({ alarm: true, pill: true, armed, [alarmCls]: true })} @click=${ev => editing ? cfg(ev) : p.openPopup({ type: "security", entity: alarm.entity_id })}><ha-icon icon=${alarm.state === "triggered" ? "mdi:shield-alert" : alarm.state === "arming" || alarm.state === "pending" ? "mdi:shield-sync" : armed ? "mdi:shield-home" : "mdi:shield-home-outline"}></ha-icon><span class="al">${alarmLbl}</span><i></i></div>` : nothing,
+    notif: c.notifications ? html`<button class=${classMap({ npill: true, pill: true, on: drop === "notif", has: notes.length > 0 })} title=${t("Meldingen")} aria-expanded=${drop === "notif"} @click=${toggle("notif")}><ha-icon icon=${notes.length ? "mdi:bell-badge-outline" : "mdi:bell-outline"}></ha-icon>${notes.length ? html`<b>${notes.length}</b>` : nothing}</button>` : nothing,
+    assist: c.assist ? html`<button class=${classMap({ npill: true, pill: true, on: drop === "assist" })} title=${t("Assist")} aria-expanded=${drop === "assist"} @click=${toggle("assist")}><ha-icon icon="mdi:comment-processing-outline"></ha-icon></button>` : nothing,
+  };
+  return html`<div class=${editing ? "npills editable" : "npills"}>${tbOrder(c).map(k => parts[k])}</div>`;
 }
 
 /** room the centred room links have to leave on each side of the bar, so the pills never run into them */
 export function sideRoom(p) {
   const c = tb(p), n = (c.people !== false && pillPersons(p).length ? 84 : 0) + (c.alarm !== false && pillAlarm(p) ? 118 : 0) + (c.notifications ? 62 : 0) + (c.assist ? 56 : 0);
-  return Math.max(220, 78 + n + (p.edit && !p.settings ? 56 : 0));
+  return Math.max(220, 78 + n);
 }
 
 /** the top bar's options, for the settings page (row = its field()) and the edit-mode popup (row = a plain row) */
@@ -50,6 +53,13 @@ export function topbarFields(p, tbc, setTb, row) {
     ${tbc.alarm !== false ? row(t("Welk alarm"), select(hass, "alarm_control_panel", tbc.alarmEntity, v => setTb("alarmEntity", v || undefined), { empty: t("zoals de beveiligingskaart") })) : nothing}
     ${row(t("Meldingen"), box(!!tbc.notifications, v => setTb("notifications", v || undefined)), t("de meldingen van Home Assistant, in een lijstje onder de knop; wissen kan daar ook"))}
     ${row(t("Assist"), box(!!tbc.assist, v => setTb("assist", v || undefined)), t("praat met de assistent van Home Assistant, zoals in zijn eigen Assist-venster"))}
+    ${row(t("Volgorde"), (() => { const o = tbOrder(tbc), on = { people: tbc.people !== false, alarm: tbc.alarm !== false, notif: !!tbc.notifications, assist: !!tbc.assist };
+      const lbl = { people: [t("Wie is thuis"), "mdi:account-group-outline"], alarm: [t("Alarm"), "mdi:shield-outline"], notif: [t("Meldingen"), "mdi:bell-outline"], assist: [t("Assist"), "mdi:comment-processing-outline"] };
+      const move = (i, d) => { const l = [...o]; [l[i], l[i + d]] = [l[i + d], l[i]]; setTb("order", l.join() === TB_KEYS.join() ? undefined : l); };
+      return html`<div class="tbord">${o.map((k, i) => html`<span class=${on[k] ? "" : "off"}>
+        <button class="mv" title=${t("Naar links")} ?disabled=${i === 0} @click=${() => move(i, -1)}><ha-icon icon="mdi:chevron-left"></ha-icon></button>
+        <ha-icon icon=${lbl[k][1]}></ha-icon><em>${lbl[k][0]}</em>
+        <button class="mv" title=${t("Naar rechts")} ?disabled=${i === o.length - 1} @click=${() => move(i, 1)}><ha-icon icon="mdi:chevron-right"></ha-icon></button></span>`)}</div>`; })(), t("van links naar rechts; uitgezette knoppen staan grijs"))}
     ${tbc.assist ? row(t("Assistent"), html`<select @change=${e => setTb("pipeline", e.target.value || undefined)}><option value="" ?selected=${!tbc.pipeline}>${t("de voorkeursassistent van Home Assistant")}</option>${(p._pipes || []).map(x => html`<option value=${x.id} ?selected=${tbc.pipeline === x.id}>${x.name}</option>`)}</select>`, t("ingesteld bij Instellingen › Spraakassistenten in Home Assistant")) : nothing}`;
 }
 /** edit mode: the top bar's options in a popup; saved like the settings page saves them */
@@ -133,9 +143,16 @@ export const topbarStyles = `
   .npill.on{background:rgba(255,255,255,.34)}
   .npill b{font-weight:700}
   .npills.editable>.pill{border-style:dashed;border-color:rgba(255,255,255,.32)}
-  .npill.tbedit{background:rgba(255,255,255,.04);color:rgba(255,255,255,.8)}
-  .npill.tbedit:hover{background:rgba(255,255,255,.12);color:#fff}
-  .popup.tbp{width:min(560px,calc(100vw - 32px));max-width:none;padding-bottom:0}
+  .tbord{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+  .tbord>span{display:inline-flex;align-items:center;gap:4px;padding:3px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--line);font-size:12px;font-weight:600}
+  .tbord>span.off{opacity:.45}
+  .tbord>span>ha-icon{--mdc-icon-size:16px;width:16px;height:16px;margin-left:2px}
+  .tbord em{font-style:normal;margin-right:2px;white-space:nowrap}
+  .f .tbord>span>button.mv{all:unset;box-sizing:border-box;padding:0;cursor:pointer;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;color:var(--fg-2,rgba(255,255,255,.75))}
+  .f .tbord>span>button.mv:hover{background:rgba(255,255,255,.14);color:#fff}
+  .f .tbord>span>button.mv[disabled]{opacity:.25;cursor:default;background:none}
+  .tbord .mv ha-icon{--mdc-icon-size:18px;width:18px;height:18px}
+  .popup.tbp{width:min(720px,calc(100vw - 32px));max-width:none;padding-bottom:0}
   .tdcatch{position:fixed;inset:0;z-index:30}
   .tdrop{position:absolute;z-index:31;top:calc(40px + 46px + 10px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));right:var(--pad);width:min(400px,calc(100vw - 2 * var(--pad)));max-height:min(560px,calc(100vh - 140px));display:flex;flex-direction:column;border-radius:16px;background:rgba(24,26,30,.72);backdrop-filter:blur(28px) saturate(1.3);-webkit-backdrop-filter:blur(28px) saturate(1.3);border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.35);animation:downT .25s var(--ease) both;overflow:hidden}
   .tdrop header{display:flex;align-items:baseline;gap:10px;padding:14px 16px 10px;flex:none}

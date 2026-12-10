@@ -3,7 +3,7 @@
 ## Unreleased
 
 - **New cards are only added when you tap Add.** That goes for every kind of card, the built-in HaCasa cards and the action card included. Back or the X leaves the page as it was. Editing a card you already have still says Save.
-- **The top-right buttons can be changed in edit mode.** Tap one of them (or the pencil next to them) while editing a page and you get the same options as in Settings.
+- **The top-right buttons can be changed in edit mode.** Tap one of them while editing a page and you get the same options as in Settings, including the order they sit in.
 - The + for adding a pill below the greeting only shows in edit mode.
 - **Adding a card goes straight to its editor.** Pick a kind (now with a search box that also finds your devices), pick the device, and you land in the full card settings with a live preview. Where the card goes sits at the top. Nothing lands on the page until you tap Add, so closing halfway leaves no half-made card. Groups and graphs open the full editor right away.
 - **Pills only react to a tap on the pill.** Tapping the text or the empty space of a settings row no longer picks its first option.
