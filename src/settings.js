@@ -119,13 +119,13 @@ const chips = (states, cur, allIds, setList, extra = () => nothing) => html`<div
  *  the whole panel, or what several cards share, lives here: what one card uses is in that card's settings
  *  (card-globals.js), what one page uses in its page settings */
 export const CATEGORIES = () => [
-  { id: "look", label: t("Weergave"), sub: t("taal, uiterlijk, telefoon, slaapstand"), icon: "mdi:palette-outline", color: "#8b5cf6" },
-  { id: "rooms", label: t("Kamers en pagina's"), sub: t("kamers, pagina's, Meer-menu"), icon: "mdi:floor-plan", color: "#f59e0b" },
-  { id: "home", label: t("Startpagina"), sub: t("meldingen, aandacht, situatie, snelle acties"), icon: "mdi:home-outline", color: "#f2694b", note: t("Wat de startpagina doet, naast de kaarten zelf.") },
-  { id: "dev", label: t("Apparaten en gedrag"), sub: t("tikken, lampen, beweging, deurbel, modi"), icon: "mdi:gesture-tap", color: "#10b981" },
-  { id: "conn", label: t("Verbindingen"), sub: t("energie, agenda's, afval, media"), icon: "mdi:connection", color: "#3b82f6", note: t("Gegevens die meerdere kaarten en pagina's gebruiken. Eén keer instellen, elke kaart neemt ze over.") },
-  { id: "cards", label: t("Kaarten"), sub: t("instellingen per kaart, templatekaarten"), icon: "mdi:cards-outline", color: "#ec4899", note: t("Wat maar één kaart gebruikt, stel je in op die kaart: ⋯ → Kaart instellen, of tik erop in de bewerkmodus.") },
-  { id: "about", label: t("Back-up en info"), sub: t("bestand, versie, opnieuw beginnen"), icon: "mdi:information-outline", color: "#64748b" },
+  { id: "look", label: t("Weergave"), sub: t("taal, uiterlijk, telefoon, slaapstand"), icon: "mdi:palette-outline" },
+  { id: "rooms", label: t("Kamers en pagina's"), sub: t("kamers, pagina's, Meer-menu"), icon: "mdi:floor-plan" },
+  { id: "home", label: t("Startpagina"), sub: t("meldingen, aandacht, situatie, snelle acties"), icon: "mdi:home-outline", note: t("Wat de startpagina doet, naast de kaarten zelf.") },
+  { id: "dev", label: t("Apparaten en gedrag"), sub: t("tikken, lampen, beweging, deurbel, modi"), icon: "mdi:gesture-tap" },
+  { id: "conn", label: t("Verbindingen"), sub: t("energie, agenda's, afval, media"), icon: "mdi:connection", note: t("Gegevens die meerdere kaarten en pagina's gebruiken. Eén keer instellen, elke kaart neemt ze over.") },
+  { id: "cards", label: t("Kaarten"), sub: t("instellingen per kaart, templatekaarten"), icon: "mdi:cards-outline", note: t("Wat maar één kaart gebruikt, stel je in op die kaart: ⋯ → Kaart instellen, of tik erop in de bewerkmodus.") },
+  { id: "about", label: t("Back-up en info"), sub: t("bestand, versie, opnieuw beginnen"), icon: "mdi:information-outline" },
 ];
 /** on a phone the list and a category share the screen: start each at the top */
 const toTop = p => { if (matchMedia("(max-width:900px)").matches) requestAnimationFrame(() => p.shadowRoot?.querySelector(".settings")?.scrollIntoView({ block: "start" })); };
@@ -157,10 +157,10 @@ export function renderSettings(p) {
 
   const dirty = stripped(d) !== stripped(p.config);
   /** a group: a small heading over one rounded list of rows. The body is a function so the search can tell which group a row is in */
-  const grp = (title, body, { meta = "", foot = "", bare = false } = {}) => {
+  const grp = (title, body, { meta = "", foot = "", bare = false, wide = false } = {}) => {
     if (INDEX) { CUR_GRP = title; INDEX.push({ cat: CUR_CAT, grp: title, label: title }); }
     const b = body();
-    return html`<section class="sgrp" data-g=${title}><h3>${title}${meta ? html`<small>${meta}</small>` : nothing}</h3>${bare ? b : html`<div class="list">${b}</div>`}${foot ? html`<p class="sfoot">${foot}</p>` : nothing}</section>`;
+    return html`<section class=${wide ? "sgrp wide" : "sgrp"} data-g=${title}><h3>${title}${meta ? html`<small>${meta}</small>` : nothing}</h3>${bare ? b : html`<div class="list">${b}</div>`}${foot ? html`<p class="sfoot">${foot}</p>` : nothing}</section>`;
   };
   const go = (label, onclick) => html`<button @click=${onclick}>${label}</button>`;
   const pageName = key => key === "home" ? t("Startpagina") : (p.rooms.find(r => r.id === key)?.name || key);
@@ -241,7 +241,7 @@ export function renderSettings(p) {
         <button class="add" @click=${() => setHome("quick", [...quick, { label: "", type: "scene" }])}>${t("+ snelle actie")}</button>`, { foot: t("knoppen onder de begroeting op de startpagina") })}`,
 
     dev: () => html`
-      ${grp(t("Kaartstandaarden"), () => defaultsGrid(p, d), { bare: true, foot: t("tik op een kaart om de standaard voor die soort in te stellen; per kaart aan te passen via ⋯ in de popup") })}
+      ${grp(t("Kaartstandaarden"), () => defaultsGrid(p, d), { bare: true, wide: true, foot: t("tik op een kaart om de standaard voor die soort in te stellen; per kaart aan te passen via ⋯ in de popup") })}
       ${grp(t("Mediakaarten"), () => field(t("Media-achtergrond"), text(d.mediaIdleImage, v => set("mediaIdleImage", v), "/local/images/music/idle-media.gif"), t("op mediakaarten als er niets speelt; leeg = geen")))}
       ${grp(t("Lampen en stekkers"), () => html`
         ${field(t("Lichtscènes"), check(!d.noPresets, v => set("noPresets", v ? undefined : true)), t("kaart in elke kamer met lampen: sla lampstanden op en roep ze terug"))}
@@ -345,8 +345,9 @@ export function renderSettings(p) {
   }
   if (p._sflash) { const g = p._sflash; p._sflash = null; requestAnimationFrame(() => { const el = [...(p.shadowRoot?.querySelectorAll(".sgrp") || [])].find(s => s.dataset.g === g); if (el) { el.scrollIntoView({ block: "start", behavior: "smooth" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1700); } }); }
 
+  requestAnimationFrame(() => { const sec = p.shadowRoot?.querySelector(".settings"), ph = sec?.querySelector(".phead"); if (ph) sec.style.setProperty("--phh", ph.offsetHeight + "px"); });
   return html`<section class=${p.sopen ? "settings page open" : "settings page"}>
-    <header class="phead"><div><h1>${t("HaCasa instellingen")}</h1><div class="psub">${t("Opgeslagen per gebruiker in Home Assistant. Leeg laten = automatisch of de waarde uit config.json.")}</div></div>
+    <header class="phead"><div><div class="peb">HaCasa Nova<i class="dt"></i>${VERSION}</div><h1>${t("HaCasa instellingen")}</h1></div>
       <div class="actions">
         ${p.saved ? html`<span class="ok"><ha-icon icon="mdi:check-circle-outline"></ha-icon>${t("Opgeslagen")}</span>` : dirty ? html`<span class="dirty"><ha-icon icon="mdi:circle-medium"></ha-icon>${t("Niet opgeslagen")}</span>` : nothing}
         <button class=${dirty ? "primary pulse" : "primary"} @click=${() => p.saveSettings()}>${t("Opslaan")}</button>
@@ -357,60 +358,68 @@ export function renderSettings(p) {
         <label class="ssearch"><ha-icon icon="mdi:magnify"></ha-icon><input type="search" .value=${p.sq || ""} placeholder=${t("Zoek in instellingen")} aria-label=${t("Zoek in instellingen")} @input=${e => { p.sq = e.target.value; }}></label>
         ${results ? (results.length ? html`<div class="sres">${results.map(r => html`<button @click=${r.go}><b>${r.label}</b><small>${r.path}</small>${r.tag ? html`<i>${r.tag}</i>` : nothing}</button>`)}</div>`
           : html`<div class="snone">${t("Niets gevonden voor “{q}”", { q: p.sq.trim() })}</div>`)
-        : cats.map(c => html`<button class=${c.id === tab ? "on" : ""} @click=${() => { p.stab = c.id; p.sopen = true; toTop(p); }}><span class="sq" style="--c:${c.color}"><ha-icon icon=${c.icon}></ha-icon></span><span>${c.label}<small>${c.sub}</small></span></button>`)}
+        : cats.map(c => html`<button class=${c.id === tab ? "on" : ""} @click=${() => { p.stab = c.id; p.sopen = true; toTop(p); }}><ha-icon icon=${c.icon}></ha-icon><span>${c.label}<small>${c.sub}</small></span></button>`)}
+        ${results ? nothing : html`<p class="snote">${t("Opgeslagen per gebruiker in Home Assistant. Leeg laten = automatisch of de waarde uit config.json.")}</p>`}
       </nav>
       <div class="scontent">
         <button class="sback" @click=${() => { p.sopen = false; toTop(p); }}><ha-icon icon="mdi:chevron-left"></ha-icon>${t("Instellingen")}</button>
-        <div class="shead"><span class="sq" style="--c:${cat.color}"><ha-icon icon=${cat.icon}></ha-icon></span><div><h2>${cat.label}</h2><p>${cat.note || cat.sub}</p></div></div>
-        ${content[tab]()}
+        <div class="shead"><ha-icon icon=${cat.icon}></ha-icon><div><h2>${cat.label}</h2><p>${cat.note || cat.sub}</p></div></div>
+        <div class="scols">${content[tab]()}</div>
       </div>
     </div>
   </section>`;
 }
 
 export const settingsStyles = `
-  .settings .sbody{display:grid;grid-template-columns:280px minmax(0,780px);gap:16px;align-items:start}
-  .settings .tabs{display:flex;flex-direction:column;gap:2px;position:sticky;top:0;padding:10px;border-radius:var(--r);background:var(--card);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-  .settings .tabs>button{display:flex;align-items:center;gap:12px;text-align:left;padding:8px 10px;min-height:52px;border-radius:var(--r-sm);background:none;font-size:14px;font-weight:700;line-height:1.25}
-  .settings .tabs>button:hover{background:rgba(255,255,255,.08)}
-  .settings .tabs>button.on{background:var(--card-on)}
+  .settings{--spt:16px;--acc:#f2694b;--pane:rgba(20,22,26,.55);--pline:rgba(255,255,255,.09);--lst:rgba(255,255,255,.07);--sep:rgba(255,255,255,.07)}
+  .settings .phead{position:sticky;top:calc(-1 * var(--spt));z-index:5;margin:calc(-1 * var(--spt)) calc(-1 * var(--pad)) 18px;padding:var(--spt) var(--pad) 16px;align-items:center;background:rgba(22,24,28,.97);backdrop-filter:blur(24px) saturate(1.2);-webkit-backdrop-filter:blur(24px) saturate(1.2);border-bottom:1px solid var(--pline)}
+  .settings .sbody{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start}
+  .settings .tabs{display:flex;flex-direction:column;gap:2px;position:sticky;top:calc(var(--phh,120px) - var(--spt) + 12px);max-height:calc(100% - 24px);padding:12px;border-radius:14px;background:var(--pane);border:1px solid var(--pline);backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3)}
+  .settings .tabs>button{display:flex;align-items:center;gap:14px;text-align:left;padding:9px 12px;min-height:54px;border-radius:10px;background:none;font-size:15px;font-weight:600;line-height:1.25;color:var(--fg-2);transition:background .15s,color .15s}
+  .settings .tabs>button>ha-icon{flex:none;--mdc-icon-size:22px;opacity:.85}
+  .settings .tabs>button:hover{background:rgba(255,255,255,.06);color:#fff}
+  .settings .tabs>button.on{background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);color:#fff}
+  .settings .tabs>button.on>ha-icon{opacity:1}
   .settings .tabs>button>span:last-child{display:block;min-width:0}
-  .settings .tabs small{display:block;font-size:12px;font-weight:500;opacity:.75;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .settings .sq{flex:none;width:32px;height:32px;border-radius:9px;background:var(--c);color:#fff;display:grid;place-items:center}
-  .settings .sq ha-icon{--mdc-icon-size:19px}
-  .settings .ssearch{display:flex;align-items:center;gap:8px;padding:0 12px;margin-bottom:6px;border-radius:var(--r-sm);background:rgba(0,0,0,.28)}
+  .settings .tabs small{display:block;font-size:12.5px;font-weight:500;color:var(--fg-3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .settings .snote{font-size:12px;color:var(--fg-3);line-height:1.45;margin:10px 12px 4px}
+  .settings .ssearch{display:flex;align-items:center;gap:8px;padding:0 12px;margin-bottom:8px;border-radius:10px;background:rgba(255,255,255,.07);border:1px solid var(--pline)}
+  .settings .ssearch:focus-within{border-color:rgba(255,255,255,.3)}
   .settings .ssearch ha-icon{--mdc-icon-size:20px;opacity:.7;flex:none}
-  .settings .ssearch input{background:none;padding:11px 0;border-radius:0}
-  .settings .sres{display:flex;flex-direction:column;gap:2px}
-  .settings .sres button{display:block;width:100%;text-align:left;background:none;padding:9px 10px;line-height:1.3}
-  .settings .sres button:hover{background:rgba(255,255,255,.1)}
+  .settings .ssearch input{background:none;border:0;padding:11px 0;border-radius:0}
+  .settings .sres{display:flex;flex-direction:column;gap:2px;max-height:65vh;overflow:auto}
+  .settings .sres button{display:block;width:100%;text-align:left;background:none;padding:9px 12px;line-height:1.3;border-radius:10px}
+  .settings .sres button:hover{background:rgba(255,255,255,.08)}
   .settings .sres b{display:block;font-size:14px}
-  .settings .sres small{display:block;font-size:12px;font-weight:500;opacity:.75;margin-top:2px}
-  .settings .sres i{display:inline-block;margin-top:4px;padding:1px 8px;border-radius:999px;background:rgba(242,105,75,.35);font-style:normal;font-size:11px;font-weight:700}
-  .settings .snone{padding:10px;font-size:13px;opacity:.8}
-  .settings .scontent{border-radius:var(--r);background:var(--card);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:22px 24px 10px}
+  .settings .sres small{display:block;font-size:12px;font-weight:500;color:var(--fg-3);margin-top:2px}
+  .settings .sres i{display:inline-block;margin-top:4px;padding:1px 8px;border-radius:999px;background:rgba(242,105,75,.3);font-style:normal;font-size:11px;font-weight:700}
+  .settings .snone{padding:10px 12px;font-size:13px;color:var(--fg-2)}
+  .settings .scontent{border-radius:14px;background:var(--pane);border:1px solid var(--pline);backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3);padding:26px 28px 12px}
   .settings .sback{display:none}
-  .settings .shead{display:flex;gap:14px;align-items:center;margin-bottom:18px}
-  .settings .shead .sq{width:44px;height:44px;border-radius:13px}
-  .settings .shead .sq ha-icon{--mdc-icon-size:26px}
-  .settings .shead h2{font-size:24px;font-weight:700;line-height:1.15;margin:0}
-  .settings .shead p{font-size:13px;opacity:.8;margin-top:3px;line-height:1.4}
-  .settings .sbanner{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:12px 14px;margin-bottom:20px;border-radius:var(--r-sm);background:rgba(242,105,75,.22);font-size:13px;line-height:1.45}
-  .settings .sbanner>ha-icon{--mdc-icon-size:24px;color:#ff9b82;flex:none}
-  .settings .sbanner>div{flex:1 1 240px}
-  .settings .sgrp{margin-bottom:20px;scroll-margin-top:16px}
-  .settings .sgrp h3{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px;font-weight:700;opacity:.85;margin:0 0 7px 4px}
-  .settings .sgrp h3 small{font-size:12px;font-weight:500;text-align:right}
-  .settings .sfoot{font-size:12px;opacity:.75;margin:7px 4px 0;line-height:1.45}
-  .settings .list{border-radius:var(--r-sm);background:rgba(255,255,255,.08);overflow:hidden}
-  .settings .list>*+*{border-top:1px solid rgba(255,255,255,.07)}
+  .settings .shead{display:flex;gap:16px;align-items:center;margin-bottom:22px}
+  .settings .shead>ha-icon{flex:none;--mdc-icon-size:34px}
+  .settings .shead h2{font-size:28px;font-weight:600;letter-spacing:-.6px;line-height:1.1;margin:0}
+  .settings .shead p{font-size:13.5px;color:var(--fg-2);margin-top:4px;line-height:1.4}
+  .settings .scols{columns:2 400px;column-gap:22px}
+  .settings .scols>*{break-inside:avoid}
+  .settings .scols>.sbanner,.settings .scols>.sgrp.wide{column-span:all}
+  .settings .sbanner{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:12px 14px;margin-bottom:22px;border-radius:12px;background:rgba(242,105,75,.16);border:1px solid rgba(242,105,75,.28);font-size:13.5px;line-height:1.45}
+  .settings .sbanner>ha-icon{--mdc-icon-size:24px;color:#ff8f74;flex:none}
+  .settings .sbanner>div{flex:1 1 260px}
+  .settings .sbanner>button{background:var(--acc);border-radius:999px}
+  .settings .sgrp{margin-bottom:22px;scroll-margin-top:calc(var(--phh,120px) - var(--spt) + 12px)}
+  .settings .sgrp h3{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13.5px;font-weight:600;color:var(--fg-2);margin:0 0 8px 4px}
+  .settings .sgrp h3 small{font-size:12px;font-weight:500;text-align:right;color:var(--fg-3)}
+  .settings .sfoot{font-size:12.5px;color:var(--fg-3);margin:8px 4px 0;line-height:1.45}
+  .settings .list{border-radius:12px;background:var(--lst);border:1px solid var(--pline);overflow:hidden}
+  .settings .list>*+*{border-top:1px solid var(--sep)}
   .settings .sgrp.flash .list,.settings .sgrp.flash .dsec{animation:sflash 1.7s ease}
-  @keyframes sflash{0%,45%{background:rgba(255,255,255,.26)}100%{background:rgba(255,255,255,.08)}}
-  .settings .f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:12px;align-items:center;padding:11px 14px;font-size:14px;font-weight:600;line-height:1.3}
-  .settings .f small{display:block;font-size:12px;font-weight:500;opacity:.75;margin-top:2px;line-height:1.4}
+  @keyframes sflash{0%,45%{background:rgba(242,105,75,.22)}100%{background:var(--lst)}}
+  .settings .f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px;align-items:center;padding:12px 16px;min-height:56px;font-size:14.5px;font-weight:600;line-height:1.3}
+  .settings .f small{display:block;font-size:12.5px;font-weight:500;color:var(--fg-3);margin-top:3px;line-height:1.4}
   .settings .f>button,.settings .f>.ok,.settings .f>.sval{justify-self:end}
-  .settings .f>input[type=checkbox],.settings .f .two>input[type=checkbox]{justify-self:end;appearance:none;-webkit-appearance:none;width:48px;height:28px;padding:0;border-radius:999px;cursor:pointer;background:radial-gradient(circle 11px at 14px 50%,#fff 96%,transparent) no-repeat,rgba(255,255,255,.22);transition:background .15s}
-  .settings .f>input[type=checkbox]:checked,.settings .f .two>input[type=checkbox]:checked{background:radial-gradient(circle 11px at 34px 50%,#1d1d1f 96%,transparent) no-repeat,rgba(255,255,255,.9)}
+  .settings .f>input[type=checkbox],.settings .f .two>input[type=checkbox]{justify-self:end;appearance:none;-webkit-appearance:none;width:48px;height:28px;padding:0;border-radius:999px;cursor:pointer;background:radial-gradient(circle 11px at 14px 50%,#fff 96%,transparent) no-repeat,rgba(255,255,255,.2);transition:background .18s}
+  .settings .f>input[type=checkbox]:checked,.settings .f .two>input[type=checkbox]:checked{background:radial-gradient(circle 11px at 34px 50%,#fff 96%,transparent) no-repeat,var(--acc)}
   .settings .f>input[type=checkbox]:focus-visible{outline:2px solid #fff;outline-offset:2px}
   .settings .f .two{display:flex;align-items:center;gap:8px;justify-content:flex-end}
   .settings .f .two>input[type=number]{max-width:110px}
@@ -418,10 +427,10 @@ export const settingsStyles = `
   .settings .f .chips+.add{margin-top:6px}
   .settings .sval{font-size:13px;font-weight:600;opacity:.9;text-align:right}
   .settings .mlnone{font-size:13px;font-weight:500;opacity:.75}
-  .settings .list>.row{padding:8px 14px;margin:0}
-  .settings .list>.chips{padding:12px 14px}
-  .settings .list>.hint{padding:12px 14px;margin:0}
-  .settings .list>.add{margin:8px 14px 10px;border-top:0}
+  .settings .list>.row{padding:9px 16px;margin:0}
+  .settings .list>.chips{padding:13px 16px}
+  .settings .list>.hint{padding:13px 16px;margin:0}
+  .settings .list>.add{margin:9px 16px 11px;border-top:0}
   .settings .list>.rooms{margin:0}
   .settings .dsec{margin-top:0}
   .settings .dsec+.dsec{margin-top:14px}
@@ -444,20 +453,27 @@ export const settingsStyles = `
   .settings .chk3 label{display:inline-flex;align-items:center;gap:6px}
   .settings select[multiple]{height:auto;padding:6px}
   .settings .hint{font-size:13px;opacity:.85;margin-top:12px;line-height:1.5}
-  .settings input,.settings select{width:100%;border:0;border-radius:var(--r-sm);padding:10px 12px;background:rgba(0,0,0,.35);color:#fff;font:inherit;font-size:14px;outline:none;min-width:0}
+  .settings input,.settings select{width:100%;border:1px solid var(--pline);border-radius:10px;padding:10px 12px;background:rgba(0,0,0,.25);color:#fff;font:inherit;font-size:14px;outline:none;min-width:0}
   .settings select{color-scheme:dark}
   .settings select option{color:#fff;background:#2b2b2b}
   .settings .rooms{list-style:none}
-  .settings .rooms li{display:flex;align-items:center;gap:6px;padding:10px 14px;font-size:14px;font-weight:600;opacity:.6;line-height:1.3}
-  .settings .rooms li+li{border-top:1px solid rgba(255,255,255,.07)}
+  .settings .rooms li{display:flex;align-items:center;gap:6px;padding:11px 16px;min-height:54px;font-size:14.5px;font-weight:600;opacity:.6;line-height:1.3}
+  .settings .rooms li+li{border-top:1px solid var(--sep)}
   .settings .rooms li.on{opacity:1}
   .settings .rooms li span{flex:1;min-width:0}
   .settings .rooms li span.grip{flex:none;display:grid;place-items:center;width:26px;margin:-6px 2px -6px -6px;padding:6px 0;cursor:grab;touch-action:none;opacity:.6}
   .settings .rooms li span.grip ha-icon{--mdc-icon-size:20px}
   .settings .rooms li.drag{background:rgba(255,255,255,.3);box-shadow:0 8px 24px rgba(0,0,0,.25)}
   .settings .rooms li small{display:block;font-size:12px;font-weight:500;opacity:.8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .settings button{border:0;border-radius:var(--r-sm);background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:13px;font-weight:700;padding:9px 13px;cursor:pointer}
+  .settings button{border:0;border-radius:10px;background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:13px;font-weight:700;padding:9px 13px;cursor:pointer}
   .settings button.on,.settings button.primary{background:rgba(255,255,255,.4)}
+  .settings .chips button,.settings .f .chips button{height:auto;min-height:34px;border:0;border-radius:999px;padding:7px 13px;background:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);color:var(--fg-2);font-size:13px;font-weight:600;letter-spacing:0;text-transform:none}
+  .settings .chips button.on,.settings .f .chips button.on{background:rgba(242,105,75,.3);box-shadow:inset 0 0 0 1px rgba(242,105,75,.55);color:#fff}
+  .settings .seg{display:inline-flex;flex-wrap:wrap;justify-self:end;gap:2px;padding:3px;border-radius:12px;background:rgba(255,255,255,.07)}
+  .settings .seg button{background:none;border-radius:9px;padding:7px 12px;color:var(--fg-2)}
+  .settings .seg button.on{background:rgba(255,255,255,.9);color:#1d1d1f}
+  .settings .seg sup{font-size:9px;opacity:.6;margin-left:3px}
+  .settings .rooms li>button{min-width:36px}
   .settings button.danger{color:#ff9b8a}
   .settings .chips{display:flex;flex-wrap:wrap;gap:6px}
   .settings .row{display:grid;grid-template-columns:1fr 1fr max-content;gap:6px;margin-bottom:4px}
@@ -472,15 +488,22 @@ export const settingsStyles = `
   .settings .actions button.pulse{animation:pulse 1.6s ease-in-out infinite}
   @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.35)}50%{box-shadow:0 0 0 8px rgba(255,255,255,0)}}
   @media (max-width:900px){
-    .settings.page{padding-top:24px}   /* no eyebrow line above the title here, so less room under the top bar */
+    .settings{--spt:24px}
+    .settings.page{padding-top:var(--spt)}
+    .settings .phead{flex-direction:row;align-items:flex-start;gap:10px}
+    .settings .phead{padding-bottom:12px}
+    .settings .phead .peb{display:none}
+    .settings .phead h1{font-size:26px;letter-spacing:-1px;margin-top:4px}
     .settings .phead{margin-bottom:20px}
     .settings .sbody{grid-template-columns:minmax(0,1fr)}
-    .settings .tabs{position:static}
+    .settings .tabs{position:static;max-height:none}
+    .settings .scols{columns:1}
     .settings .tabs>button.on{background:none}
     .settings.open .tabs,.settings:not(.open) .scontent{display:none}
     .settings .sback{display:inline-flex;align-items:center;gap:2px;background:none;padding:4px 6px 4px 0;margin-bottom:10px}
     .settings .sback ha-icon{--mdc-icon-size:22px}
     .settings .scontent{padding:16px 14px 6px}
+    .settings .sback{color:#ff8f74}
     .settings .f{grid-template-columns:minmax(0,1fr)}
     .settings .f:has(>input[type=checkbox]),.settings .f:has(>button),.settings .f:has(>.sval){grid-template-columns:minmax(0,1fr) auto}
     .settings .dgrid{grid-template-columns:1fr 1fr;gap:8px}
@@ -488,7 +511,6 @@ export const settingsStyles = `
     .settings .dpv{width:calc(var(--card-w) * .55);height:calc(var(--card-h) * .55)}
     .settings .dsc{transform:scale(.55)}
     .settings .row,.settings .row.r4{grid-template-columns:1fr}
-    .settings .actions{justify-content:flex-start}
     .settings .actions button{height:38px;padding:0 14px;font-size:11px}
   }
 `;
