@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.2.0-beta.10 (beta)
 
 - **A screensaver.** Settings → Screensaver replaces the old idle screen. Pick what it shows: a summary, a big clock, the weather, your photos, the agenda, what's playing, the library, or a moving landscape (mountains, a lake, dunes or a city) under a sky drawn from where the sun and moon really are, with the moon's phase and the weather outside: clouds, rain, snow, fog, lightning, birds, shooting stars. Set when it may start, a dimmer look for the night, and what wakes it up (a touch, motion, which then jumps to that room, someone coming home, or an alert). The settings have a try-out to play through a day or pick a time and weather.
 - **Colour mode "with the sun".** Light while the sun is up, dark after sunset, for Nova and Classic.
