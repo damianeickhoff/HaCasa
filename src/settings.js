@@ -15,6 +15,7 @@ import { QUICK_TYPES, QUICK_DOMAINS, triggerCandidates, selfUpdate } from "./fea
 import { headerSensorFields } from "./header-settings.js";
 import { PAGES, OVERVIEW_PAGES } from "./pages.js";
 import { mediaCandidates } from "./integrations/medialib.js";
+import { tmdbTest } from "./integrations/tmdb.js";
 import { muPlayers } from "./integrations/musiclib.js";
 import { phoReady, phoFolders, phoKeywords } from "./integrations/photolib.js";
 import { defaultsGrid } from "./defaults.js";
@@ -369,7 +370,10 @@ export function renderSettings(p) {
           ${cands.length ? field(t("Bronnen"), chips(cands, md.sensors, cands.map(s => s.entity_id), l => setMd("sensors", l.length === cands.length ? undefined : l)), t("sensoren in het formaat van de Upcoming Media Card (Emby, mediarr …), JellyHA voor Jellyfin, de Plex-integratie en de agenda's van Radarr en Sonarr; standaard alle"))
             : field(t("Bronnen"), html`<span class="mlnone">${t("geen gevonden")}</span>`, t("welke integraties je nodig hebt: zie Uitleg hieronder"))}
           ${fdiv(t("Welke bronnen?"), go(t("Uitleg"), () => p.openPopup({ type: "mlhelp" })), t("wat herkend wordt en welke integraties je nodig hebt"))}
-          ${field(t("Titels per bron"), html`<input type="number" min="1" max="30" .value=${String(md.max || 12)} @change=${e => setMd("max", +e.target.value && +e.target.value !== 12 ? +e.target.value : undefined)}>`)}`); })()}
+          ${field(t("Titels per bron"), html`<input type="number" min="1" max="30" .value=${String(md.max || 12)} @change=${e => setMd("max", +e.target.value && +e.target.value !== 12 ? +e.target.value : undefined)}>`)}
+          ${field(t("TMDB-sleutel"), html`<div class="row"><input type="password" autocomplete="off" spellcheck="false" placeholder=${t("optioneel")} .value=${md.tmdb || ""} @change=${e => setMd("tmdb", e.target.value.trim() || undefined)}>
+            ${md.tmdb ? html`<button @click=${ev => { const b = ev.currentTarget; b.disabled = true; tmdbTest(md.tmdb).then(ok => p.showToast(ok ? t("TMDB-sleutel werkt") : t("TMDB weigert deze sleutel"), 3000, ok ? "ok" : undefined)).finally(() => { b.disabled = false; }); }}>${t("Test")}</button>` : nothing}</div>`,
+            t("vult beschrijving, genres, cast, regie en trailer aan waar de bron die niet meestuurt (Plex, Emby; bij JellyHA vooral cast en regie); een gratis API-sleutel of leestoken via themoviedb.org → Instellingen → API. Opgezochte gegevens blijven 30 dagen in deze browser."))}`); })()}
       ${muOn ? (() => { const mu = d.music || {}, setMu = (k, v) => set("music", { ...mu, [k]: v });
         return grp(t("Muziek"), () => html`
           ${field(t("Hoezen"), html`<span class="mlnone">${t("rechtstreeks van Music Assistant en de diensten")}</span>`, t("hoezen die Music Assistant zelf levert, komen via de Music Assistant-app in Home Assistant, zoals in het Music Assistant-paneel (alleen voor beheerders); voor anderen alleen als Music Assistant een https-adres heeft (Webserver → Basis-URL)"))}

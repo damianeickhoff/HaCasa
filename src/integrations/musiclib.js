@@ -12,7 +12,6 @@
 import { html, nothing, LitElement } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { keyed } from "lit/directives/keyed.js";
-import { repeat } from "lit/directives/repeat.js";
 import { t, locale } from "../i18n.js";
 import { pressDir, ico } from "../cards.js";
 import { muPage, mvStyles } from "./mupage.js";
@@ -52,8 +51,13 @@ const dead = s => !s || ["unavailable", "unknown"].includes(s.state);
 export function muPlayers(p) {
   const st = p.hass.states;
   return Object.values(p.hass.entities || {}).filter(e => e.platform === MA && e.entity_id.startsWith("media_player.") && !e.hidden && !dead(st[e.entity_id]))
-    .map(e => ({ id: e.entity_id, s: st[e.entity_id], name: st[e.entity_id].attributes.friendly_name || e.entity_id })).sort((a, b) => a.name.localeCompare(b.name));
+    .map(e => ({ id: e.entity_id, s: st[e.entity_id], name: st[e.entity_id].attributes.friendly_name || e.entity_id }))
+    // Music Assistant adds a "Dashboard display" player beside the real speaker of each screen, under the same name: one per
+    // name, the one Music Assistant runs a queue on (mass_player_type, active_queue) first
+    .sort((a, b) => a.name.localeCompare(b.name) || real(b) - real(a))
+    .filter((d, i, l) => !i || l[i - 1].name !== d.name);
 }
+const real = d => (d.s.attributes.mass_player_type ? 2 : 0) + (d.s.attributes.active_queue ? 1 : 0);
 export const muReady = p => p.config.music?.off !== true && muPlayers(p).length > 0;
 
 /* the integration's config entry: the services need it. Read once from the entity registry of a player (allowed for every
@@ -417,19 +421,6 @@ export function muCard(p) {
 }
 export const hue = s => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
 
-/** the speaker pill: where it plays (+ how many are coupled) and one volume for the whole group, sent once on release, never
- *  while dragging. A tap on the pill opens the speaker list (muSpeakers) to pick another one or couple speakers */
-function speakers(p, extra = nothing) {
-  const pl = target(p); if (!pl) return nothing;
-  const grp = groupOf(p, pl.id), stop = ev => ev.stopPropagation();
-  const vols = grp.map(id => p.hass.states[id]?.attributes.volume_level).filter(v => v != null), vol = vols.length ? Math.round(vols.reduce((a, b) => a + b, 0) / vols.length * 100) : null;
-  return html`<div class="muspk" @click=${stop}>
-    <button class="muspkb" @click=${() => p.openPopup({ type: "muspk" })}>
-      <ha-icon icon=${grp.length > 1 ? "mdi:speaker-multiple" : "mdi:speaker"}></ha-icon><span>${pl.name}</span>${grp.length > 1 ? html`<em>+${grp.length - 1}</em>` : nothing}<ha-icon class="dd" icon="mdi:chevron-down"></ha-icon></button>
-    ${vol != null ? html`<label class="muvol" title=${grp.length > 1 ? t("Volume van de groep") : t("Volume")}><ha-icon icon="mdi:volume-high"></ha-icon>
-      <input type="range" min="0" max="100" .value=${String(vol)} @pointerdown=${stop} @change=${ev => p.call("media_player", "volume_set", { entity_id: grp, volume_level: +ev.target.value / 100 })}><b>${vol}</b></label>` : nothing}${extra}
-  </div>`;
-}
 /** the speaker list (popup "muspk"): the speakers of the current group first, then the rest; a tap on a name plays there from
  *  now on, the link button couples a speaker to that group or takes it out, each with its own volume */
 export function muSpeakers(p) {

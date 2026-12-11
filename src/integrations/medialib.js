@@ -17,6 +17,7 @@ import { keyed } from "lit/directives/keyed.js";
 import { t, locale } from "../i18n.js";
 import { pressDir, ico } from "../cards.js";
 import { libRoom, libBg, libStyles } from "./libpage.js";
+import { tmdbFillAll, tmdbKey } from "./tmdb.js";
 
 /** file names as titles ("Pop_Around_the_Clock-Muse__Simulation_Theory-1164980229") read as words: underscores to spaces,
  *  a trailing id number dropped; titles that already have spaces stay as they are */
@@ -99,7 +100,55 @@ async function plexItems(p, children) {
   const paths = list.map(c => { const m = c.media_content_id.match(/^plex:\/\/([^/]+)\/(\d+)/); return m ? `/api/plex_image_proxy/${m[1]}/${m[2]}` : null; });
   const need = [...new Set(paths.filter(x => x && !PX.sig.has(x)))];
   await Promise.all(need.map(path => p.hass.callWS({ type: "auth/sign_path", path, expires: 86400 }).then(r => PX.sig.set(path, r.path)).catch(() => {})));
-  return list.map((c, i) => ({ title: niceTitle(c.title), pid: c.media_content_id, ptype: c.media_content_type, kind: c.media_content_type, poster: (paths[i] && PX.sig.get(paths[i])) || "" }));
+  return list.map((c, i) => ({ ...plexTitle(c.title), pid: c.media_content_id, ptype: c.media_content_type, kind: PX_KIND[c.media_content_type] || c.media_content_type,
+    poster: (paths[i] && PX.sig.get(paths[i])) || "", ...(/[?&]resume=1/.test(c.media_content_id) ? { resume: true } : {}) }));
+}
+/* Plex names an episode "Series - S02E07 - Title" (inside a season only "S02E07 - Title") and a film "Title (2023)": split
+   into the fields the page shows, so an episode is filed under its series and a film has its year */
+const PX_KIND = { movie: "Movie", show: "Series", episode: "Episode", season: "Season" };
+function plexTitle(raw) {
+  const v = niceTitle(raw), ep = v.match(/^(?:(.*?) - )?(S(\d+)E(\d+)) - (.*)$/), yr = !ep && v.match(/^(.*?)\s*\((\d{4})\)$/);
+  return ep ? { title: ep[1] || "", number: ep[2], season: +ep[3], ep: +ep[4], episode: ep[5] } : yr ? { title: yr[1], release: yr[2] } : { title: v };
+}
+export const pidBase = pid => String(pid || "").replace(/\?.*$/, "");
+/** what you were watching in Plex: the server's "Continue Watching" hub, then "On Deck" (the next episode of each series),
+ *  one per series; again after 5 minutes */
+const PC = { at: 0, busy: false, items: [] };
+export function plexContinue(p) {
+  const r = plexRoute(p); if (!r) return [];
+  if (!PC.busy && Date.now() - PC.at > 5 * 60000) {
+    PC.busy = true; PC.at = Date.now();
+    (async () => {
+      const libs = await plexLibraries(p, r), servers = [...new Set(libs.map(l => (String(l.lib.media_content_id).match(/^plex:\/\/([^/]+)/) || [])[1]).filter(Boolean))];
+      const hub = (sv, name) => browse(p, r.ent, "hub", `plex://${sv}/server/${name}`).then(h => plexItems(p, h?.children)).catch(() => []);
+      const lists = await Promise.all(servers.flatMap(sv => [hub(sv, "home.continue"), hub(sv, "home.ondeck")]));
+      const seen = new Set();
+      PC.items = lists.flat().filter(x => { const k = x.number ? `s:${sameT(x.title)}` : pidBase(x.pid); return !seen.has(k) && seen.add(k); }).slice(0, 20);
+      p.requestUpdate();
+    })().catch(() => {}).finally(() => { PC.busy = false; });
+  }
+  return PC.items;
+}
+/** the seasons and episodes of a Plex series (opened as the series, or as one of its episodes: the series is then found by its
+ *  name in the library); kept for the session, null while they load or when there is no series */
+const PEPS = new Map();
+export function plexEpisodes(p, x) {
+  const r = plexRoute(p); if (!r || !x?.pid) return null;
+  const show = x.kind === "Series" ? x.pid : x.kind === "Episode" ? (PX.full || []).flatMap(g => g.items).find(y => y.kind === "Series" && sameT(y.title) === sameT(x.title))?.pid : null;
+  if (!show) return null;
+  let c = PEPS.get(show);
+  if (!c) { c = { v: null }; PEPS.set(show, c);
+    (async () => {
+      const sh = await browse(p, r.ent, "show", show), seasons = (sh?.children || []).filter(k => k.media_content_type === "season");
+      const lists = await Promise.all(seasons.map(async (se, i) => {
+        const n = /special/i.test(se.title) ? 0 : +((String(se.title).match(/\d+/) || [])[0] ?? i + 1);
+        const e = await browse(p, r.ent, "season", se.media_content_id).catch(() => null);
+        return (await plexItems(p, e?.children)).map(y => ({ ...y, title: y.title || x.title, season: y.season ?? n }));
+      }));
+      c.v = lists.flat();
+    })().catch(() => { c.v = []; }).finally(() => p.requestUpdate());
+  }
+  return c.v;
 }
 /** the "Recently added" hub of a library, newest first */
 async function plexRecent(p, ent, l) {
@@ -306,7 +355,7 @@ export const shortName = (src, g) => { const pre = n => (n.match(/^(.+?) · /) |
   return p0 && src.every(x => pre(x.name) === p0) ? g.name.slice(p0.length + 3) : g.name; };
 // f.view: "all" (default), "new", "unseen", "fav" or "src:<n>"; f.genre: one genre or none. A title is known by its Jellyfin id, else
 // title and year, so the tile and the page (which have different lists) point at the same one
-export const keyOf = x => x.jid || x.pid || `${x.title}|${x.release || ""}`;
+export const keyOf = x => x.jid || (x.pid ? pidBase(x.pid) : "") || `${x.title}|${x.release || ""}`;   // a Plex title is the same with or without ?resume=1
 // "new": added in the last NEW_DAYS days where the source says when (JellyHA), else what the source itself lists as new
 // (the Plex "Recently added" hub, a sensor's list)
 export const NEW_DAYS = 30, isNew = x => x.added ? Date.now() - Date.parse(x.added) < NEW_DAYS * 864e5 : !!x.recent;
@@ -327,7 +376,9 @@ export function fitBar(p, n) {
 }
 export function mlibSel(p) {
   const src = pageSources(p); if (!src.length) return null;
-  const f = p._mlFilt || {}, all = src.flatMap((g, gi) => g.items.map((x, ii) => ({ gi, ii, x }))), list = all.filter(e => passes(f, e));
+  const f = p._mlFilt || {}, all = src.flatMap((g, gi) => g.items.map((x, ii) => ({ gi, ii, x })));
+  tmdbFillAll(p, all.map(e => e.x));   // TMDB (optional): what the sources leave out, genres included, before the filter
+  const list = all.filter(e => passes(f, e));
   // a title opened from elsewhere (a similar title, the home tile) is found even when the filter leaves it out
   const s = p._mlSel || {}, cur = list.find(e => keyOf(e.x) === s.k) || (s.k && all.find(e => keyOf(e.x) === s.k)) || list[0] || null;
   return { src, all, list, f, gi: cur?.gi ?? -1, ii: cur?.ii ?? -1, x: cur?.x || null };
@@ -358,28 +409,32 @@ export function mlibHelp(p) {
   const sensors = mediaCandidates(p).filter(g => g.id.startsWith("sensor.")).length;
   const row = (name, need, what, ok) => html`<div class="mlh-r"><i class=${ok ? "ok" : ""}>${ico(ok ? "mdi:check-circle" : "mdi:circle-outline")}</i>
     <div><b>${name}</b><small>${need}</small><span>${what}</span></div></div>`;
-  return html`<div class="mlh">
+  return html`<div class="mlh"><section>
     <h3>${t("Bronnen voor de weergave")}</h3>
     ${row("Jellyfin", t("JellyHA (HACS)"), t("de hele bibliotheek: films, series, video's, nieuwste afleveringen; gezien, favorieten, genres"), jhKey(p) != null)}
     ${row("Plex", t("Plex-integratie (in Home Assistant)"), t("eerst wat nieuw is, dan de hele film- en seriebibliotheek"), !!plexRoute(p))}
     ${row("Radarr, Sonarr", t("Radarr- of Sonarr-integratie (in Home Assistant)"), t("wat binnenkort uitkomt, uit hun agenda; met de poster van dezelfde titel in Plex of Jellyfin"), arrCals(p).length > 0)}
     ${row("Emby, mediarr …", t("een sensor in het formaat van de Upcoming Media Card, bv. mediarr (HACS)"), sensors ? t("{n} sensoren gevonden; alleen de titels die de sensor levert", { n: sensors }) : t("alleen de titels die de sensor levert"), sensors > 0)}
+    <h3>${t("Aanvullen")}</h3>
+    ${row("TMDB", t("een eigen, gratis TMDB-sleutel (Instellingen → Verbindingen → Mediatheek)"), t("beschrijving, genres, cast, regie en trailer waar de bron die niet meestuurt, zoals bij Plex"), !!tmdbKey(p))}
+    </section><section>
     <h3>${t("Afspelen op apparaten")}</h3>
     ${row(t("Jellyfin-app op tv, telefoon of pc"), t("Jellyfin-integratie (in Home Assistant)"), t("de app moet open zijn"), has("jellyfin"))}
     ${row("Chromecast", t("JellyHA voor Jellyfin, de Plex-integratie voor Plex"), t("ook zonder app op het apparaat"), jhKey(p) != null || has("plex"))}
     ${row(t("DLNA-tv, Kodi, Apple TV, Roku"), t("de integratie van het apparaat en de Jellyfin-integratie als mediabron"), t("Home Assistant stuurt de stream naar het apparaat"), has("jellyfin") && [...VIDEO_PF].some(has))}
     ${row(t("Plex-apps"), t("Plex-integratie (in Home Assistant)"), t("de app moet open zijn"), has("plex"))}
-    <p>${t("Bronnen worden vanzelf herkend en staan standaard allemaal aan; onder Bronnen zet je er een uit.")}</p></div>`;
+    </section><p>${t("Bronnen worden vanzelf herkend en staan standaard allemaal aan; onder Bronnen zet je er een uit.")}</p></div>`;
 }
 
 export const mlibStyles = `
-  .mlh h3{margin:18px 0 6px;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;opacity:.6}
-  .mlh h3:first-child{margin-top:4px}
-  .mlh-r{display:grid;grid-template-columns:22px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
-  .mlh-r i{opacity:.35;display:flex;padding-top:1px} .mlh-r i.ok{opacity:1;color:#7bd88f}
-  .mlh-r ha-icon{--mdc-icon-size:18px}
-  .mlh-r b{display:block;font-size:13px} .mlh-r small{display:block;font-size:11px;opacity:.75;margin-top:2px} .mlh-r span{display:block;font-size:11px;opacity:.55;margin-top:2px}
-  .mlh p{margin:14px 0 0;font-size:11px;opacity:.6}
+  .mlh{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:4px 36px;margin-top:6px}
+  .mlh h3{margin:22px 0 4px;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--hc-ink-3)}
+  .mlh section>h3:first-child{margin-top:6px}
+  .mlh-r{display:grid;grid-template-columns:24px 1fr;gap:12px;padding:12px;border-top:1px solid var(--hc-line)}
+  .mlh-r i{color:var(--hc-ink-4);display:flex;padding-top:1px} .mlh-r i.ok{color:var(--hc-ok)}
+  .mlh-r ha-icon{--mdc-icon-size:20px;width:20px;height:20px}
+  .mlh-r b{display:block;font-size:16px;font-weight:600;color:var(--hc-ink)} .mlh-r small{display:block;font-size:14px;color:var(--hc-ink-2);margin-top:3px;line-height:1.35} .mlh-r span{display:block;font-size:14px;color:var(--hc-ink-3);margin-top:3px;line-height:1.35}
+  .mlh p{grid-column:1 / -1;margin:16px 0 0;font-size:14px;color:var(--hc-ink-3)}
   .mlnone{font-size:12px;opacity:.55}
   .card.mlib{grid-template-areas:"i c" ". ." "n n" "s s";grid-template-rows:max-content 1fr max-content max-content;isolation:isolate;overflow:hidden}
   .card.mlib .mlbg{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;display:block;animation:mlin .9s ease both}

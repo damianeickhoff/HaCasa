@@ -417,7 +417,7 @@ export function renderPopup(p, pop) {
     case "coversall": return coversPopup(p, pop, UI());
     case "mupl": return wrap(t("Muziek"), t("Aan playlist"), pop.item ? `${pop.item.name}${pop.item.artist ? " · " + pop.item.artist : ""}` : "", muPlaylists(p, pop.item));
     case "muspk": return wrap(t("Muziek"), t("Speakers"), t("tik op een speaker om daar af te spelen; met de schakel koppel je speakers aan elkaar"), muSpeakers(p));
-    case "mlhelp": return wrap(t("Mediatheek"), t("Bronnen en integraties"), t("wat herkend wordt en wat je ervoor nodig hebt; een vinkje: nu gevonden"), mlibHelp(p));
+    case "mlhelp": return wrap(t("Mediatheek"), t("Bronnen en integraties"), t("wat herkend wordt en wat je ervoor nodig hebt; een vinkje: nu gevonden"), mlibHelp(p), "wide");
     case "birthdays": return wrap(t("Verjaardagen"), (p.birthdayEvents || []).find(ev => ev.end > new Date())?.summary || t("Niets gepland"), "", html`
       <ul>${(p.birthdayEvents || []).filter(ev => ev.end > new Date()).map(ev => li("mdi:cake-variant-outline", ev.summary, eventDate(ev)))}</ul>`);
     case "appliance": {

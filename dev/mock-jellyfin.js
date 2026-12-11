@@ -124,3 +124,35 @@ export function jellyApi(method, path) {
     : [{ summary: "The Archive - S01E08 - Accession", start: { date: at(2) } }, { summary: "Low Tide - S03E01 - Neap", start: { date: at(28) } }];
   return Promise.resolve(evs);
 }
+
+/* TMDB (src/integrations/tmdb.js), answered here under ?lib for any key except "bad": a hit for every title, details with a
+   tagline, cast and director, and a season with stills, so the details page can be checked without an account */
+if (LIB_ON) {
+  const real = window.fetch.bind(window), hash = s => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const NAMES = ["Mara Vint", "Joss Calder", "Ines Holt", "Teo Brandt", "Lune Okafor", "Pim de Wit", "Sasha Rhee", "Noor Hadi", "Elio Varga", "Kit Moreau"];
+  const json = (v, status = 200) => new Promise(r => setTimeout(() => r(new Response(JSON.stringify(v), { status, headers: { "Content-Type": "application/json" } })), 90));
+  window.fetch = (url, opt) => {
+    const u = typeof url === "string" ? new URL(url) : null;
+    if (!u || u.host !== "api.themoviedb.org") return real(url, opt);
+    if ((u.searchParams.get("api_key") || "") === "bad") return json({ status_message: "Invalid API key" }, 401);
+    const path = u.pathname.replace(/^\/3/, ""), q = u.searchParams.get("query") || "";
+    if (path === "/configuration") return json({ images: {} });
+    let m = path.match(/^\/search\/(movie|tv)$/);
+    if (m) { const own = S().items.find(x => x.name.toLowerCase() === q.toLowerCase().replace(/\s*\(\d{4}\)$/, ""));
+      const tv = m[1] === "tv", fits = !own || (own.type === "Series") === tv;
+      return json({ results: fits ? [{ id: hash(q) % 900000, [tv ? "name" : "title"]: q, [tv ? "first_air_date" : "release_date"]: `${own?.year || 2021}-05-01` }] : [] }); }
+    m = path.match(/^\/tv\/(\d+)\/season\/(\d+)$/);
+    if (m) return json({ episodes: Array.from({ length: 10 }, (_, i) => ({ episode_number: i + 1, name: EP_NAMES[(i + +m[2]) % EP_NAMES.length],
+      overview: `What happens in episode ${i + 1}: the tide turns, a door opens and nobody is quite who they said they were.`, still_path: null, runtime: 44 + i % 5 })) });
+    m = path.match(/^\/(movie|tv)\/(\d+)$/);
+    if (m) { const id = +m[2], tv = m[1] === "tv", r = rng(id);
+      return json({ id, [tv ? "name" : "title"]: "", tagline: "Some signals should never be answered.", overview: "From TMDB: a longer description of the story, filled in where the source has none.",
+        genres: [{ name: tv ? "Drama" : "Thriller" }, { name: "Mystery" }], runtime: tv ? 0 : 112, episode_run_time: tv ? [48] : [], vote_average: 7.3, release_date: "2021-05-01", first_air_date: "2021-05-01",
+        number_of_seasons: tv ? 2 : undefined, production_companies: [{ name: "Northlight Pictures" }], networks: [{ name: "Channel Nine" }], created_by: tv ? [{ name: "Ada Lind" }] : [],
+        credits: { cast: NAMES.map((n, i) => ({ name: NAMES[(i + Math.floor(r() * 10)) % 10], character: ["Captain", "The keeper", "Dr. Wells", "Ana", "The stranger", "Officer Kade", "Lena", "Max"][i % 8], profile_path: null })),
+          crew: tv ? [] : [{ job: "Director", department: "Directing", name: "Rhea Solberg" }, { job: "Screenplay", department: "Writing", name: "Tom Asher" }] },
+        videos: { results: [{ site: "YouTube", type: "Trailer", official: true, key: "dQw4w9WgXcQ" }] },
+        release_dates: { results: [{ iso_3166_1: "NL", release_dates: [{ certification: "12" }] }] }, content_ratings: { results: [{ iso_3166_1: "NL", rating: "12" }] } }); }
+    return json({}, 404);
+  };
+}

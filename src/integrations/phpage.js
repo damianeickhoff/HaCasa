@@ -33,7 +33,7 @@ function model(p) {
   const filtered = Object.values(f).some(Boolean);
   const list = filtered ? all.filter(e => passes(f, e.m)) : all;
   const sorted = [...list].sort((a, b) => (dateOf(b.m)?.getTime() || 0) - (dateOf(a.m)?.getTime() || 0));
-  const name = h.depth === 0 && h.top ? h.top.title : n.title || t("Foto's");
+  const name = h.depth === 0 ? t("Foto's") : n.title || t("Foto's");
   return { s, h, n, f, all, list: sorted, filtered, name, reading: on && all.some(e => e.m === undefined) };
 }
 
@@ -151,9 +151,18 @@ function tile(p, e, go, day) {
     ${e.m?.rating >= 4 ? html`<i class="pvfav" title=${"★".repeat(e.m.rating)}>${ico("mdi:star")}</i>` : nothing}
   </button>`;
 }
+/** a folder's cover: its own thumbnail, else its first photo, else the first photo of its first albums (two levels down) */
+function coverOf(p, f, depth = 2) {
+  if (f.thumb) return f;
+  const n = photoNode(p, f.id); if (!n) return null;
+  if (n.photos[0]) return n.photos[0];
+  if (depth) for (const sub of n.folders.slice(0, 3)) { const c = coverOf(p, sub, depth - 1); if (c) return c; }
+  return null;
+}
+/** a folder that, once read, holds nothing (Home Assistant's empty usb, cdrom … mounts): left out */
+const isEmpty = (p, f) => { const n = photoNode(p, f.id); return !!n && !n.photos.length && !n.folders.length; };
 function album(p, f, go) {
-  const n = photoNode(p, f.id), first = n?.photos[0], inner = !first && n?.folders.find(x => x.thumb);   // a folder of albums: the first album's cover
-  const im = f.thumb ? thumbUrl(p, f) : first ? thumbUrl(p, first) : inner ? thumbUrl(p, inner) : "";
+  const n = photoNode(p, f.id), c = coverOf(p, f), im = c ? thumbUrl(p, c) : "";
   const sub = n ? [n.photos.length ? tn(n.photos.length, "{n} foto", "{n} foto's") : n.folders.length ? tn(n.folders.length, "{n} map", "{n} mappen") : t("leeg"), span(n.photos.map(x => META.get(x.id)))].filter(Boolean).join(" · ") : "";
   return html`<button class="pva" @click=${go}><span class="pvac">${im ? html`<img src=${im} alt="" loading="lazy" decoding="async">` : html`<span class="lvph">${ico("mdi:folder-image")}</span>`}</span>
     <span class="pvat"><b>${f.title}</b><small>${sub}</small></span></button>`;
@@ -188,10 +197,10 @@ function places(p, M) {
 function hero(p, M, mem) {
   const { s, n, f } = M, back = () => set(p, { path: s.path.slice(0, -1), sel: null, f: null, tab: null });
   const list = mem ? mem.list : M.list, first = list[0];
-  const coll = list.slice(0, 5), extra = list.length - coll.length;
+  const coll = list.slice(0, 4), extra = list.length - coll.length;
   const show = (i = 0) => openSlides(p, slides(list), i);
   const eyebrow = mem ? html`<span>${mem.week ? t("Deze week") : t("Op deze dag")}</span><i class="dt"></i><span>${tn(mem.ago, "{n} jaar geleden", "{n} jaar geleden")}</span>`
-    : html`<span>${t("Foto's")}</span>${n.folders.length ? html`<i class="dt"></i><span>${tn(n.folders.length, "{n} map", "{n} mappen")}</span>` : nothing}${M.all.length ? html`<i class="dt"></i><span>${M.filtered ? t("{n} van {m}", { n: M.list.length, m: M.all.length }) + " " + t("foto's") : tn(M.all.length, "{n} foto", "{n} foto's")}</span>` : nothing}`;
+    : html`<span>${M.h.depth === 0 && M.h.top ? M.h.top.title : t("Foto's")}</span>${n.folders.length ? html`<i class="dt"></i><span>${tn(n.folders.filter(fd => !isEmpty(p, fd)).length, "{n} map", "{n} mappen")}</span>` : nothing}${M.all.length ? html`<i class="dt"></i><span>${M.filtered ? t("{n} van {m}", { n: M.list.length, m: M.all.length }) + " " + t("foto's") : tn(M.all.length, "{n} foto", "{n} foto's")}</span>` : nothing}`;
   const title = mem ? topPlace(mem.list) || t("Op deze dag") : M.name;
   const sub = mem ? [longDate(dateOf(first?.m)), tn(list.length, "{n} foto", "{n} foto's"), place(first?.m)].filter(Boolean).join(" · ")
     : [span(M.all.map(e => e.m)), M.reading ? t("gegevens lezen…") : ""].filter(Boolean).join(" · ") || (n.folders.length && !M.all.length ? t("kies een map") : "");
@@ -200,7 +209,7 @@ function hero(p, M, mem) {
     <h1 class=${classMap({ long: title.length > 24 })}>${title}</h1>
     ${sub ? html`<div class="sub">${sub}</div>` : nothing}
     ${coll.length ? html`<div class="pvcoll">${coll.map((e, k) => { const im = thumbUrl(p, e.x);
-      return html`<button @click=${() => openViewer(p, list, k, title)}>${im ? html`<img src=${im} alt="" loading="lazy" decoding="async">` : nothing}${k === coll.length - 1 && extra > 0 ? html`<b>+${extra}</b>` : nothing}</button>`; })}</div>` : nothing}
+      return html`<button style=${`--r:${shape(e.x.id).toFixed(3)}`} @click=${() => openViewer(p, list, k, title)}>${im ? html`<img src=${im} alt="" loading="lazy" decoding="async" @load=${learn(p, e.x.id)}>` : nothing}${k === coll.length - 1 && extra > 0 ? html`<b>+${extra}</b>` : nothing}</button>`; })}</div>` : nothing}
     <div class="pills">
       ${list.length ? html`<button class="tap phplay" @click=${ev => { stop(ev); show(); }}><ha-icon icon="mdi:play"></ha-icon><span>${t("Diavoorstelling")}</span></button>` : nothing}
       ${mem ? html`<button class="tap" @click=${() => openViewer(p, list, 0, title)}><ha-icon icon="mdi:image-multiple-outline"></ha-icon><span>${t("Bekijk de dag")}</span></button>` : nothing}
@@ -230,7 +239,7 @@ function bar(p, M, tab) {
   const kws = [...counted(others("kw").flatMap(mm => mm?.keywords || []))].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 80);
   const pls = [...counted(others("place").map(place))].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const rated = all.some(e => e.m?.rating);
-  const tabs = [["time", t("Tijdlijn")], ...(n.folders.length ? [["albums", t("Albums")]] : []), ...(all.some(e => place(e.m)) ? [["places", t("Locaties")]] : [])];
+  const tabs = [["time", t("Tijdlijn")], ...(n.folders.some(fd => fd.id && !isEmpty(p, fd)) ? [["albums", t("Albums")]] : []), ...(all.some(e => place(e.m)) ? [["places", t("Locaties")]] : [])];
   return html`<div class="mlfilt" @click=${stop}>
     ${tabs.length > 1 ? html`<div class="seg pseg mlseg">${tabs.map(([k, l]) => html`<button class=${tab === k ? "on" : ""} @click=${() => set(p, { tab: k })}>${l}</button>`)}</div>` : nothing}
     ${years.length || f.year ? pick("mdi:calendar-outline", t("Jaar"), f.year, years.map(([y, c]) => [y, y, c]), val => setF("year", val), t("Alle jaren")) : nothing}
@@ -247,7 +256,7 @@ export function phoRoom(p) {
   const { s, n } = M, top = !s.path.length, tab = s.tab === "albums" && n.folders.length ? "albums" : s.tab === "places" ? "places" : "time";
   const mem = top && !M.filtered && tab === "time" ? memory(M.all) : null;
   const openF = fd => set(p, { path: [...s.path, fd.id], sel: null, f: null, tab: null });
-  const albums = n.folders.filter(fd => fd.id);
+  const albums = n.folders.filter(fd => fd.id && !isEmpty(p, fd));
   return { body: html`<div class="lv pv">
     <div class=${classMap({ pvhead: true, side: top })}>${hero(p, M, mem)}${top ? idleCard(p) : nothing}</div>
     <div class="mltitle pvbar">${bar(p, M, tab)}</div>
@@ -273,8 +282,8 @@ export const phpStyles = `
   .pvhero .pills{margin-top:16px}
   .pvhero .pills .phplay{background:var(--hc-accent);color:var(--hc-on-accent)}
   .pvhero .pills ha-icon{--mdc-icon-size:17px;width:17px;height:17px}
-  .pvcoll{display:flex;gap:8px;margin-top:18px}
-  .pvcoll button{position:relative;width:88px;height:64px;padding:0;border:0;border-radius:var(--hc-radius-sm);overflow:hidden;background:var(--hc-fill-3);cursor:pointer;box-shadow:var(--hc-shadow-float)}
+  .pvcoll{display:flex;gap:10px;margin-top:22px;max-width:100%;overflow:hidden}
+  .pvcoll button{position:relative;flex:none;height:clamp(96px,10vw,140px);aspect-ratio:var(--r,1.5);padding:0;border:0;border-radius:var(--hc-radius-sm);overflow:hidden;background:var(--hc-fill-3);cursor:pointer;box-shadow:var(--hc-shadow-float)}
   .pvcoll img{width:100%;height:100%;object-fit:cover;display:block}
   .pvcoll b{position:absolute;inset:0;display:grid;place-items:center;background:var(--hc-scrim);color:var(--hc-ink);font-size:16px;font-weight:700}
   .pvidle{padding:18px 20px;border:1px solid var(--hc-line);border-radius:var(--hc-radius-xl);background:var(--hc-pane);backdrop-filter:blur(var(--hc-blur-strong));-webkit-backdrop-filter:blur(var(--hc-blur-strong));color:var(--hc-ink)}
@@ -336,7 +345,7 @@ export const phpStyles = `
   .pvstrip img{width:100%;height:100%;object-fit:cover;display:block}
   @media (max-width:900px){
     .pvhead.side{grid-template-columns:1fr}
-    .pvcoll button{width:62px;height:48px}
+    .pvcoll button{height:84px}
     .pvalbums{--lvw:42vw}
     .pvgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
     .pvt{max-height:180px}

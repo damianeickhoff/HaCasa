@@ -29,7 +29,7 @@ const row = (name, n, body, more, cls) => html`<section class=${classMap({ lvrow
  *  playlist, artist or podcast and plays the rest; the play button on the cover plays it right away */
 function tile(p, y, np) {
   const now = isNow(np, y), go = () => canOpen(y) ? open(p, y) : play(p, y);
-  return html`<button class=${classMap({ mvt: true, round: y.type === "artist", logo: y.type === "radio", now })} title=${y.name} @click=${go}>
+  return html`<button class=${classMap({ mvt: true, round: y.type === "artist", mvlogo: y.type === "radio", now })} title=${y.name} @click=${go}>
     <span class="mvart">${cover(p, y, { logo: y.type === "radio" })}
       ${y.play !== false && y.type !== "artist" ? html`<span class="mvgo" title=${t("Afspelen")} @click=${ev => { stop(ev); play(p, y); }}><ha-icon icon=${now && np?.playing ? "mdi:volume-high" : "mdi:play"}></ha-icon></span>` : nothing}</span>
     <b>${y.name}</b><small>${y.artist || (y.year ? String(y.year) : t(KIND[y.type] || "Nummer"))}</small>
@@ -106,11 +106,11 @@ function speakers(p, np) {
       ${!me && can(d.id) && can(pl.id) ? html`<button class=${classMap({ mvsw: true, on: inG })} role="switch" aria-checked=${inG ? "true" : "false"} title=${inG ? t("Loskoppelen") : t("Koppelen aan {n}", { n: pl.name })} @click=${() => link(d.id)}><i></i></button>` : html`<span></span>`}
       ${inG && v != null ? html`<label class="mvvol">${slider(Math.round(v * 100), x => setVol(d.id, x))}<b>${Math.round(v * 100)}%</b></label>` : nothing}
     </div>`; };
-  const others = list.filter(d => !grp.includes(d.id));
+  const others = list.filter(d => !grp.includes(d.id) && d.id !== pl.id);
   return html`<aside class="mvspk" @click=${stop}>
     <header><h3>${t("Speakers")}</h3><small>${grp.length > 1 ? t("{a} van {b} spelen samen", { a: grp.length, b: list.length }) : t("{n} speakers", { n: list.length })}</small></header>
     ${grp.length > 1 && gv != null ? html`<div class="mvgrp"><ha-icon icon="mdi:speaker-multiple"></ha-icon><b>${t("Volume van de groep")}</b><label class="mvvol">${slider(gv, x => setVol(grp, x))}<b>${gv}%</b></label></div>` : nothing}
-    ${[pl, ...list.filter(d => grp.includes(d.id) && d.id !== pl.id), ...others].map(srow)}
+    <div class="mvsl">${[pl, ...list.filter(d => grp.includes(d.id) && d.id !== pl.id), ...others].map(srow)}</div>
     ${np && others.length ? html`<div class="mvmove"><h3>${t("Muziek verplaatsen naar")}</h3><div>${others.map(d => html`<button @click=${() => move(d)}><ha-icon icon="mdi:arrow-right"></ha-icon>${d.name}</button>`)}</div></div>` : nothing}
   </aside>`;
 }
@@ -179,7 +179,7 @@ function opened(p, np) {
   const art = artistOf(p, x);
   return html`<button class="pill tap lvback" @click=${() => { goBack(p); scrollTop(p); }}><ha-icon icon="mdi:arrow-left"></ha-icon><span>${prev}</span></button>
     <div class="mvahead">
-      <span class=${classMap({ mvbig: true, round: isArt, logo: x.type === "radio" })}>${cover(p, x)}</span>
+      <span class=${classMap({ mvbig: true, round: isArt, mvlogo: x.type === "radio" })}>${cover(p, x)}</span>
       <section class="mltitle lvhero mvhd">
         <div class="temp"><span>${t(KIND[x.type] || "Album")}</span>${x.year ? html`<i class="dt"></i><span>${x.year}</span>` : nothing}</div>
         <h1 class=${classMap({ long: len > 24, xlong: len > 44 })}>${x.name}</h1>
@@ -221,15 +221,15 @@ export function muPage(p) {
     : VIEWS.some(v => v[0] === vk) ? grid(p, np, t(VIEWS.find(v => v[0] === vk)[1]), view(p, vk), LIB.get(vk)?.err)
     : overview(p, np);
   return { body: html`<div class="lv mv">
-    <div class=${classMap({ mvtop: true, idle: !np })}><div class="mvleft">${hero(p, np)}${vk === "queue" ? nothing : upNext(p, np)}</div>${speakers(p, np)}</div>
+    <div class=${classMap({ mvtop: true, mvidle: !np })}><div class="mvleft">${hero(p, np)}${vk === "queue" ? nothing : upNext(p, np)}</div>${speakers(p, np)}</div>
     ${bar(p, s, np)}
     <div class="lvbody mvbody">${body}</div>
   </div>` };
 }
 
 export const mvStyles = `
-  .lv.mv{padding-top:36px}
-  .lv.det.mv{padding-top:22px}
+  .lv.mv{padding-top:calc(144px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))}
+  .lv.det.mv{padding-top:calc(130px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))}
   .mvtop{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,360px);gap:36px;align-items:start}
   .mvleft{min-width:0;display:flex;flex-direction:column;gap:26px}
   .mvnow{display:grid;grid-template-columns:clamp(150px,16vw,240px) minmax(0,1fr);gap:28px;align-items:end}
@@ -255,6 +255,7 @@ export const mvStyles = `
   .mvl .murow{min-height:48px}
   .mvtracks,.mvq{max-width:900px}
   .mvspk{padding:18px 18px 12px;border:1px solid var(--hc-line);border-radius:var(--hc-radius-xl);background:var(--hc-pane);backdrop-filter:blur(var(--hc-blur-strong));-webkit-backdrop-filter:blur(var(--hc-blur-strong));color:var(--hc-ink)}
+  .mvsl{max-height:min(52vh,440px);overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain;margin:0 -6px;padding:0 6px}
   .mvspk header{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}
   .mvspk h3{margin:0;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--hc-ink-3)}
   .mvspk header small{font-size:12px;color:var(--hc-ink-3)}
@@ -295,7 +296,7 @@ export const mvStyles = `
   .mvt.round .mvart{border-radius:50%}
   .mvt.now .mvart{outline:2px solid var(--hc-ink);outline-offset:2px}
   .mvart .mlbg,.mvbig .mlbg{position:absolute;inset:0;background-size:cover;background-position:center}
-  .mvart .mlbg.logo,.mvbig.logo .mlbg{background-size:70% auto;background-repeat:no-repeat;background-color:var(--hc-fill-2)}
+  .mvart .mlbg.logo,.mvbig.mvlogo .mlbg{background-size:70% auto;background-repeat:no-repeat;background-color:var(--hc-fill-2)}
   .mvart .muph,.mvbig .muph{display:grid;place-items:center;background:linear-gradient(150deg,hsl(var(--h) 38% 34%),hsl(calc(var(--h) + 50) 34% 14%))}   /* literal: placeholder cover, its hue comes from the name */
   .mvart .muph ha-icon{--mdc-icon-size:40px;width:40px;height:40px;color:var(--hc-ink-4)}
   .mvbig .muph ha-icon{--mdc-icon-size:72px;width:72px;height:72px;color:var(--hc-ink-4)}
@@ -325,7 +326,7 @@ export const mvStyles = `
     .mvtop{grid-template-columns:1fr;gap:24px}
   }
   @media (max-width:900px){
-    .lv.mv{padding-top:24px}
+    .lv.mv{padding-top:calc(100px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))}
     .mvnow{grid-template-columns:96px minmax(0,1fr);gap:16px;align-items:center}
     .mvnow h1,.mvnow h1.xlong{font-size:24px;letter-spacing:-.4px;margin:4px 0 2px}
     .mvnow .temp{display:none}
