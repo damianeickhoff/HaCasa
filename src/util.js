@@ -87,3 +87,12 @@ export const isDown = e => STATELESS.includes(domain(e.id)) ? e.state?.state ===
 /** click on a settings row (<label class="f">): a label passes its clicks on to the first control inside it, which for a
  *  row of pills (buttons) silently picks the first pill. Only an input, select or textarea gets the click passed on */
 export const labelClick = e => { if (e.target.closest("button, input, select, textarea, a")) return; const c = e.currentTarget.control; if (!c || c.tagName === "BUTTON") e.preventDefault(); };
+
+/* ---------- viewport: the real window, or the device a studio preview shows (studio.js) ---------- */
+let VP = null;
+/** set by each panel before it renders: null = the real window */
+export const setViewport = v => { VP = v || null; };
+export const vpW = () => VP ? VP.w : innerWidth;
+export const vpH = () => VP ? VP.h : innerHeight;
+/** the phone layout (max-width:900px) */
+export const vpPhone = () => VP ? VP.w <= 900 : matchMedia("(max-width:900px)").matches;

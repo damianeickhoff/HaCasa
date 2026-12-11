@@ -172,11 +172,11 @@ export const situationStyles = `
   :host(.night) .bg{filter:brightness(.32) saturate(.8);transition:filter 1.5s ease}
   :host(.night) .title h1,:host(.night) .title .temp,:host(.night) .wx{opacity:.55;transition:opacity 1.5s ease}
   :host(.night.nalert) .bg{filter:brightness(.55)}
-  :host(.night.nalert) .card.security{box-shadow:0 0 0 2px rgba(255,210,122,.85),0 12px 32px rgba(0,0,0,.3);animation:nAlert 2.4s ease-in-out infinite}
-  @keyframes nAlert{50%{box-shadow:0 0 0 2px rgba(255,210,122,.35),0 12px 32px rgba(0,0,0,.3)}}
+  :host(.night.nalert) .card.security{box-shadow:0 0 0 2px color-mix(in srgb, color-mix(in srgb, var(--hc-warn) 64%, white) 85%, transparent),0 12px 32px rgba(var(--hc-shadow-rgb),calc(.3 * var(--hc-shadow-k)));animation:nAlert 2.4s ease-in-out infinite}
+  @keyframes nAlert{50%{box-shadow:0 0 0 2px color-mix(in srgb, color-mix(in srgb, var(--hc-warn) 64%, white) 35%, transparent),0 12px 32px rgba(var(--hc-shadow-rgb),calc(.3 * var(--hc-shadow-k)))}}
   .card.leaving.calm .i{opacity:.7}
   .card.leaving .ctl.lvctl{left:var(--cp);right:var(--cp);width:auto;display:flex}
-  .card.leaving .ctl.lvctl button{flex:1;height:40px;background:rgba(255,255,255,.12);border:1px solid var(--line);font:inherit;font-size:14px;font-weight:700;color:#fff}
+  .card.leaving .ctl.lvctl button{flex:1;height:40px;background:var(--hc-fill-4);border:1px solid var(--line);font:inherit;font-size:14px;font-weight:700;color:var(--hc-ink)}
   .card.leaving{padding-bottom:calc(var(--cp) + 46px)}
   .card.leaving.calm{padding-bottom:var(--cp)}
 `;

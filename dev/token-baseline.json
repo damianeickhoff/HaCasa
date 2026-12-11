@@ -1,0 +1,114 @@
+{
+ "src/calendar.js": {
+  "color #222222": 6,
+  "radius 5px": 1
+ },
+ "src/cards2.js": {
+  "color rgba(40,44,50,.9)": 1,
+  "radius 5px": 1
+ },
+ "src/integrations/medialib.js": {
+  "color #7bd88f": 1,
+  "color rgba(12,12,12,.15)": 1,
+  "color rgba(12,12,12,.35)": 1,
+  "color rgba(12,12,12,.82)": 1
+ },
+ "src/integrations/musiclib.js": {
+  "color #7bd88f": 1,
+  "color hsl(var(--h)38%34%)": 2
+ },
+ "src/integrations/photolib.js": {
+  "color #000000": 1
+ },
+ "src/motion.js": {
+  "blur 20px": 2,
+  "color rgba(242,140,58,.45)": 1,
+  "color rgba(242,140,58,0)": 1,
+  "color rgba(90,170,242,.45)": 1,
+  "color rgba(90,170,242,0)": 1
+ },
+ "src/nowplaying.js": {
+  "color rgba(60,60,60,.45)": 1
+ },
+ "src/pages.js": {
+  "color #000000": 6,
+  "color rgba(20,20,20,.75)": 2,
+  "color rgba(20,20,20,0)": 2
+ },
+ "src/settings.js": {
+  "color #2b2b2b": 1,
+  "color rgba(127,127,127,.12)": 1,
+  "color rgba(127,127,127,.24)": 1
+ },
+ "src/studio.js": {
+  "color #141518": 1,
+  "color #1c1e22": 1,
+  "color #1d1d1f": 1,
+  "color #222222": 1,
+  "color #26282d": 1,
+  "color #2f6fe4": 2,
+  "color #b0640f": 1,
+  "color #ff8f74": 1,
+  "color #ffffff": 3,
+  "color rgba(0,0,0,.18)": 1,
+  "color rgba(0,0,0,.45)": 2,
+  "color rgba(0,0,0,.5)": 1,
+  "color rgba(255,255,255,.06)": 1,
+  "color rgba(255,255,255,.07)": 1,
+  "color rgba(255,255,255,.08)": 2,
+  "color rgba(255,255,255,.1)": 1,
+  "color rgba(255,255,255,.55)": 1,
+  "color rgba(255,255,255,.7)": 1,
+  "color rgba(255,255,255,.85)": 1,
+  "color rgba(255,255,255,.9)": 1,
+  "color rgba(47,111,228,.12)": 1,
+  "radius 10px": 1,
+  "radius 12px": 6,
+  "radius 14px": 1,
+  "radius 16px": 1,
+  "radius 22px": 2,
+  "radius 26px": 1
+ },
+ "src/styles.js": {
+  "blur 8px": 2,
+  "color #000000": 6,
+  "color #0000ff": 1,
+  "color #00ff00": 1,
+  "color #00ffff": 1,
+  "color #1c1c1c": 2,
+  "color #1d2125": 1,
+  "color #24262a": 1,
+  "color #2a2f35": 1,
+  "color #2b2b2b": 1,
+  "color #3d454d": 1,
+  "color #8a8f96": 2,
+  "color #e8d8c0": 1,
+  "color #ff0000": 2,
+  "color #ff00ff": 1,
+  "color #ffb46e": 1,
+  "color #ffff00": 1,
+  "color hsl(00%75%)": 1,
+  "color hsl(00%98%)": 1,
+  "color hsl(var(--hue,210)26%36%)": 1,
+  "color rgba(0,0,0,.35)": 2,
+  "color rgba(0,0,0,.38)": 2,
+  "color rgba(14,15,17,.35)": 1,
+  "color rgba(14,15,17,.82)": 1,
+  "color rgba(14,15,17,0)": 1,
+  "radius 20px": 3,
+  "radius 9px": 1
+ },
+ "src/topbar.js": {
+  "radius 16px": 7
+ },
+ "src/updatepop.js": {
+  "color #f2694b": 1,
+  "color #ff8f74": 3,
+  "color #ff9d7e": 1,
+  "color #ffffff": 1,
+  "color rgba(127,127,127,.1)": 1,
+  "color rgba(242,105,75,.35)": 1,
+  "radius 12px": 1,
+  "radius 16px": 1
+ }
+}

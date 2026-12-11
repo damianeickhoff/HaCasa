@@ -40,7 +40,7 @@ class HacasaNovaCard extends HTMLElement {
       :host([layout="grid"]){height:100%;min-height:400px;border-radius:var(--ha-card-border-radius, 12px)}
       :host([masonry]){height:min(800px, calc(100dvh - var(--hc-top) - 16px));border-radius:var(--ha-card-border-radius, 12px)}
       ${TAG}{display:block;height:100%}
-      .hint{display:none;position:absolute;left:12px;right:12px;bottom:12px;z-index:10;padding:10px 14px;border-radius:10px;background:rgba(20,20,22,.88);color:#fff;font:500 13px/1.4 system-ui,sans-serif}
+      .hint{display:none;position:absolute;left:12px;right:12px;bottom:12px;z-index:10;padding:10px 14px;border-radius:10px;background:rgba(20,20,22,.88);color:#fff;font:500 13px/1.4 system-ui,sans-serif}   /* literal: dashboard card hint, outside the panel and its tokens */
       :host([masonry]) .hint{display:block}`;
     const hint = document.createElement("div");
     hint.className = "hint";

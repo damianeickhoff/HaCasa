@@ -13,6 +13,7 @@ import { keyed } from "lit/directives/keyed.js";
 import { t, tn, locale, timeOpts } from "../i18n.js";
 import { pressDir, ico } from "../cards.js";
 import { parseMeta, km } from "./photometa.js";
+import { phoRoom, phoBg, phpStyles } from "./phpage.js";
 
 /** sources that hold pictures (the domain in media-source://<domain>); cameras, TTS, radio and video libraries are left out */
 const SOURCES = ["media_source", "immich", "synology_dsm", "google_photos"];
@@ -39,8 +40,12 @@ function node(p, id) {
   }
   return n?.v || null;
 }
+/** for the photo picker (photopick.js): a folder, a photo's thumbnail, and forgetting a folder after an upload */
+export const photoNode = (p, id) => node(p, id);
+export const photoThumb = (p, x) => thumbUrl(p, x);
+export const photoDrop = id => { PH.nodes.delete(id); };
 /** the picture sources there are, each browsed once: [{ id, title }]; only those with something in them */
-function roots(p) {
+export function roots(p) {
   if (!PH.rootsBusy && (!PH.roots || Date.now() - PH.rootsAt > TTL)) {
     PH.rootsBusy = true; PH.rootsAt = Date.now();
     browse(p, "media-source://").then(async r => {
@@ -62,7 +67,7 @@ export function photoUrl(p, id) {
   return "";
 }
 /** a card's picture: the source's thumbnail (signed when it is a Home Assistant path), else the photo itself */
-function thumbUrl(p, x) {
+export function thumbUrl(p, x) {
   const th = x.thumb;
   if (!th) return photoUrl(p, x.id);
   if (!th.startsWith("/") || /authSig=/.test(th)) return th;
@@ -88,16 +93,15 @@ export function photosIn(p, id, max = 400) {
 
 /* where the page is: p._ph = { path: [folder ids from the top], sel: photo id }, kept for the browser session */
 const SKEY = "hcn:phState";
-function st(p) { if (!p._ph) { try { p._ph = JSON.parse(sessionStorage.getItem(SKEY) || "null"); } catch {} p._ph = p._ph || { path: [], sel: null }; } return p._ph; }
-function set(p, v) { p._ph = { ...st(p), ...v }; try { sessionStorage.setItem(SKEY, JSON.stringify(p._ph)); } catch {} p.requestUpdate(); }
+export function st(p) { if (!p._ph) { try { p._ph = JSON.parse(sessionStorage.getItem(SKEY) || "null"); } catch {} p._ph = p._ph || { path: [], sel: null }; } return p._ph; }
+export function set(p, v) { p._ph = { ...st(p), ...v }; try { sessionStorage.setItem(SKEY, JSON.stringify(p._ph)); } catch {} p.requestUpdate(); }
 /** the folder the page shows: with one source its top, with more a list of the sources */
-function here(p) {
+export function here(p) {
   const s = st(p), rs = roots(p) || [], id = s.path[s.path.length - 1];
   if (id) return { node: node(p, id), depth: s.path.length };
   if (rs.length === 1) return { node: node(p, rs[0].id), depth: 0, top: rs[0] };
   return { node: { id: null, title: t("Foto's"), folders: rs.map(r => ({ id: r.id, title: r.title, thumb: null })), photos: [] }, depth: 0 };
 }
-const current = p => { const h = here(p), list = h.node?.photos || [], s = st(p); return { ...h, list, x: list.find(x => x.id === s.sel) || list[0] || null }; };
 
 /** the slideshow over everything (p._slides = { items, i }); closed with a tap in the middle, Escape or the cross */
 /** paused: one photo to look at (the full-screen button), the slideshow starts with Space or the play button */
@@ -111,9 +115,9 @@ export function slidesLayer(p) {
 /* what each photo says about itself (photometa.js), read in the background, four at a time, and kept in localStorage
    (at most MMAX photos, the oldest dropped first); a photo without any metadata is kept as {} so it is not read again */
 const MKEY = "hcn:phMeta", MMAX = 3000;
-const META = (() => { try { return new Map(Object.entries(JSON.parse(localStorage.getItem(MKEY) || "{}"))); } catch { return new Map(); } })();
+export const META = (() => { try { return new Map(Object.entries(JSON.parse(localStorage.getItem(MKEY) || "{}"))); } catch { return new Map(); } })();
 const MQ = { queue: [], queued: new Set(), running: 0, saveT: null };
-const metaOn = p => p.config.photos?.meta !== false;
+export const metaOn = p => p.config.photos?.meta !== false;
 function saveMeta() { clearTimeout(MQ.saveT); MQ.saveT = setTimeout(() => { while (META.size > MMAX) META.delete(META.keys().next().value);
   try { localStorage.setItem(MKEY, JSON.stringify(Object.fromEntries(META))); } catch { } }, 2000); }
 async function readMeta(p, id) {
@@ -141,95 +145,28 @@ export function photoMeta(p, x) {
   if (!MQ.queued.has(x.id)) { MQ.queued.add(x.id); MQ.queue.push(x.id); pump(p); }
   return undefined;
 }
-const dateOf = m => m?.date ? new Date(m.date) : null;
+export const dateOf = m => m?.date ? new Date(m.date) : null;
 const fmtDate = m => { const d = dateOf(m); return d && !isNaN(d) ? d.toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" }) : ""; };
-const camera = m => { if (!m?.model) return m?.make || ""; const mk = String(m.make || "").split(" ")[0]; return mk && !m.model.toLowerCase().startsWith(mk.toLowerCase()) ? `${cap(mk)} ${m.model}` : m.model; };
+export const camera = m => { if (!m?.model) return m?.make || ""; const mk = String(m.make || "").split(" ")[0]; return mk && !m.model.toLowerCase().startsWith(mk.toLowerCase()) ? `${cap(mk)} ${m.model}` : m.model; };
 const cap = v => v.length > 3 && v === v.toUpperCase() ? v[0] + v.slice(1).toLowerCase() : v;
-const shutter = e => e >= 1 ? `${Math.round(e * 10) / 10} s` : `1/${Math.round(1 / e)} s`;
-const place = m => [m?.city, m?.country].filter(Boolean).join(", ");
+export const shutter = e => e >= 1 ? `${Math.round(e * 10) / 10} s` : `1/${Math.round(1 / e)} s`;
+export const place = m => [m?.city, m?.country].filter(Boolean).join(", ");
 /** "734 km von zu Hause" from the home zone; null without a position */
-function fromHome(p, m) {
+export function fromHome(p, m) {
   const z = p.hass.states["zone.home"]?.attributes; if (m?.lat == null || !z?.latitude) return "";
   const d = km(z.latitude, z.longitude, m.lat, m.lon);
   return d < 1 ? t("thuis") : t("{n} km van huis", { n: d < 10 ? d.toFixed(1).replace(".", locale().startsWith("en") ? "." : ",") : Math.round(d).toLocaleString(locale()) });
 }
 /** a short line for the slideshow and the cards: date · place */
-const metaLine = m => [fmtDate(m), place(m)].filter(Boolean).join(" · ");
+export const metaLine = m => [fmtDate(m), place(m)].filter(Boolean).join(" · ");
 
 /* the filters (kept in the page state, cleared when another folder opens): year, keyword, place, at least n stars */
-const passes = (f, m) => (!f.year || String(dateOf(m)?.getFullYear()) === f.year) && (!f.kw || (m?.keywords || []).includes(f.kw))
+export const passes = (f, m) => (!f.year || String(dateOf(m)?.getFullYear()) === f.year) && (!f.kw || (m?.keywords || []).includes(f.kw))
   && (!f.place || place(m) === f.place) && (!f.stars || (m?.rating || 0) >= +f.stars);
-/** the folder's photos with their metadata, the filtered list and the picked photo */
-function view(p) {
-  const c = current(p), s = st(p), f = s.f || {}, on = metaOn(p);
-  const all = c.list.slice(0, 600).map(x => ({ x, m: on ? photoMeta(p, x) : null }));
-  const list = Object.values(f).some(Boolean) ? all.filter(e => passes(f, e.m)) : all;
-  const cur = list.find(e => e.x.id === s.sel) || list[0] || null;
-  return { ...c, all, list, f, x: cur?.x || null, m: cur?.m || null };
-}
-/** the page background: the picked photo */
-export function photoBg(p) { const v = view(p); return v.x ? photoUrl(p, v.x.id) : ""; }
 /** a select over a pill, like the genre in the Mediatheek */
-const pick = (icon, label, val, opts, onSet, all) => html`<label class=${classMap({ mlgen: true, on: !!val })}><ha-icon icon=${icon}></ha-icon><span>${val ? (opts.find(o => o[0] === val)?.[1] || val) : label}</span><ha-icon class="dd" icon="mdi:chevron-down"></ha-icon>
+export const pick = (icon, label, val, opts, onSet, all) => html`<label class=${classMap({ mlgen: true, on: !!val })}><ha-icon icon=${icon}></ha-icon><span>${val ? (opts.find(o => o[0] === val)?.[1] || val) : label}</span><ha-icon class="dd" icon="mdi:chevron-down"></ha-icon>
   <select @change=${e => onSet(e.target.value || null)}><option value="" ?selected=${!val}>${all}</option>${opts.map(([v, l, n]) => html`<option value=${v} ?selected=${v === val}>${l}${n ? ` (${n})` : ""}</option>`)}</select></label>`;
-const counted = vals => { const c = new Map(); for (const v of vals) if (v) c.set(v, (c.get(v) || 0) + 1); return c; };
-
-/** the page (Meer → Foto's): eyebrow (count), the folder big, the picked photo with its date, camera settings and place; Slideshow,
- *  Back and Full screen as pills, the filters (year, keyword, place, stars) when the photos have that; in the strip first the
- *  subfolders, then the photos. A tap picks a photo (it becomes the background), a second tap starts the slideshow there */
-export function photoRoom(p) {
-  const v = view(p), n = v.node, s = st(p), stop = ev => ev.stopPropagation();
-  const back = () => set(p, { path: s.path.slice(0, -1), sel: null, f: null });
-  const open = f => set(p, { path: [...s.path, f.id], sel: null, f: null });
-  const name = n ? (v.depth === 0 && v.top ? v.top.title : n.title) : t("Foto's");
-  if (!n) return { title: html`<section class="title mltitle phtitle"><div class="tl"><div class="temp"><span>${t("Foto's")}</span></div><h1>${name}</h1><div class="sub">${t("laden…")}</div></div></section>`, cards: [] };
-  const list = v.list.map(e => e.x), x = v.x, m = v.m, count = list.length;
-  const withSub = items => items.map(y => { const mm = META.get(y.id); return mm ? { ...y, sub: metaLine(mm), name: mm.title || "" } : y; });
-  const show = (i = 0, paused = false) => openSlides(p, withSub(list.length ? list : photosIn(p, n.id)), i, paused);
-  const setF = (k, val) => set(p, { f: { ...v.f, [k]: val }, sel: null });
-  // filter choices from what the photos of this folder say (the other filters applied), most common first
-  const others = k => v.all.filter(e => passes({ ...v.f, [k]: null }, e.m)).map(e => e.m);
-  const years = [...counted(others("year").map(mm => dateOf(mm)?.getFullYear()).map(y => y ? String(y) : null))].sort((a, b) => b[0].localeCompare(a[0]));
-  const kws = [...counted(others("kw").flatMap(mm => mm?.keywords || []))].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 80);
-  const places = [...counted(others("place").map(place))].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  const rated = v.all.some(e => e.m?.rating);
-  const reading = metaOn(p) && v.all.some(e => e.m === undefined);
-  const filters = years.length || kws.length || places.length || rated || Object.values(v.f).some(Boolean) ? html`<div class="mlfilt" @click=${stop}>
-    <ha-icon class="fi" icon="mdi:filter-variant"></ha-icon>
-    ${years.length || v.f.year ? pick("mdi:calendar-outline", t("Jaar"), v.f.year, years.map(([y, c]) => [y, y, c]), val => setF("year", val), t("Alle jaren")) : nothing}
-    ${kws.length || v.f.kw ? pick("mdi:tag-outline", t("Trefwoord"), v.f.kw, kws.map(([k, c]) => [k, k, c]), val => setF("kw", val), t("Alle trefwoorden")) : nothing}
-    ${places.length || v.f.place ? pick("mdi:map-marker-outline", t("Plaats"), v.f.place, places.map(([k, c]) => [k, k, c]), val => setF("place", val), t("Alle plaatsen")) : nothing}
-    ${rated || v.f.stars ? pick("mdi:star-outline", t("Sterren"), v.f.stars, [1, 2, 3, 4, 5].map(k => [String(k), "★".repeat(k) + (k < 5 ? "+" : "")]), val => setF("stars", val), t("Alle")) : nothing}
-  </div>` : nothing;
-  const facts = m ? [camera(m), m.lens, m.f ? `f/${m.f}` : "", m.exp ? shutter(m.exp) : "", m.iso ? `ISO ${m.iso}` : "", m.mm ? `${Math.round(m.mm)} mm` : ""].filter(Boolean).join(" · ") : "";
-  const where = m ? [place(m), fromHome(p, m)].filter(Boolean).join(" · ") : "";
-  const title = html`<section class="title mltitle phtitle"><div class="tl">
-    <div class="temp"><span>${t("Foto's")}</span>${n.folders.length ? html`<i class="dt"></i><span>${tn(n.folders.length, "{n} map", "{n} mappen")}</span>` : nothing}${count || v.all.length ? html`<i class="dt"></i><span>${count !== v.all.length ? t("{n} van {m}", { n: count, m: v.all.length }) + " " + t("foto's") : tn(count, "{n} foto", "{n} foto's")}</span>` : nothing}${reading ? html`<i class="dt"></i><span>${t("gegevens lezen…")}</span>` : nothing}</div>
-    <h1 class=${classMap({ long: name.length > 24 })}>${name}</h1>
-    <div class="sub">${x ? [m?.title || photoName(x.title), fmtDate(m)].filter(Boolean).join(" · ") : n.folders.length ? t("kies een map") : v.all.length ? t("Geen foto's voor dit filter") : t("Hier staat nog niets")}</div>
-    ${facts || where ? html`<div class="phinfo">${facts ? html`<span><ha-icon icon="mdi:camera-outline"></ha-icon>${facts}</span>` : nothing}${where ? html`<span><ha-icon icon="mdi:map-marker-outline"></ha-icon>${where}</span>` : nothing}</div>` : nothing}
-    ${m?.desc ? html`<p class="mlsum">${m.desc}</p>` : nothing}
-    <div class="pills" @click=${stop}>
-      ${count || n.folders.length ? html`<button class="tap phplay" @click=${() => show(Math.max(0, list.indexOf(x)))}><ha-icon icon="mdi:play"></ha-icon><span>${t("Diavoorstelling")}</span></button>` : nothing}
-      ${s.path.length ? html`<button class="tap" @click=${back}><ha-icon icon="mdi:arrow-left"></ha-icon><span>${t("Terug")}</span></button>` : nothing}
-      ${x ? html`<button class="tap" @click=${() => show(Math.max(0, list.indexOf(x)), true)}><ha-icon icon="mdi:fullscreen"></ha-icon><span>${t("Volledig scherm")}</span></button>` : nothing}
-      ${m?.rating ? html`<button class="on"><ha-icon icon="mdi:star"></ha-icon><span>${m.rating}</span></button>` : nothing}
-    </div>
-    ${filters}
-  </div></section>`;
-  // a folder card shows its first photo (the source's own thumbnail when it has one)
-  const folders = Object.values(v.f).some(Boolean) ? [] : n.folders.map((f, k) => { const first = !f.thumb && k < 40 ? node(p, f.id)?.photos[0] : null, img = f.thumb ? thumbUrl(p, f) : first ? thumbUrl(p, first) : "";
-    return html`<div class=${classMap({ card: true, phcard: true, phdir: true, solid: !!img })} ${pressDir(p, { tap: () => open(f) })}>
-      ${img ? html`<img class="phimg" src=${img} alt="" loading="lazy" decoding="async">` : nothing}
-      <div class="i">${ico("mdi:folder-image")}</div><div class="n">${f.title}</div><div class="s">${t("Map")}</div></div>`; });
-  const shown = v.list.slice(0, CAP);
-  const photos = shown.map((e, k) => { const y = e.x, img = thumbUrl(p, y), on = !!s.sel && x && y.id === x.id;   // marked only once picked, so the strip opens at the folders
-    return html`<div class=${classMap({ card: true, phcard: true, solid: !!img, mlsel: on })} ${pressDir(p, { tap: () => on ? show(k) : set(p, { sel: y.id }) })}>
-      ${img ? html`<img class="phimg" src=${img} alt="" loading="lazy" decoding="async">` : nothing}
-      <div class="n">${e.m?.title || photoName(y.title)}</div>${e.m && metaLine(e.m) ? html`<div class="s">${metaLine(e.m)}</div>` : nothing}</div>`; });
-  const more = v.list.length > CAP ? [html`<div class="card mlmore"><div class="i">${ico("mdi:image-multiple-outline")}</div><div class="n">${t("nog {n}", { n: v.list.length - CAP })}</div><div class="s">${t("allemaal in de diavoorstelling")}</div></div>`] : [];
-  return { title, cards: [...folders, ...photos, ...more] };
-}
+export const counted = vals => { const c = new Map(); for (const v of vals) if (v) c.set(v, (c.get(v) || 0) + 1); return c; };
 
 /* the photos for the idle screen and the tile (Settings → Media → Photos): the chosen folders with their subfolders (none = all
    sources; the older single `folder` still counts), and with a star or keyword filter only the photos whose details say so.
@@ -347,51 +284,36 @@ class Slides extends LitElement {
     </div>`;
   }
   static styles = css`
-    :host{position:absolute;inset:0;display:block;background:#000;overflow:hidden;user-select:none;-webkit-user-select:none}
+    :host{position:absolute;inset:0;display:block;background:#000;overflow:hidden;user-select:none;-webkit-user-select:none}   /* literal: full-screen photo viewer over the photo */
     .wrap{position:absolute;inset:0;cursor:pointer}
     .l{position:absolute;inset:0;opacity:0;transition:opacity 2.4s cubic-bezier(.4,0,.2,1);will-change:opacity}
     .l.on{opacity:1}
     .blur{position:absolute;inset:0;background:center/cover no-repeat}
-    .blur::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.45)}
+    .blur::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.45)}   /* literal: full-screen photo viewer over the photo */
     .blur.css{inset:-40px;filter:blur(30px) brightness(.55)}
     img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
     img{animation:kz 12s linear both;will-change:transform}
     .still .blur.css{filter:brightness(.4)} .still img{animation:none}
     @keyframes kz{from{transform:scale(1)}to{transform:scale(1.08)}}
-    .cap{position:absolute;left:24px;bottom:22px;display:flex;flex-direction:column;gap:3px;color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.7);pointer-events:none;font-family:inherit}
+    .cap{position:absolute;left:24px;bottom:22px;display:flex;flex-direction:column;gap:3px;color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.7);pointer-events:none;font-family:inherit}   /* literal: full-screen photo viewer over the photo */
     .cap b{font-size:15px;font-weight:600} .cap span{font-size:11px;letter-spacing:1px;opacity:.7} .cap span.sub{font-size:13px;letter-spacing:0;opacity:.85}
-    .pp{position:absolute;top:calc(14px + env(safe-area-inset-top, 0px));right:calc(62px + env(safe-area-inset-right, 0px));width:40px;height:40px;border:0;border-radius:50%;background:rgba(0,0,0,.35);color:#fff;font-size:13px;cursor:pointer;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-    .x{position:absolute;top:calc(14px + env(safe-area-inset-top, 0px));right:calc(14px + env(safe-area-inset-right, 0px));width:40px;height:40px;border:0;border-radius:50%;background:rgba(0,0,0,.35);color:#fff;font-size:16px;cursor:pointer;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+    .pp{position:absolute;top:calc(14px + env(safe-area-inset-top, 0px));right:calc(62px + env(safe-area-inset-right, 0px));width:40px;height:40px;border:0;border-radius:50%;background:rgba(0,0,0,.35);color:#fff;font-size:13px;cursor:pointer;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}   /* literal: full-screen photo viewer over the photo */
+    .x{position:absolute;top:calc(14px + env(safe-area-inset-top, 0px));right:calc(14px + env(safe-area-inset-right, 0px));width:40px;height:40px;border:0;border-radius:50%;background:rgba(0,0,0,.35);color:#fff;font-size:16px;cursor:pointer;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}   /* literal: full-screen photo viewer over the photo */
   `;
 }
 if (!customElements.get("hcn-slides")) customElements.define("hcn-slides", Slides);
 
 export const phoStyles = `
-  .card.phcard{grid-template-areas:"i ." ". ." "n n" "s s";grid-template-rows:max-content 1fr max-content max-content;isolation:isolate;overflow:hidden}
-  .card.phcard .phimg{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;animation:mlin .9s ease both}
-  .card.phcard.solid{backdrop-filter:none;-webkit-backdrop-filter:none}
-  .card.phcard.solid::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(to top,rgba(12,12,12,.7),rgba(12,12,12,0) 45%);pointer-events:none}
-  .card.phcard .n,.card.phcard .s{text-shadow:0 1px 8px rgba(0,0,0,.5)}
-  .card.phcard .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
-  .card.phcard.mlsel{box-shadow:0 0 0 2px #fff,0 10px 30px rgba(0,0,0,.35)}
-  .card.phcard.phdir .n{font-size:15px}
-  .phtitle .pills{margin-top:14px}
-  .phtitle .phinfo{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:8px;font-size:13px;color:var(--fg-2);text-shadow:0 1px 10px rgba(0,0,0,.45)}
-  .phtitle .phinfo span{display:inline-flex;align-items:center;gap:6px}
-  .phtitle .phinfo ha-icon{--mdc-icon-size:15px;width:15px;height:15px;opacity:.8}
-  .card.phcard .s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:rgba(255,255,255,.78)}
-  .phtitle .pills ha-icon{--mdc-icon-size:17px;width:17px;height:17px}
-  .phtitle .pills .phplay{background:rgba(255,255,255,.92);color:#1d1d1f}
-  .phtitle h1.long{font-size:clamp(40px,4.8vw,68px);letter-spacing:-2px}
   hcn-slides.phshow{position:fixed;inset:0;z-index:65;animation:fadeIn .4s ease-out both}
   .idle.phidle{background:#000;justify-content:flex-end;padding-bottom:5vh}
   .idle.phidle hcn-slides.saver{position:absolute;inset:0;z-index:0;pointer-events:none}
-  .idle.phidle>:not(hcn-slides){position:relative;z-index:1;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+  .idle.phidle>:not(hcn-slides){position:relative;z-index:1;text-shadow:0 2px 12px rgba(var(--hc-shadow-rgb),calc(.6 * var(--hc-shadow-k)))}
+${phpStyles}
 `;
 
 /** the page as the panel lists it (LIB_PAGES in pages.js): in the room bar unless turned off, else under More; the picked
  *  photo as the page's photo */
 export const PHOTO_PAGE = {
   key: "fotos", icon: "mdi:image-multiple-outline", name: () => t("Foto's"),
-  ready: phoReady, inBar: p => p.config.photos?.room !== false, bg: photoBg, room: photoRoom,
+  ready: phoReady, inBar: p => p.config.photos?.room !== false, bg: p => phoBg(p), room: p => phoRoom(p),   // the page itself: phpage.js
 };

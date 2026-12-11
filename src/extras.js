@@ -65,19 +65,19 @@ export function idleScreen(p) {
 }
 
 export const extraStyles = `
-  .toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:70;max-width:min(560px,calc(100vw - 32px));padding:14px 20px;border-radius:999px;background:rgba(242,122,92,.92);color:#fff;font-size:13px;font-weight:600;letter-spacing:.5px;box-shadow:0 10px 30px rgba(0,0,0,.35);animation:fadeIn .25s ease-out both}
+  .toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:70;max-width:min(560px,calc(100vw - 32px));padding:14px 20px;border-radius:999px;background:color-mix(in srgb, var(--hc-alert) 92%, transparent);color:var(--hc-ink);font-size:13px;font-weight:600;letter-spacing:.5px;box-shadow:0 10px 30px rgba(var(--hc-shadow-rgb),calc(.35 * var(--hc-shadow-k)));animation:fadeIn .25s ease-out both}
   .bars{display:flex;align-items:flex-end;gap:3px;height:70px;margin-top:16px;padding:0 2px}
-  .bars i{flex:1;border-radius:3px 3px 0 0;background:rgba(255,255,255,.35);min-height:3px}
-  .bars i.now{background:#fff}
+  .bars i{flex:1;border-radius:3px 3px 0 0;background:var(--hc-track-on);min-height:3px}
+  .bars i.now{background:var(--hc-ink)}
   .bars-x{display:flex;justify-content:space-between;font-size:10px;opacity:.6;margin-top:4px;letter-spacing:1px}
   .keypad{margin-top:18px}
-  .kcode{height:44px;display:flex;align-items:center;justify-content:center;font-size:26px;letter-spacing:8px;border-radius:var(--r-sm);background:rgba(0,0,0,.25)}
+  .kcode{height:44px;display:flex;align-items:center;justify-content:center;font-size:26px;letter-spacing:8px;border-radius:var(--r-sm);background:rgba(var(--hc-shade-rgb),.25)}
   .kcode span{font-size:13px;letter-spacing:0;opacity:.7}
   .kgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
-  .kgrid button{height:56px;border:1px solid var(--line);border-radius:var(--r-sm);background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:20px;font-weight:600;cursor:pointer}
-  .kgrid button.on{background:rgba(255,255,255,.4)}
-  .klink{display:block;margin:12px auto 0;border:0;background:transparent;color:#fff;opacity:.7;font:inherit;font-size:12px;letter-spacing:1px;text-transform:uppercase;cursor:pointer}
-  .idle{position:absolute;inset:0;z-index:60;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer;animation:fadeIn 1.2s ease-out both;user-select:none}
+  .kgrid button{height:56px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--hc-fill-3);color:var(--hc-ink);font:inherit;font-size:20px;font-weight:600;cursor:pointer}
+  .kgrid button.on{background:var(--hc-fill-8)}
+  .klink{display:block;margin:12px auto 0;border:0;background:transparent;color:var(--hc-ink);opacity:.7;font:inherit;font-size:12px;letter-spacing:1px;text-transform:uppercase;cursor:pointer}
+  .idle{position:absolute;inset:0;z-index:60;background:rgba(var(--hc-shade-rgb),.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer;animation:fadeIn 1.2s ease-out both;user-select:none}
   .iclock{font-size:clamp(72px,16vw,160px);font-weight:700;letter-spacing:-4px;line-height:1;opacity:.9}
   .idate{font-size:18px;font-weight:500;opacity:.7;text-transform:capitalize}
   .iwx{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:600;letter-spacing:1px;text-transform:uppercase;opacity:.8;margin-top:14px}

@@ -126,30 +126,30 @@ export function nowPlaying(p, phone) {
 }
 
 export const nowPlayingStyles = `
-  .npbar,.npsheet{position:fixed;z-index:42;left:var(--pad);right:var(--pad);box-sizing:border-box;border-radius:8px;
-    background:rgba(60,60,60,.45);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);border:1px solid var(--line);
+  .npbar,.npsheet{position:fixed;z-index:42;left:var(--pad);right:var(--pad);box-sizing:border-box;border-radius:var(--hc-radius);
+    background:rgba(60,60,60,.45);backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.4);-webkit-backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.4);border:1px solid var(--line);
     bottom:calc(74px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))}
   .npbar.nobnav,.npsheet.nobnav{bottom:calc(10px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))}
   .npbar{display:flex;align-items:center;gap:8px;height:64px;padding:8px;overflow:hidden;animation:upT .4s var(--ease) both;touch-action:pan-x}
   :host(.in-card) .npbar,:host(.in-card) .npsheet,:host(.in-card) .np-back{position:absolute}
   .npbar .np-main{all:unset;flex:1;min-width:0;display:flex;align-items:center;gap:12px;cursor:pointer;height:100%}
   .npbar .np-vbar{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:0 4px;font-size:12px;color:var(--fg-2);font-variant-numeric:tabular-nums;animation:fadeIn .2s ease both}
-  .npbar .np-vbar ha-icon{--mdc-icon-size:18px;color:#fff;flex:none}
-  .npbar .np-vbar input{flex:1;min-width:0;accent-color:#fff;margin:0}
-  .np-art{width:48px;height:48px;border-radius:6px;flex:none;display:grid;place-items:center;background:rgba(255,255,255,.12) center / cover no-repeat}
+  .npbar .np-vbar ha-icon{--mdc-icon-size:18px;color:var(--hc-ink);flex:none}
+  .npbar .np-vbar input{flex:1;min-width:0;accent-color:var(--hc-ink);margin:0}
+  .np-art{width:48px;height:48px;border-radius:var(--hc-radius-sm);flex:none;display:grid;place-items:center;background:var(--hc-fill-4) center / cover no-repeat}
   .np-art ha-icon{--mdc-icon-size:22px;color:var(--fg-2)}
   .np-txt{min-width:0;display:flex;flex-direction:column;gap:2px}
-  .np-txt b{font-size:14px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .np-txt b{font-size:14px;font-weight:700;color:var(--hc-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .np-txt small{font-size:12px;color:var(--fg-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .np-btn{flex:none;width:40px;height:40px;border-radius:6px;border:1px solid var(--line);background:rgba(255,255,255,.1);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-  .np-btn:active{background:rgba(255,255,255,.22)}
-  .np-btn.main{background:rgba(255,255,255,.9);color:#1d1d1f;border-color:transparent}
-  .np-btn.main:active{background:#fff}
-  .np-btn.on{background:rgba(255,255,255,.28)}
+  .np-btn{flex:none;width:40px;height:40px;border-radius:var(--hc-radius-sm);border:1px solid var(--line);background:var(--hc-fill-3);color:var(--hc-ink);display:grid;place-items:center;cursor:pointer;padding:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  .np-btn:active{background:var(--hc-fill-6)}
+  .np-btn.main{background:var(--hc-accent);color:var(--hc-on-accent);border-color:transparent}
+  .np-btn.main:active{background:var(--hc-ink)}
+  .np-btn.on{background:var(--hc-fill-7)}
   .np-btn ha-icon{--mdc-icon-size:20px;pointer-events:none}
-  .npbar .np-prog{position:absolute;left:0;bottom:0;height:2px;background:rgba(255,255,255,.85);transition:width 1s linear}
+  .npbar .np-prog{position:absolute;left:0;bottom:0;height:2px;background:var(--hc-progress);transition:width 1s linear}
   /* C: the sheet after a tap, the page blurred behind it */
-  .np-back{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.25);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);animation:fadeIn .25s ease both}
+  .np-back{position:fixed;inset:0;z-index:40;background:rgba(var(--hc-shade-rgb),.25);backdrop-filter:blur(var(--hc-blur));-webkit-backdrop-filter:blur(var(--hc-blur));animation:fadeIn .25s ease both}
   .npsheet{padding:16px;display:flex;flex-direction:column;gap:14px;animation:npUp .32s var(--ease) both;touch-action:none}
   @keyframes npUp{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
   @keyframes npDown{to{transform:translateY(32px);opacity:0}}
@@ -165,7 +165,7 @@ export const nowPlayingStyles = `
   .npsheet .np-who ha-icon{--mdc-icon-size:14px;flex:none}
   .npsheet .np-seek,.npsheet .np-vol{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--fg-2);font-variant-numeric:tabular-nums}
   .npsheet .np-vol ha-icon{--mdc-icon-size:16px}
-  .npsheet input[type=range]{flex:1;min-width:0;accent-color:#fff;height:20px;margin:0}
+  .npsheet input[type=range]{flex:1;min-width:0;accent-color:var(--hc-ink);height:20px;margin:0}
   .npsheet .np-row{display:flex;gap:8px}
   .npsheet .np-row .np-btn{flex:1;width:auto;height:46px}
   .npsheet .np-row .np-btn.wide{flex:1.6}

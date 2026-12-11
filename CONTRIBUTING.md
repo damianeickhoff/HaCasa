@@ -25,6 +25,7 @@ npm run deploy:dev       # a dev panel in your own Home Assistant, next to the i
 - Branch from `main`, keep one change per pull request.
 - Don't commit `dist/hacasa-nova.js`: it is rebuilt with each release. Use `npm run dev` or `npm run watch` to test; they build into `dev/build/` (git-ignored). If `dist/` changed anyway, `git restore dist` before you commit.
 - All user-visible text goes through `t()` from `src/i18n.js`, with the Dutch text as the key and an English translation in `src/lang/en.js`. `npm run i18n:check` (also run by CI) tells you when one is missing.
+- Styling uses the theme tokens, never hard-coded values: colours, corner radius, glass blur and shadows come from the `--hc-*` custom properties (see [Styling](https://damianeickhoff.github.io/HaCasa/development/#styling)), so every theme restyles your card or page too. `npm run tokens:check` (also run by CI) fails when a file gains a hard-coded colour, radius or blur. Renamed a class? If it is in `src/parts.js` (the stable part names themes use), point that row at the new class.
 - Match the style of the surrounding code; no new runtime dependencies without discussing it first.
 - Screenshots in the pull request help a lot for anything visual.
 

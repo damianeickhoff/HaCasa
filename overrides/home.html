@@ -1,0 +1,49 @@
+{#-
+  HaCasa Nova docs home: a charcoal hero under the floating header, the
+  page's own Markdown below it, and a community band above the footer.
+  Used by docs/index.md through `template: home.html`.
+-#}
+{% extends "main.html" %}
+
+{% block hero %}
+<section class="hc-hero" aria-labelledby="hc-hero-title">
+  <div class="hc-hero__inner">
+    <p class="hc-hero__badge">
+      Now in the Home Assistant Marketplace
+      <a href="{{ 'changelog/' | url }}">What's new in 3.1 →</a>
+    </p>
+    <h1 id="hc-hero-title" class="hc-hero__title">Your own room photos, <span>lighting up</span> with your lamps.</h1>
+    <p class="hc-hero__lead">A room-first Home Assistant panel. Your areas become rooms, the home page follows the time of day, and everything is set up in the panel itself.</p>
+    <div class="hc-hero__actions">
+      <a href="{{ 'installation/' | url }}" class="hc-btn hc-btn--primary">Get started</a>
+      <a href="#demo" class="hc-btn hc-btn--ghost">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5Z"/></svg>
+        Watch the demo
+      </a>
+    </div>
+  </div>
+  <div class="hc-hero__shot">
+    <img src="{{ 'assets/demo/hero.webp' | url }}" width="1280" height="720" alt="A room photo lighting up as the lamps turn on, then swiping to the next room">
+  </div>
+</section>
+{% endblock %}
+
+{% block content %}
+{{ page.content }}
+{% endblock %}
+
+{% block footer %}
+<section class="hc-community" aria-labelledby="hc-community-title">
+  <div class="hc-community__inner">
+    <div>
+      <h2 id="hc-community-title">Made with the people who use it.</h2>
+      <p>Get help, test betas and show your setup.</p>
+    </div>
+    <div class="hc-community__actions">
+      <a href="https://discord.gg/2Xgtqm8Xmw" class="hc-btn hc-btn--primary">Join the Discord</a>
+      <a href="https://github.com/damianeickhoff/HaCasa/discussions" class="hc-btn hc-btn--ghost">GitHub Discussions</a>
+    </div>
+  </div>
+</section>
+{{ super() }}
+{% endblock %}

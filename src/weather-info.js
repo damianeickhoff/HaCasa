@@ -14,6 +14,7 @@ const st = (p, id) => (id && p.hass.states[id]) || null;
 const ok = s => s && !unavailable(s) && s.state !== "unknown";
 const reg = p => Object.values(p.hass.entities || {});
 /** the first entity of an integration (optionally with a translation key) that has a state */
+const WARN_GREY = "#9e9e9e";   // literal: the grey of an unavailable weather warning, next to the official level colours
 const byPlatform = (p, platform, tk) => reg(p).find(e => e.platform === platform && (!tk || e.translation_key === tk) && p.hass.states[e.entity_id])?.entity_id || null;
 
 /** the sensors this card reads: the settings' choice, else what is found */
@@ -70,20 +71,20 @@ export function warningItem(p) {
 export function warnBlock(p, src) {
   const list = warnings(st(p, src.warn)), failed = warningFailed(p, src); if (!list.length && !failed) return nothing;
   const span = x => [x.start && x.start > Date.now() ? t("vanaf {t}", { t: untilText(x.start) }) : "", x.end ? t("tot {t}", { t: untilText(x.end) }) : ""].filter(Boolean).join(" ");
-  return html`<div class="pwarns" data-sec="warn">${failed ? html`<button class="pwarn warning-unavailable" style="--wc:#9e9e9e" @click=${() => p.moreInfo(src.warn)}><div role="status"><b>${t("Waarschuwingen niet beschikbaar")}</b><small>${t("Controleer de waarschuwingsbron")}</small></div></button>` : nothing}${list.map(x => html`<button class="pwarn" style=${`--wc:${x.color}`} @click=${() => p.moreInfo(src.warn)}>
+  return html`<div class="pwarns" data-sec="warn">${failed ? html`<button class="pwarn warning-unavailable" style=${"--wc:" + WARN_GREY} @click=${() => p.moreInfo(src.warn)}><div role="status"><b>${t("Waarschuwingen niet beschikbaar")}</b><small>${t("Controleer de waarschuwingsbron")}</small></div></button>` : nothing}${list.map(x => html`<button class="pwarn" style=${`--wc:${x.color}`} @click=${() => p.moreInfo(src.warn)}>
     <ha-icon icon="mdi:alert-outline"></ha-icon><div><b>${x.name}</b>${span(x) ? html`<em> · ${span(x)}</em>` : nothing}${x.text ? html`<small>${x.text}</small>` : nothing}</div></button>`)}</div>`;
 }
 
 export const weatherInfoStyles = `
   .popup .wkpi.kc{grid-auto-rows:96px}   /* with Kleenex pollen cards: every tile one height, the species scroll inside */
-  .popup .wkpi>div{box-sizing:border-box;padding:10px 12px;border-radius:var(--r-sm);background:rgba(255,255,255,.08);border:1px solid var(--line);min-width:0;min-height:0}
+  .popup .wkpi>div{box-sizing:border-box;padding:10px 12px;border-radius:var(--r-sm);background:var(--hc-fill-2);border:1px solid var(--line);min-width:0;min-height:0}
   .popup .pollen-card{display:flex;gap:8px;overflow:hidden}
   .popup .pollen-summary{flex:1;min-width:0;overflow:hidden}
   .popup .wkpi .pollen-title{display:block;font-size:9px;letter-spacing:.4px;line-height:1.4;overflow-wrap:anywhere}
   .popup .pollen-details{flex:1;min-width:0;min-height:0;border-left:1px solid var(--line);padding-left:8px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}
   .popup .pollen-details:focus-visible{outline:1px solid var(--fg-2);outline-offset:-1px}
   .popup .pollen-days{display:block;font-size:9px;line-height:1.3;color:var(--fg-3)}
-  .popup .pollen-card .hot{color:#ffd27a}
+  .popup .pollen-card .hot{color:color-mix(in srgb, var(--hc-warn) 64%, white)}
   .popup .pollen-card p{margin:6px 0 0;font-size:11px;color:var(--fg-3)}
   .popup .pollen-card .pollen-forecast{margin-top:4px;font-size:9px;line-height:1.25}
   .popup .pollen-card em{font-style:normal}
@@ -91,7 +92,7 @@ export const weatherInfoStyles = `
   .popup .pollen-detail small{display:block;margin-top:2px;line-height:1.4;font-size:9px}
   .popup .pwarns{display:flex;flex-direction:column;gap:6px;margin:4px 0 14px}
   .popup .pwarn{display:flex;gap:10px;align-items:flex-start;text-align:left;width:100%;padding:10px 12px;border-radius:var(--r-sm);font:inherit;cursor:pointer;
-    color:color-mix(in srgb,var(--wc) 80%,#fff);background:color-mix(in srgb,var(--wc) 14%,transparent);border:1px solid color-mix(in srgb,var(--wc) 30%,transparent)}
+    color:color-mix(in srgb,var(--wc) 80%,var(--hc-ink));background:color-mix(in srgb,var(--wc) 14%,transparent);border:1px solid color-mix(in srgb,var(--wc) 30%,transparent)}
   .popup .pwarn ha-icon{--mdc-icon-size:20px;flex:none;margin-top:1px}
   .popup .pwarn b{font-size:15px;font-weight:700}
   .popup .pwarn em{font-style:normal;font-size:13px;font-weight:500;opacity:.9}
@@ -100,7 +101,7 @@ export const weatherInfoStyles = `
   .popup .pollen span{color:var(--fg-2)}
   .popup .pollen b,.popup .pollen em{font-weight:600;font-style:normal;text-align:right}
   .popup .pollen em{color:var(--fg-3)}
-  .popup .pollen .hot{color:#ffd27a}
+  .popup .pollen .hot{color:color-mix(in srgb, var(--hc-warn) 64%, white)}
   .popup [data-sec].secflash{animation:secFlash 1.6s ease}
-  @keyframes secFlash{0%,100%{box-shadow:none}20%,60%{box-shadow:0 0 0 2px rgba(255,210,122,.7)}}
+  @keyframes secFlash{0%,100%{box-shadow:none}20%,60%{box-shadow:0 0 0 2px color-mix(in srgb, color-mix(in srgb, var(--hc-warn) 64%, white) 70%, transparent)}}
 `;

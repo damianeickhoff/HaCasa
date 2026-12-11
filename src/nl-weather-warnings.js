@@ -1,4 +1,4 @@
-const LEVELS = { yellow: [1, "#ffeb3b"], orange: [2, "#ff9800"], red: [3, "#f44336"] };
+const LEVELS = { yellow: [1, "#ffeb3b"], orange: [2, "#ff9800"], red: [3, "#f44336"] };   // literal: official warning level colours
 const available = source => source && !["unknown", "unavailable"].includes(source.state);
 const native = entry => entry?.platform === "nl_weather" && entry.translation_key === "weather_alert";
 
@@ -35,7 +35,7 @@ export function warningData(source, now = Date.now(), language = "en") {
       if (typeof name !== "string" || !name) { invalid = true; continue; }
       const end = timestamp(attributes[`warning_${index}_end`]);
       if (end && end.getTime() <= now) continue;
-      warnings.push({ name: name.charAt(0) + name.slice(1).toLowerCase(), level: Number(attributes[`warning_${index}_level`]) || 1, color: attributes[`warning_${index}_color`] || "#ffeb3b", start: timestamp(attributes[`warning_${index}_start`]), end, headline: attributes[`warning_${index}_headline`] || "", text: attributes[`warning_${index}_description`] || "" });
+      warnings.push({ name: name.charAt(0) + name.slice(1).toLowerCase(), level: Number(attributes[`warning_${index}_level`]) || 1, color: attributes[`warning_${index}_color`] || "#ffeb3b", start: timestamp(attributes[`warning_${index}_start`]), end, headline: attributes[`warning_${index}_headline`] || "", text: attributes[`warning_${index}_description`] || "" });   // literal: official warning level colours
     }
     return { status: invalid ? "invalid" : "ok", warnings: warnings.sort((left, right) => right.level - left.level) };
   }

@@ -18,7 +18,18 @@ export function ghost(p, selector, cls, ms, prep) {
   const g = document.createElement("div"); g.className = "ghost " + cls;
   for (const el of els) { const c = el.cloneNode(true); c.querySelectorAll("hcn-cam-snap,video,iframe").forEach(x => x.remove()); prep && prep(c, el); g.appendChild(c); }
   p.renderRoot.appendChild(g);
+  if (cls === "view-out") fadeParts(g);
   setTimeout(() => g.remove(), ms);
+}
+/** marks what in a ghost fades (.gf): the largest pieces that hold no glass, and each glass element itself. A fading
+ *  element must never be a parent of a blurred one (its blur would stop at once); a glass element fading itself is fine */
+function fadeParts(g) {
+  const glass = el => { const s = getComputedStyle(el), b = s.backdropFilter || s.webkitBackdropFilter; return !!b && b !== "none"; };
+  // all reads first, then the writes: a class added between two reads would make the browser restyle for every element
+  const has = new Map(), own = new Set();   // element → holds glass (itself or inside); elements that are glass
+  const scan = el => { let h = glass(el); if (h) own.add(el); for (const c of el.children) h = scan(c) || h; has.set(el, h); return h; };
+  const mark = el => { if (!has.get(el) || own.has(el)) { el.classList.add("gf"); return; } for (const c of el.children) mark(c); };
+  const tops = [...g.children]; tops.forEach(scan); tops.forEach(mark);
 }
 
 /* ---------- numbers: count from the old value to the new one, keeping the format ("20,8°", "842 W") ---------- */
@@ -76,7 +87,6 @@ export const motionStyles = `
   @keyframes fadeOut{to{opacity:0}}
   @keyframes popOut{to{transform:translateY(8px) scale(.98)}}
   @keyframes menuOut{to{transform:translateY(-6px)}}
-  @keyframes viewOut{to{opacity:0;transform:translateY(-10px)}}
   @keyframes toastIn{from{transform:translate(-50%,18px) scale(.96);opacity:0}to{transform:translate(-50%,0);opacity:1}}
   @keyframes toastOut{to{transform:translate(-50%,10px);opacity:0}}
   @keyframes iconPop{0%{transform:scale(1)}35%{transform:scale(1.22) rotate(-4deg)}70%{transform:scale(.96)}100%{transform:scale(1)}}
@@ -93,10 +103,17 @@ export const motionStyles = `
   .ghost{position:absolute;inset:0;z-index:1;pointer-events:none}
   .ghost *{transition:none!important}
   .ghost .card,.ghost .title>*,.ghost .wx .hours div,.ghost .page>*,.ghost .settings>*,.ghost .bnav,.ghost .pw,.ghost .popup{animation:none}
-  .ghost.view-out{animation:viewOut .22s var(--ease) both}
+  /* the leaving view slides as a whole, but fades per piece (.gf, set by fadeParts): opacity on the wrapper would switch
+     off the glass blur of every card inside it at once, so the old cards flashed flat before they faded */
+  @keyframes slideOutT{to{transform:translateY(-10px)}}
+  .ghost.view-out{animation:slideOutT .24s var(--ease) both}
+  .ghost.view-out .gf{animation:fadeOut .24s ease-out both}
   .ghost.pop-out{z-index:50}
-  .ghost.pop-out .overlay{animation:fadeOut .18s ease-out both}
-  .ghost.pop-out .overlay .popup{animation:popOut .18s var(--ease) both}
+  /* the dim + blur layer and the popup's glass fade with opacity on themselves: the blur stays full size and is blended
+     out smoothly (animating the blur size, or a parent's opacity, dropped it in steps) */
+  .ghost.pop-out .overlay::before{animation:fadeOut .22s ease-in both}
+  .ghost.pop-out .overlay::after{animation:popOut .22s var(--ease) both,fadeOut .2s ease-in both}
+  .ghost.pop-out .overlay .popup{animation:popOut .22s var(--ease) both,fadeOut .2s ease-in both}
   .ghost.menu-out{z-index:51}
   .ghost.menu-out .pmenu{animation:menuOut .15s var(--ease) both,fadeOut .15s ease-out both}
   @media (max-width:900px){ .ghost.menu-out .pmenu{animation:popOut .18s var(--ease) both,fadeOut .18s ease-out both} }
@@ -104,7 +121,7 @@ export const motionStyles = `
   /* toast: in from below, out downwards; "ok" is the glass look with a check */
   .toast{animation:toastIn .3s var(--ease) both}
   .toast.out{animation:toastOut .25s var(--ease) both;pointer-events:none}
-  .toast.ok{background:rgba(255,255,255,.14);backdrop-filter:blur(20px) saturate(1.3);-webkit-backdrop-filter:blur(20px) saturate(1.3);border:1px solid var(--line);letter-spacing:0;display:flex;align-items:center;gap:10px}
+  .toast.ok{background:var(--hc-fill-5);backdrop-filter:blur(20px) saturate(1.3);-webkit-backdrop-filter:blur(20px) saturate(1.3);border:1px solid var(--line);letter-spacing:0;display:flex;align-items:center;gap:10px}
   .toast.ok ha-icon{--mdc-icon-size:18px;animation:checkPop .4s .1s var(--ease) both}
   .settings .actions .ok{display:inline-flex;align-items:center;gap:6px}
   .settings .actions .ok ha-icon{--mdc-icon-size:18px;animation:checkPop .4s var(--ease) both}
@@ -113,15 +130,15 @@ export const motionStyles = `
   .card:active:not(.dragghost){transform:scale(.97)}
   .strip.drag .card:active,.ecard>.card:active{transform:none}
   .card.pop .i{animation:iconPop .45s var(--ease)}
-  .card.pop.on::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:radial-gradient(60% 80% at 20% 20%,rgba(255,255,255,.5),rgba(255,255,255,0) 70%);animation:glowSweep .6s ease-out both}
+  .card.pop.on::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:radial-gradient(60% 80% at 20% 20%,rgba(var(--hc-ink-rgb),.5),rgba(var(--hc-ink-rgb),0) 70%);animation:glowSweep .6s ease-out both}
   .card .ctl button,.card .gtiles button,.card .lbl.steps button,.card .lbl.chips button,.card .seg button,.card .rail em{transition:background .15s,color .15s,transform .12s}
   .card .ctl button:active,.card .gtiles button:active,.card .lbl.steps button:active,.card .lbl.chips button:active,.card .seg button:active,.card .rail em:active{transform:scale(.9)}
 
   /* segmented page filters: a highlight slides behind the active button (afterRender places it) */
   .seg.pseg{position:relative}
   .seg.pseg>button{position:relative;z-index:1}
-  .seg.pseg>button.on{background:transparent;color:#1d1d1f;border-color:transparent}
-  .seg.pseg>i.hl{position:absolute;left:0;top:0;border-radius:999px;background:rgba(255,255,255,.9);opacity:0;transition:left .3s var(--ease),top .3s var(--ease),width .3s var(--ease),opacity .2s;pointer-events:none;z-index:0}
+  .seg.pseg>button.on{background:transparent;color:var(--hc-ink-inverse);border-color:transparent}
+  .seg.pseg>i.hl{position:absolute;left:0;top:0;border-radius:999px;background:var(--hc-accent);opacity:0;transition:left .3s var(--ease),top .3s var(--ease),width .3s var(--ease),opacity .2s;pointer-events:none;z-index:0}
 
   /* phone tabs: the active one grows and reveals its label instead of snapping */
   @media (max-width:900px){
@@ -142,7 +159,7 @@ export const motionStyles = `
 
   /* loading: a shimmer in the shape of the content; sparklines draw themselves */
   .skel{display:flex;flex-direction:column;gap:6px;margin-top:12px}
-  .skel i{display:block;height:42px;border-radius:var(--r-sm);background:linear-gradient(90deg,rgba(255,255,255,.07) 25%,rgba(255,255,255,.16) 50%,rgba(255,255,255,.07) 75%);background-size:200% 100%;animation:shimmer 1.4s ease-in-out infinite}
+  .skel i{display:block;height:42px;border-radius:var(--r-sm);background:linear-gradient(90deg,rgba(var(--hc-ink-rgb),.07) 25%,rgba(var(--hc-ink-rgb),.16) 50%,rgba(var(--hc-ink-rgb),.07) 75%);background-size:200% 100%;animation:shimmer 1.4s ease-in-out infinite}
   .skel i.tl{height:70px}
   .skel i.short{width:55%}
   .spk polyline.draw{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .9s var(--ease) both}

@@ -1,0 +1,184 @@
+// Settings per person. What belongs to the house (connections, modes, the situation, template cards, the name of the home)
+// is stored once, in Home Assistant's system store: everyone reads it, only an admin can write it. What a person sees and
+// arranges (theme, pages, cards, the start page) is theirs: in their own user store, which only they can read.
+// An admin can open someone else's dashboard (the person switch in the editor) and change it; that is kept in the system
+// store too, as that person's profile, because nobody can write into someone else's user store. On their device the two
+// meet per setting: whichever was changed last wins (each part keeps when each of its keys changed, in `_at`).
+// Home Assistant before 2025.12 has no system store: then everything stays in the user store, as before.
+import { t } from "./i18n.js";
+
+/** settings of the house: one value for everyone, changed by an admin */
+const HOUSE = new Set(["title", "setupDone", "importedAt", "templates", "modes", "situations", "situationEntity", "nightDim", "leavingArm", "leavingDoor", "leavingHide",
+  "media", "music", "photos", "outUv", "outAqi"]);
+/** inside "home": the connections and the doorbell are the house's, the rest of the start page is personal */
+const HOUSE_HOME = new Set(["energy", "calendars", "waste", "doorbell", "birthdays"]);
+/** groups of the settings page that only an admin sees (the whole Connections section too) */
+export const HOUSE_GROUPS = new Set(["Situatie", "Modi", "Deurbel / camera-popup", "Templatekaarten", "Instellingenbestand", "Opnieuw beginnen"]);
+export const HOUSE_TABS = new Set(["conn"]);
+/** is this setting (a path of keys) the house's? */
+export const isHouse = path => HOUSE.has(path[0]) || (path[0] === "home" && HOUSE_HOME.has(path[1]));
+
+const isObj = v => v && typeof v === "object" && !Array.isArray(v);
+const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const strip = o => { if (!isObj(o)) return o; const { _at, ...rest } = o; return rest; };   // eslint-disable-line no-unused-vars
+
+/** the settings in two: { house, mine } */
+export function splitConfig(u) {
+  const house = {}, mine = {};
+  for (const [k, v] of Object.entries(strip(u) || {})) {
+    if (k === "home" && isObj(v)) {
+      for (const [h, x] of Object.entries(v)) (HOUSE_HOME.has(h) ? (house.home ||= {}) : (mine.home ||= {}))[h] = x;
+    } else (HOUSE.has(k) ? house : mine)[k] = v;
+  }
+  return { house, mine };
+}
+/** house and personal settings back into one */
+function combine(house, mine) {
+  const h = splitConfig(house || {}).house, m = splitConfig(mine || {}).mine;   // each only gives what is its own
+  const out = { ...m, ...h };
+  if (m.home || h.home) out.home = { ...(m.home || {}), ...(h.home || {}) };
+  return out;
+}
+/* ---------- change times per setting: { _at: { '["pages","kitchen","title"]': time, … } } ---------- */
+const pkey = path => JSON.stringify(path);
+const ppath = k => k.startsWith("[") ? JSON.parse(k) : [k];   // a stamp from before 3.2 beta 10: a whole top-level key
+const getAt = (o, path) => path.reduce((x, k) => (isObj(x) ? x[k] : undefined), o);
+/** a copy of o with the value at path set (undefined: removed, and parents left empty go too) */
+function setAt(o, path, v) {
+  const [k, ...rest] = path, out = { ...(isObj(o) ? o : {}) };
+  if (!rest.length) { if (v === undefined) delete out[k]; else out[k] = structuredClone(v); return out; }
+  const sub = setAt(out[k], rest, v);
+  if (isObj(sub) && !Object.keys(sub).length && v === undefined) delete out[k]; else out[k] = sub;
+  return out;
+}
+/** the settings that differ between a and b, down to the leaves (a list counts as one value) */
+function leaves(a, b, path = [], out = []) {
+  if (isObj(a) && isObj(b)) { for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) leaves(a[k], b[k], [...path, k], out); return out; }
+  if (isObj(a) && b === undefined || a === undefined && isObj(b)) { const o = isObj(a) ? a : b; for (const k of Object.keys(o)) leaves(a?.[k], b?.[k], [...path, k], out); return out; }
+  if (!same(a, b)) out.push(path);
+  return out;
+}
+/** two personal parts into one: every setting that was changed in either is replayed in time order, so per setting the
+ *  last change wins (an admin's for this person, or their own); what has no time yet comes from a, then b */
+function newest(a, b) {
+  let out = { ...strip(b || {}), ...strip(a || {}) };
+  const at = {}, list = [];
+  for (const [src, o] of [[a, a?._at], [b, b?._at]]) for (const [k, ts] of Object.entries(o || {})) list.push([ts, k, src]);
+  list.sort((x, y) => x[0] - y[0]);
+  for (const [ts, k, src] of list) { const path = ppath(k); out = setAt(out, path, getAt(src, path)); at[k] = Math.max(at[k] || 0, ts); }
+  return { ...out, _at: at };
+}
+/** the new personal part, with the time of every setting that changed (also one that went: that must win from an older value) */
+function stamp(prev, next) {
+  const at = { ...(prev?._at || {}) }, now = Date.now(), p = splitConfig(prev || {}).mine;   // the house's keys of an older store don't count
+  for (const path of leaves(next, p)) at[pkey(path)] = now;
+  const keys = Object.keys(at); if (keys.length > 3000) keys.sort((x, y) => at[x] - at[y]).slice(0, keys.length - 3000).forEach(k => delete at[k]);   // never endless
+  return { ...next, _at: at };
+}
+/** an admin's own store keeps a copy of the house's settings too: an older HaCasa only reads that one (this version ignores it) */
+const withHouse = own => { if (!S.admin || !S.house) return own; const h = splitConfig(S.house).house; return { ...own, ...h, ...(own.home || h.home ? { home: { ...(own.home || {}), ...(h.home || {}) } } : {}) }; };
+/** settings put into a personal part, each stamped now (apply to everyone) */
+function put(part, changes) {
+  let out = { ...(part || {}) }; const at = { ...(part?._at || {}) }, now = Date.now();
+  for (const { path, to } of changes) { out = setAt(out, path, to); at[pkey(path)] = now; }
+  return { ...out, _at: at };
+}
+
+/* ---------- the state: whose settings are shown, and what was read ---------- */
+const S = { sys: null, house: null, users: {}, own: null, view: null, me: null, admin: false };
+/** whose dashboard the panel shows: null = your own (only an admin can pick someone else) */
+export const viewing = () => S.view;
+export const profilesOn = () => S.sys === true && (!!S.house || S.admin);
+export const isAdmin = () => S.admin;
+export function setView(id) { S.view = id && id !== S.me ? id : null; }
+
+/** read the settings of whoever is shown. Throws when Home Assistant could not be asked (see loadUserConfig) */
+export async function loadProfile(hass, key, readOwn) {
+  S.me = hass.user?.id || null; S.admin = !!hass.user?.is_admin;
+  S.own = await readOwn();
+  if (S.sys !== false) {
+    try {
+      const [h, u] = await Promise.all([hass.callWS({ type: "frontend/get_system_data", key }), hass.callWS({ type: "frontend/get_system_data", key: key + "_users" })]);
+      S.sys = true; S.house = h?.value || null; S.users = isObj(u?.value) ? u.value : {};
+    } catch (e) {
+      if (e?.code === "unknown_command" || /unknown command/i.test(e?.message || "")) S.sys = false;   // Home Assistant before 2025.12
+      else throw e;
+    }
+  }
+  if (!S.sys) return S.own ? strip(S.own) : null;
+  if (!S.house) {
+    // the first time after the update: an admin's settings become the house's (theirs stay theirs); until then, as before
+    if (!S.admin || !S.own) return S.own ? strip(S.own) : null;
+    S.house = splitConfig(S.own).house;
+    await hass.callWS({ type: "frontend/set_system_data", key, value: S.house });
+    console.info("[hacasa-nova] house settings moved to the shared store");
+  }
+  if (!S.house) return null;   // an admin, nothing stored anywhere yet: the setup
+  if (S.view) return combine(S.house, S.users[S.view]);
+  return combine(S.house, newest(S.users[S.me], S.own));
+}
+/** what was stored for the person shown, as the panel holds it (house and personal together) */
+export const loadedPersonal = () => S.view ? S.users[S.view] : newest(S.users[S.me], S.own);
+
+/** store settings: the house's part (an admin only), the personal part for whoever is shown.
+ *  Returns "own" when it went into your own user store (keep history then), "other" or "legacy" */
+export async function saveProfile(hass, key, value, writeOwn) {
+  if (!S.sys || (!S.house && !S.admin)) { await writeOwn(value); return "legacy"; }   // an admin's first save starts the shared store
+  const { house, mine } = value ? splitConfig(value) : { house: {}, mine: {} };
+  let dropped = false;
+  if (!S.house || !same(house, splitConfig(S.house).house)) {
+    if (S.admin) { const hv = value ? house : null; await hass.callWS({ type: "frontend/set_system_data", key, value: hv }); S.house = hv; }
+    else dropped = true;
+  }
+  if (S.view) {
+    const fresh = (await hass.callWS({ type: "frontend/get_system_data", key: key + "_users" }))?.value;   // someone may have saved another person since
+    const users = { ...(isObj(fresh) ? fresh : {}) };
+    users[S.view] = stamp(users[S.view], mine);
+    await hass.callWS({ type: "frontend/set_system_data", key: key + "_users", value: users }); S.users = users;
+    return "other";
+  }
+  const own = stamp(newest(S.users[S.me], S.own), mine);
+  await writeOwn(value ? withHouse(own) : own); S.own = own;
+  if (dropped) console.info("[hacasa-nova] settings of the house were not saved: only an admin can change those");
+  return "own";
+}
+/** the changes of one editing session (paths and new values) also for everyone else: only the personal ones (the house's
+ *  are shared already), and only these; the rest of each person's dashboard stays theirs */
+export async function applyToAll(hass, key, changes, writeOwn) {
+  const mine = changes.filter(c => !isHouse(c.path));
+  if (!mine.length) return 0;
+  const list = await people(hass), fresh = (await hass.callWS({ type: "frontend/get_system_data", key: key + "_users" }))?.value;
+  const users = { ...(isObj(fresh) ? fresh : {}) }, shown = S.view || S.me;
+  let n = 0;
+  for (const u of list) {
+    if (u.id === shown) continue;   // saved just now
+    if (u.id === S.me) { const own = put(newest(S.users[S.me], S.own), mine); await writeOwn(withHouse(own)); S.own = own; n++; continue; }
+    users[u.id] = put(users[u.id], mine); n++;
+  }
+  await hass.callWS({ type: "frontend/set_system_data", key: key + "_users", value: users }); S.users = users;
+  return n;
+}
+export const personalChanges = list => list.filter(c => !isHouse(c.path));
+/** is there anyone else to apply changes to? */
+export const othersExist = () => (PEOPLE || []).length > 1;
+/** someone's profile as a copy of yours (the person switch: "start from my dashboard") */
+export async function copyMineTo(hass, key, id) {
+  const fresh = (await hass.callWS({ type: "frontend/get_system_data", key: key + "_users" }))?.value;
+  const users = { ...(isObj(fresh) ? fresh : {}) };
+  users[id] = stamp(users[id], splitConfig(newest(S.users[S.me], S.own)).mine);
+  await hass.callWS({ type: "frontend/set_system_data", key: key + "_users", value: users }); S.users = users;
+}
+/** has an admin set anything up for this person yet? */
+export const hasProfile = id => Object.keys(strip(S.users[id] || {})).length > 0;
+
+/** the people to pick from (admin only): active, not Home Assistant's own system users */
+let PEOPLE = null;
+export async function people(hass) {
+  if (PEOPLE) return PEOPLE;
+  try {
+    const list = await hass.callWS({ type: "config/auth/list" });
+    PEOPLE = (list || []).filter(u => !u.system_generated && u.is_active !== false).map(u => ({ id: u.id, name: u.name || t("Naamloos"), admin: !!u.is_admin }))
+      .sort((a, b) => (b.id === S.me) - (a.id === S.me) || a.name.localeCompare(b.name));
+  } catch { PEOPLE = []; }
+  return PEOPLE;
+}

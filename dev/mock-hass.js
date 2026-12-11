@@ -1,6 +1,10 @@
 // A fake `hass` object for developing the panel outside Home Assistant.
 // A generic demo home: nine areas on three floors, five persons and a plausible set of devices per room.
-// Add ?lang=nl to the page URL to see the Dutch UI.
+// Add ?lang=nl to the page URL to see the Dutch UI; ?lib adds a Jellyfin library (JellyHA, Radarr, Sonarr: mock-jellyfin.js).
+import { addJellyfin, jellyWS, jellyService, jellyApi } from "./mock-jellyfin.js";
+import { addPhotos, photoWS } from "./mock-photos.js";
+import { LIB_ON } from "./mock-jellyfin.js";
+const MOCK_USERS = [{ id: "u1", name: "Alex", is_admin: true }, { id: "u2", name: "Wall tablet", is_admin: false }, { id: "u3", name: "Sam", is_admin: false }];
 const now = () => new Date().toISOString();
 const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
 
@@ -38,7 +42,13 @@ export function makeHass(onChange) {
   add("media_player.sony_kd_55x85l", null, "playing", { friendly_name: "SONY KD-55X85L", app_name: "Prime Video", media_series_title: "The Boys", media_title: "S4 E3 · We'll Keep the Red Flag Flying Here", entity_picture: "/images/rooms/livingroom.png" }, { device: dS3 });
   add("media_player.speaker", "living_room", "playing", { friendly_name: "Speaker", media_title: "B2b", media_artist: "Charli xcx", media_album_name: "Brat", app_name: "Spotify", media_content_type: "music", volume_level: .35, entity_picture: "http://192.168.1.6:8095/imageproxy/mock?size=512", entity_picture_local: "/images/rooms/lounge.png", media_duration: 178, media_position: 72, media_position_updated_at: now(), supported_features: 524288 + 4096 + 4 + 32768 + 262144 + 2, shuffle: false, repeat: "off", group_members: ["media_player.speaker"], active_queue: "mock_speaker" }, { reg: { platform: "music_assistant", config_entry_id: "mock_ma" } });
   add("media_player.kitchen_speaker", "kitchen", "idle", { friendly_name: "Kitchen speaker", volume_level: .2, supported_features: 524288 }, { reg: { platform: "music_assistant", config_entry_id: "mock_ma" } });
+  addJellyfin(add); addPhotos(add);
   add("media_player.bedroom_speaker", "bedroom", "idle", { friendly_name: "Bedroom speaker", volume_level: .25, supported_features: 524288 }, { reg: { platform: "music_assistant", config_entry_id: "mock_ma" } });
+  if (LIB_ON) {   // ?lib: the music page with a cover that loads and a few more speakers
+    states["media_player.speaker"].attributes.entity_picture = "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#ff8a5b'/><stop offset='.55' stop-color='#d9476b'/><stop offset='1' stop-color='#3a2a6b'/></linearGradient></defs><rect width='300' height='300' fill='url(#g)'/><circle cx='198' cy='108' r='50' fill='#ffd38a'/><rect y='192' width='300' height='108' fill='rgba(30,20,70,.55)'/></svg>");
+    add("media_player.office_speaker", null, "idle", { friendly_name: "Office", volume_level: .3, supported_features: 524288 }, { reg: { platform: "music_assistant", config_entry_id: "mock_ma" } });
+    add("media_player.garden_speaker", null, "off", { friendly_name: "Garden", supported_features: 524288 }, { reg: { platform: "music_assistant", config_entry_id: "mock_ma" } });
+  }
   add("cover.blind_living_room", "living_room", "open", { friendly_name: "Blind", current_position: 100 });
   const dWin = dev("dev_window", "living_room");
   add("binary_sensor.living_room_living_room_window", "living_room", "off", { friendly_name: "Living room window", device_class: "window" }, { changed: ago(720), device: dWin });
@@ -194,8 +204,18 @@ export function makeHass(onChange) {
   const notifSubs = [];
   const notifications = [{ notification_id: "update_available", title: "Update available", message: "Home Assistant 2026.10.1 is available.", created_at: ago(40) }];
   const lang = new URLSearchParams(location.search).get("lang") || "en";
+  // uploads into "My media" (the photo picker): kept per folder for this page load; a folder that doesn't exist yet appears with its first file
+  const MOCK_UP = {};
   const hass = {
-    user: { id: "u1", name: "Alex", is_admin: true },
+    user: MOCK_USERS.find(u => u.id === localStorage.getItem("mock:user")) || MOCK_USERS[0],
+    fetchWithAuth: async (url, opts = {}) => {
+      if (url !== "/api/media_source/local_source/upload") return { ok: false, status: 404, json: async () => ({}) };
+      const id = String(opts.body.get("media_content_id")), f = opts.body.get("file"), base = "media-source://media_source/local";
+      const path = id === base + "/." ? "." : id.slice(base.length + 1);
+      await new Promise(r => setTimeout(r, 350));
+      (MOCK_UP[path] = MOCK_UP[path] || []).push(path === "." ? f.name : `${path}/${f.name}`);
+      return { ok: true, status: 200, json: async () => ({ media_content_id: `${id.replace(/\/\.$/, "")}/${f.name}` }) };
+    },
     areas, devices, entities, states, floors, language: lang,
     locale: { language: lang, time_format: new URLSearchParams(location.search).get("time") || "language" },  // ?time=12 | 24 | language | system
     connection: { subscribeMessage(cb, msg) { console.log("[mock] subscribe", msg.type);
@@ -212,6 +232,7 @@ export function makeHass(onChange) {
       setTimeout(() => cb({ result: msg.template.includes("weather") ? "Partly cloudy" : "example" }), 30); return Promise.resolve(() => {}); } notifSubs.push(cb); setTimeout(() => cb({ type: "current", notifications: Object.fromEntries(notifications.map(n => [n.notification_id, n])) }), 50); return () => {}; } },   // like HA: the full set once, then only changes
     callService(domain, service, data) {
       console.log("[mock] callService", domain, service, data);
+      jellyService(domain, service, data);
       if (domain === "todo" && service === "add_item") { todoItems.push({ uid: String(Date.now()), summary: data.item, status: "needs_action" }); bumpTodo(); }
       if (domain === "todo" && service === "update_item") { const it = todoItems.find(x => x.uid === data.item || x.summary === data.item); if (it) it.status = data.status; bumpTodo(); }
       if (domain === "todo" && service === "remove_completed_items") { for (let i = todoItems.length - 1; i >= 0; i--) if (todoItems[i].status === "completed") todoItems.splice(i, 1); bumpTodo(); }
@@ -242,15 +263,23 @@ export function makeHass(onChange) {
         if (domain === "timer" && service === "pause") set("paused", { remaining: "0:03:00" });
         if (domain === "timer" && service === "cancel") set("idle");
         if (domain === "timer" && service === "change") set("active", { finishes_at: new Date(new Date(s.attributes.finishes_at).getTime() + 300000).toISOString() });
-        if (domain === "media_player" && service === "join") set(s.state, { group_members: [id, ...data.group_members] });
+        if (domain === "media_player" && service === "join") { const g = [...new Set([...(s.attributes.group_members?.length ? s.attributes.group_members : [id]), ...data.group_members])];
+          g.forEach(m => { if (states[m]) states[m] = { ...states[m], attributes: { ...states[m].attributes, group_members: g } }; }); }
+        if (domain === "media_player" && service === "unjoin") Object.keys(states).filter(k => states[k].attributes?.group_members?.includes(id)).forEach(k => {
+          const a = states[k].attributes, g = k === id ? [id] : a.group_members.filter(m => m !== id); states[k] = { ...states[k], attributes: { ...a, group_members: g } }; });
+        if (domain === "music_assistant" && service === "transfer_queue" && states[data.source_player]) { const src = states[data.source_player].attributes, keys = ["media_title", "media_artist", "media_album_name", "media_duration", "media_position", "entity_picture", "media_content_type", "active_queue", "shuffle", "repeat"];
+          set("playing", { ...Object.fromEntries(keys.filter(k => src[k] != null).map(k => [k, src[k]])), media_position_updated_at: now(), supported_features: src.supported_features });
+          states[data.source_player] = { ...states[data.source_player], state: "idle", attributes: Object.fromEntries(Object.entries(src).filter(([k]) => !keys.includes(k))) }; }
         if (service.startsWith("alarm_")) console.log("[mock] alarm code", data.code), set({ alarm_disarm: "disarmed", alarm_arm_home: "armed_home", alarm_arm_away: "armed_away", alarm_arm_night: "armed_night" }[service]);
       }
       hass.states = { ...states };
       onChange(hass);
       return Promise.resolve();
     },
+    callApi(method, path) { const r = jellyApi(method, path); return r || Promise.reject({ status_code: 404, body: { message: "Not found" } }); },
     callWS(msg) {
       console.log("[mock] callWS", msg);
+      const jf = jellyWS(msg) || photoWS(msg, () => hass.callWS({ ...msg, _base: true })); if (jf) return jf;
       if (msg.type === "assist_pipeline/pipeline/list") return Promise.resolve({ pipelines: [{ id: "p1", name: "Home Assistant", language: "en" }, { id: "p2", name: "OpenAI", language: "en" }], preferred_pipeline: "p1" });
       if (msg.type === "todo/item/list") return Promise.resolve({ items: todoItems.map(x => ({ ...x })) });
       if (msg.type === "call_service" && msg.domain === "calendar") { const t = new Date(), at = (d, h, m = 0) => { const x = new Date(t); x.setDate(x.getDate() + d); x.setHours(h, m, 0, 0); return x.toISOString(); }, day = d => { const x = new Date(t); x.setDate(x.getDate() + d); return x.toISOString().slice(0, 10); };
@@ -310,6 +339,8 @@ export function makeHass(onChange) {
             const U = window.__unfav = window.__unfav || new Set(), F = window.__fav = window.__fav || new Set(), k = String(x.library_item_id || String(x.item).split("/").pop());
             if (c.endsWith("add_item")) { U.delete(k); F.add(k); } else { U.add(k); F.delete(k); } }
           if (c === "music/favorites/add_item" || c === "music/favorites/remove_item") return Promise.resolve({ response: { response: null } });
+          if (c === "music/albums/album_tracks") { const n = +x.item_id || 1, songs = ["Opening", "Harbour Lights", "Static Bloom", "Long Drive", "Glass Rain", "Night Bus", "Afterword", "B2b", "Low Sun"];
+            return Promise.resolve({ response: { response: songs.slice(0, 6 + n % 4).map((nm, k) => ({ uri: `library://track/${n * 10 + k}`, name: nm, track_number: k + 1, duration: 150 + (k * 47 + n * 13) % 160, artists: [{ name: k === 4 ? "Guest Artist" : "" }].filter(a => a.name), favorite: k === 1 })) } }); }
           if (c === "player_queues/get") return Promise.resolve({ response: { response: { queue_id: x.queue_id, current_index: 12 } } });
           if (c === "player_queues/items") return Promise.resolve({ response: { response: Array.from({ length: x.limit }, (_, k) => ({ queue_item_id: "q" + (x.offset - 10 + k), image: { proxy_id: "px" + (x.offset - 10 + k) } })) } });
           if (c === "music/playlists/library_items") return Promise.resolve({ response: { response: [{ item_id: "1", uri: "library://playlist/1", name: "Sunday Morning", is_editable: false }, { item_id: "2", uri: "library://playlist/2", name: "Focus", is_editable: false }, { item_id: "3", uri: "library://playlist/3", name: "Dinner", is_editable: true }, ...Object.keys(M).filter(k => k > 3).map(k => ({ item_id: k, uri: `library://playlist/${k}`, name: M[k].name, is_editable: true }))] } });
@@ -338,10 +369,17 @@ export function makeHass(onChange) {
         if (id === "media-source://") return Promise.resolve({ title: "Media", media_content_id: id, can_expand: true, children: [{ title: "My media", media_class: "app", media_content_id: "media-source://media_source", can_expand: true }, { title: "Camera", media_class: "app", media_content_id: "media-source://camera", can_expand: true }] });
         if (id === "media-source://camera") return Promise.resolve({ title: "Camera", media_content_id: id, children: [] });
         const path = id === "media-source://media_source" ? "." : id.slice(MS.length + 1) || ".";
-        return Promise.resolve({ title: path === "." ? "media" : path.split("/").pop(), media_content_id: id, can_expand: true, children: tree[path] || [] });
+        const made = Object.keys(MOCK_UP).filter(k => k !== "." && (k.includes("/") ? k.slice(0, k.lastIndexOf("/")) : ".") === path && !(tree[path] || []).some(x => x.media_content_id === `${MS}/${k}`)).map(k => dir(k.split("/").pop(), k));
+        return Promise.resolve({ title: path === "." ? "media" : path.split("/").pop(), media_content_id: id, can_expand: true, children: [...(tree[path] || []), ...made, ...(MOCK_UP[path] || []).map(x => pic(x))] });
       }
-      if (msg.type === "frontend/get_user_data") return Promise.resolve({ value: JSON.parse(localStorage.getItem("mock:" + msg.key) || "null") });
-      if (msg.type === "frontend/set_user_data") { localStorage.setItem("mock:" + msg.key, JSON.stringify(msg.value)); if (msg.key === "core") hass.userData = msg.value; return Promise.resolve({}); }
+      // settings per person: localStorage "mock:user" = "u2" logs in as someone else (u1 keeps the old keys); "mock:nosys" = HA before 2025.12
+      const uk = k => (hass.user.id === "u1" ? "mock:" : "mock:" + hass.user.id + ":") + k;
+      if (msg.type === "frontend/get_user_data") return Promise.resolve({ value: JSON.parse(localStorage.getItem(uk(msg.key)) || "null") });
+      if (msg.type === "frontend/set_user_data") { localStorage.setItem(uk(msg.key), JSON.stringify(msg.value)); if (msg.key === "core") hass.userData = msg.value; return Promise.resolve({}); }
+      if (msg.type.endsWith("_system_data") && localStorage.getItem("mock:nosys")) return Promise.reject({ code: "unknown_command", message: "Unknown command." });
+      if (msg.type === "frontend/get_system_data") return Promise.resolve({ value: JSON.parse(localStorage.getItem("mock:sys:" + msg.key) || "null") });
+      if (msg.type === "frontend/set_system_data") { if (!hass.user.is_admin) return Promise.reject({ code: "unauthorized", message: "Unauthorized" }); localStorage.setItem("mock:sys:" + msg.key, JSON.stringify(msg.value)); return Promise.resolve({}); }
+      if (msg.type === "config/auth/list") return hass.user.is_admin ? Promise.resolve(MOCK_USERS.map(u => ({ ...u, is_active: true, system_generated: false }))).then(l => [...l, { id: "sys", name: "Supervisor", system_generated: true, is_active: true }]) : Promise.reject({ code: "unauthorized" });
       return Promise.resolve({ response: {} });
     },
   };

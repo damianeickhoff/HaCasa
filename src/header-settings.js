@@ -31,8 +31,8 @@ export const headerSettingsStyles = `
   .header-sensor-settings .header-sensor{margin:0;min-width:0}
   .header-sensor-settings .header-sensor+.header-sensor{padding-top:14px;border-top:1px solid var(--line)}
   .header-sensor-settings .header-sensor-actions{display:flex;justify-content:flex-end;margin:10px 0 0}
-  .header-sensor-settings .header-sensor-remove,.header-sensor-settings .header-sensor-add{appearance:none;min-height:40px;max-width:100%;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r-sm);background:rgba(255,255,255,.08);color:var(--fg-2);font:inherit;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;line-height:1.4;cursor:pointer}
+  .header-sensor-settings .header-sensor-remove,.header-sensor-settings .header-sensor-add{appearance:none;min-height:40px;max-width:100%;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--hc-fill-2);color:var(--fg-2);font:inherit;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;line-height:1.4;cursor:pointer}
   .header-sensor-settings .header-sensor-add{width:100%;border-style:dashed;border-color:var(--line-on);background:none}
-  .header-sensor-settings .header-sensor-remove:hover,.header-sensor-settings .header-sensor-add:hover{background:rgba(255,255,255,.14);color:var(--fg)}
+  .header-sensor-settings .header-sensor-remove:hover,.header-sensor-settings .header-sensor-add:hover{background:var(--hc-fill-5);color:var(--fg)}
   .header-sensor-settings button:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
 `;

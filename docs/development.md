@@ -74,11 +74,68 @@ src/
   extras*.js    keypad, idle screen, history, statistics, calendar
   i18n.js       t(), the language list and fallbacks (the Dutch text is the key)
   lang/         one file per language (en.js, de.js, …), found by build.mjs
-  styles.js     all CSS
+  styles.js     all CSS; the theme tokens (--hc-*) at the top
+  tokens.js     the tokens computed from the ink colour, and the list of surfaces that re-declare them
+  parts.js      the stable part names for themes (class → part, applied after every render)
 icons/          SVG icons, drawn by dev/make-icons.mjs, inlined by build.mjs
 dist/           the built file Home Assistant loads (committed with each release, for the Marketplace and HACS)
 docs/           this site (MkDocs Material)
 ```
+
+## Styling
+
+Nova is themeable: a theme sets the `--hc-*` custom properties, and everything restyles with it. So no colour, corner radius, glass blur or shadow is written as a literal value. They are the tokens from the top of `src/styles.js` (`:host`) and `src/tokens.js`:
+
+| For | Use |
+|---|---|
+| Text | `var(--hc-ink)`, `--hc-ink-2` (secondary), `--hc-ink-3` (muted), `--hc-ink-4` (faint) |
+| Fills on glass: hover, buttons, rows, chips | `var(--hc-fill-1)` … `--hc-fill-8` (light to strong), `--hc-track` / `--hc-track-on` for bars and sliders, `--hc-progress` |
+| Lines | `var(--hc-line)`, `--hc-line-soft`, `--hc-line-on` |
+| Selected | `var(--hc-accent)` with text `var(--hc-on-accent)`; the softer active room or tab pill is `var(--hc-accent-soft)`. In Classic the selected look is `var(--k-sel)` / `var(--k-on-sel)`, which follow a theme accent |
+| Cards | `var(--hc-surface)`, lit `var(--hc-lit)`; a lit card with a coloured bulb mixes `--hc-lit-follow` of the bulb (`--bulb`, set by `cards.js`) over `--hc-lit-tinted` |
+| Status | `var(--hc-warn)`, `--hc-alert`, `--hc-ok`, `--hc-open`, `--hc-heat`; softer versions with `color-mix(in srgb, var(--hc-alert) 35%, transparent)` or, for pale text, `color-mix(in srgb, var(--hc-alert) 30%, white)` |
+| Dark wells, scrims, panes | `rgba(var(--hc-shade-rgb), .3)`, `rgba(var(--hc-pane-rgb), .6)`, `rgba(var(--hc-pane-2-rgb), .8)` |
+| A grey that reads on light and dark surfaces | `rgba(var(--hc-neutral-rgb), .12)` |
+| Shadows | `var(--hc-shadow)`, `--hc-shadow-float`, `--hc-shadow-modal`, `--hc-highlight`, or your own geometry with `rgba(var(--hc-shadow-rgb), calc(.3 * var(--hc-shadow-k)))` |
+| Corners | `var(--hc-radius-sm)` 6 · `--hc-radius` 8 · `-md` 10 · `-lg` 12 · `-xl` 14 · `-2xl` 22, or an offset such as `calc(var(--hc-radius) + 8px)`; pills stay `999px`, circles `50%` |
+| Glass blur | `blur(var(--hc-blur))`, `blur(var(--hc-blur-strong))` |
+| Font | `var(--hc-font)` |
+| Settings and the studio | `var(--hc-ui-accent)`, `--hc-ui-accent-ink` (not themed) |
+
+Every surface (a card, pill, popup or pane; the list is `SURFACES` in `src/tokens.js`) re-declares the ink tokens. A theme that gives a surface its own ink only sets `--hc-ink-rgb` (and `--hc-ink-inverse-rgb`) on it, and every text, line and fill inside follows; that is how Classic makes its white cards. So `var(--hc-fill-3)` on a white Classic card is a dark fill. For an alpha that has no token, write `rgba(var(--hc-ink-rgb), .45)`. A literal `#fff` or `white` stays white everywhere, so it is only right for something that must be white on any theme, such as text on a photo; mark it `literal:`.
+
+Colours in JavaScript follow the same rule: put a token in the inline `style` (`style="background:var(--hc-fill-7)"`). An SVG presentation attribute such as `stroke="#fff"` can't take `var()`, so write `style="stroke:var(--hc-ink)"` instead.
+
+A value that really has to stay literal, such as a brand colour, a photo or camera gradient, or a weather illustration, gets a comment on the same line: `/* literal: Netflix brand red */` in CSS, `// literal: why` in JavaScript. Inside an HTML template, where a comment would show as text, put the value in a named constant and comment that.
+
+`npm run tokens:check` (also run by CI) counts the hard-coded colours, radii and blurs per file against `dev/token-baseline.json` and fails when a file gains one. A new file starts at zero. The baseline still holds the values that haven't moved to tokens yet. When you remove some, run `npm run tokens:update` to lower the baseline so they can't come back. `node dev/token-audit.mjs` gives the full inventory.
+
+### Parts
+
+Custom CSS in a theme shouldn't depend on Nova's class names, which change whenever the markup does. Instead, the main pieces carry stable part names in a `part` attribute, and those names are the public API. A theme targets them with `[part~="card"]` or `:host::part(card on)`. A Home Assistant theme or card-mod outside the panel can use `hacasa-nova::part(card)`.
+
+| Part | What | Extra names it can carry |
+|---|---|---|
+| `background` | the photo or backdrop behind everything | |
+| `topbar`, `logo`, `nav-link` | the top bar, its logo, the room links | `active` |
+| `eyebrow`, `greeting`, `subtitle`, `ticker` | the hero text: date line, title, subtitle, rotating news line | |
+| `pill` | the status pills under the title | `on` |
+| `weather-summary` | the weather in the hero | |
+| `card-row` | the row of cards | |
+| `card` | every card | state: `on`, `unavailable`, `colored` (a lamp with a colour), `heating`, `cooling`; kind: `light`, `climate`, `cover`, `media`, `camera`, `weather`, `fan`, `plug`, `group`, `people`, `security`, `todo`, `air`, `garden`, `timers`, `ev`, `sensor`, `graph` |
+| `card-icon`, `card-state`, `card-name`, `card-info` | the parts of a card | |
+| `overlay`, `popup`, `popup-title` | the dimmed layer behind a popup, the popup, its title | |
+| `menu`, `toast`, `banner`, `tab-bar` | menus, short messages, the status line at the bottom, the phone's tab bar | |
+
+`::part(card light on)` matches a light that is on. `on` means the card has something going on: a lamp is lit, someone is home, a timer runs.
+
+The names come from one table, `src/parts.js`, which maps Nova's classes to part names after every render. When you rename a class, update the table and leave the part name as it is. `npm run tokens:check` fails when the table points at a class that no longer exists in the CSS. A new piece of UI that a theme might want to style gets a row there.
+
+### Themes
+
+A user theme is one `.css` file ([Themes](themes.md)), kept in the config as `themeCss`. `src/themes.js` parses it, checks it (`themeCheck`: no `@import`, no `url()` other than `data:`, nothing script-like), and turns it into a constructable stylesheet. Every selector in it gets `:host(:not(#hc-theme))`, which has the weight of an id, so a theme beats Nova and Classic without `!important`. `applyTheme` runs after every render and keeps that sheet last in the adopted stylesheets. The studio preview swaps those sheets per device, so it has to come last again each time. The settings draft carries `themeCss`, so the preview shows a theme while it is being edited.
+
+A theme sets inputs, not the computed tokens: `--hc-accent-color`, `--hc-lit-color`, `--hc-lit-ink-rgb`, `--hc-surface`, `--hc-radius`, … (the list is `INPUTS` in `src/themes.js`). Nova and Classic read an input with their own value as the fallback, as in `--hc-accent: var(--hc-accent-color, …)`. With no theme, nothing changes. A new themeable value follows the same pattern: add the input with the current value as its fallback, put it in `INPUTS`, and add it to the table in `docs/themes.md`.
 
 ## Translations
 

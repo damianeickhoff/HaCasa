@@ -10,7 +10,7 @@ const INTERVAL = 10000;
 export class CamSnap extends LitElement {
   static properties = { src: { type: String }, stream: { type: String }, live: { type: Boolean }, interval: { type: Number }, _cur: { state: true }, _prev: { state: true }, _liveSrc: { state: true } };
   static styles = css`
-    :host{display:block;position:absolute;inset:0;overflow:hidden;background:rgba(0,0,0,.25)}
+    :host{display:block;position:absolute;inset:0;overflow:hidden;background:rgba(var(--hc-shade-rgb),.25)}
     img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
     img.old{animation:out .5s ease-out both}
     @keyframes out{to{opacity:0}}

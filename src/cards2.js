@@ -329,70 +329,72 @@ export const cards2Styles = `
   .card.people .lbl{text-transform:none;letter-spacing:0;font-size:12px;font-weight:500}
   /* security chips */
   .card .lbl.chips.secc{align-items:center}
-  .card .lbl.chips.secc span{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid var(--line);font-size:11px;font-weight:700;letter-spacing:0;line-height:1;color:var(--fg-2)}
+  .card .lbl.chips.secc span{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:999px;background:var(--hc-fill-4);border:1px solid var(--line);font-size:11px;font-weight:700;letter-spacing:0;line-height:1;color:var(--fg-2)}
   .card .lbl.chips.secc span img.ico{width:14px;height:14px;opacity:.85}
   .card .lbl.chips.secc span small{font-size:10px;opacity:.6;line-height:1;margin-left:-3px}
-  .card .lbl.chips.secc span.warn{background:rgba(242,122,92,.35);color:#ffd9cf;border-color:transparent}
-  .card.security.warn .c{color:#ffb8a6}
+  .card .lbl.chips.secc span.warn{background:color-mix(in srgb, var(--hc-alert) 35%, transparent);color:color-mix(in srgb, var(--hc-alert) 27%, white);border-color:transparent}
+  .card.security.warn .c{color:color-mix(in srgb, var(--hc-alert) 51%, white)}
   .popup .camgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:8px}
-  .popup .camt{position:relative;height:110px;border-radius:var(--r-sm);overflow:hidden;background:rgba(0,0,0,.3);cursor:pointer}
+  .popup .camt{position:relative;height:110px;border-radius:var(--r-sm);overflow:hidden;background:#24262a;cursor:pointer}   /* literal: dark base under a camera picture, like the camera card */
   .popup .camt hcn-cam-snap{position:absolute;inset:0}
-  .popup .camt b{position:absolute;left:10px;bottom:8px;font-size:12px;text-shadow:0 1px 4px rgba(0,0,0,.7)}
+  /* the name sits on the snapshot: white over a dark fade from the bottom, whatever the popup's ink (dark in Classic light) */
+  .popup .camt::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(14,15,17,.75),rgba(14,15,17,0) 60%);pointer-events:none}   /* literal: shade over a camera picture, not themed */
+  .popup .camt b{position:absolute;z-index:1;left:10px;bottom:8px;font-size:12px;color:white;text-shadow:0 1px 3px rgba(var(--hc-shadow-rgb),calc(.5 * var(--hc-shadow-k)))}   /* literal: text on a camera picture */
   /* to-do: check rows inside the card */
   .card.todo .tlist{white-space:normal;display:flex;flex-direction:column;gap:3px;margin-top:8px;overflow:hidden}
-  .card.todo .chk{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:600;color:#fff;min-width:0;padding:2px 0;cursor:pointer}
-  .card.todo .chk i{width:17px;height:17px;border-radius:5px;border:1.5px solid rgba(255,255,255,.5);display:grid;place-items:center;font-size:10px;font-style:normal;flex:none}
+  .card.todo .chk{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:600;color:var(--hc-ink);min-width:0;padding:2px 0;cursor:pointer}
+  .card.todo .chk i{width:17px;height:17px;border-radius:5px;border:1.5px solid rgba(var(--hc-ink-rgb),.5);display:grid;place-items:center;font-size:10px;font-style:normal;flex:none}
   .card.todo .chk.done{opacity:.45;text-decoration:line-through}
-  .card.todo .chk.done i{background:#fff;color:#1d1d1f;border-color:#fff}
+  .card.todo .chk.done i{background:var(--hc-ink);color:var(--hc-ink-inverse);border-color:var(--hc-ink)}
   .card.todo .chk span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .card.todo .muted{color:var(--fg-3);font-weight:500}
   .popup .tadd{display:flex;gap:6px;margin-top:6px}
-  .popup .tadd input{flex:1;border:0;border-radius:var(--r-sm);padding:12px 14px;background:rgba(0,0,0,.3);color:#fff;font:inherit;font-size:14px;outline:none}
-  .popup .tadd button{width:46px;border:1px solid var(--line);border-radius:var(--r-sm);background:rgba(255,255,255,.14);color:#fff;cursor:pointer;display:grid;place-items:center}
+  .popup .tadd input{flex:1;border:0;border-radius:var(--r-sm);padding:12px 14px;background:rgba(var(--hc-shade-rgb),.3);color:var(--hc-ink);font:inherit;font-size:14px;outline:none}
+  .popup .tadd button{width:46px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--hc-fill-5);color:var(--hc-ink);cursor:pointer;display:grid;place-items:center}
   .popup li s{opacity:.6}
   /* air quality: rating in the corner, four gauges at the bottom */
-  .card.air .c em{font-style:normal;padding:4px 9px;border-radius:999px;background:rgba(143,209,106,.25);color:#d8f3c7}
-  .card.air .c em.r1{background:rgba(242,182,58,.3);color:#ffe3a6}
-  .card.air .c em.r2{background:rgba(242,122,92,.35);color:#ffd9cf}
+  .card.air .c em{font-style:normal;padding:4px 9px;border-radius:999px;background:color-mix(in srgb, var(--hc-ok) 25%, transparent);color:color-mix(in srgb, var(--hc-ok) 35%, white)}
+  .card.air .c em.r1{background:color-mix(in srgb, var(--hc-warn) 30%, transparent);color:color-mix(in srgb, var(--hc-warn) 42%, white)}
+  .card.air .c em.r2{background:color-mix(in srgb, var(--hc-alert) 35%, transparent);color:color-mix(in srgb, var(--hc-alert) 27%, white)}
   .card.air .lbl.gauges{display:flex;gap:4px;height:auto;overflow:visible;text-transform:none;letter-spacing:0}
-  .card.air .lbl.gauges div{flex:1;min-width:0;text-align:center;padding:5px 2px 4px;border-radius:var(--r-sm);background:rgba(255,255,255,.08);box-shadow:inset 0 -3px 0 #8fd16a}
-  .card.air .lbl.gauges div.r1{box-shadow:inset 0 -3px 0 #f2b63a}
-  .card.air .lbl.gauges div.r2{box-shadow:inset 0 -3px 0 #f27a5c}
-  .card.air .lbl.gauges b{display:block;font-size:15px;font-weight:700;color:#fff;line-height:1.1}
+  .card.air .lbl.gauges div{flex:1;min-width:0;text-align:center;padding:5px 2px 4px;border-radius:var(--r-sm);background:var(--hc-fill-2);box-shadow:inset 0 -3px 0 var(--hc-ok)}
+  .card.air .lbl.gauges div.r1{box-shadow:inset 0 -3px 0 var(--hc-warn)}
+  .card.air .lbl.gauges div.r2{box-shadow:inset 0 -3px 0 var(--hc-alert)}
+  .card.air .lbl.gauges b{display:block;font-size:15px;font-weight:700;color:var(--hc-ink);line-height:1.1}
   .card.air .lbl.gauges small{font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--fg-3)}
   .card.air{padding-bottom:calc(var(--cp) + 8px)}
   .card.air .lbl.gauges{position:absolute;left:var(--cp);right:var(--cp);bottom:var(--cp)}
   /* EV: a ring on the right with the charge */
   .card.ev{padding-right:calc(var(--cp) + 70px);grid-template-areas:"i c" ". ." "s s" "n n" "l l" ". .";grid-template-rows:max-content 1fr max-content max-content max-content 1fr}
-  .card.ev .ring{position:absolute;right:var(--cp);top:50%;transform:translateY(-50%);width:62px;height:62px;border-radius:50%;background:conic-gradient(#fff calc(var(--soc) * 1%),rgba(255,255,255,.15) 0);display:grid;place-items:center}
+  .card.ev .ring{position:absolute;right:var(--cp);top:50%;transform:translateY(-50%);width:62px;height:62px;border-radius:50%;background:conic-gradient(var(--hc-ink) calc(var(--soc) * 1%),rgba(var(--hc-ink-rgb),.15) 0);display:grid;place-items:center}
   .card.ev .ring::before{content:"";position:absolute;inset:6px;border-radius:50%;background:rgba(40,44,50,.9)}
   .card.ev .ring b{position:relative;font-size:14px;font-weight:700;letter-spacing:-.3px}
   .card.ev .ring b small{font-size:9px;font-weight:600;opacity:.7}
   .card.ev .s.big em{font-style:normal;font-size:15px;font-weight:600;letter-spacing:0;color:var(--fg-2);margin-left:10px}
   .card.ev .meta{grid-area:l;font-size:13px;font-weight:500;color:var(--fg-3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .card.ev.on .ring{background:conic-gradient(#8fd16a calc(var(--soc) * 1%),rgba(255,255,255,.15) 0)}
+  .card.ev.on .ring{background:conic-gradient(var(--hc-ok) calc(var(--soc) * 1%),rgba(var(--hc-ink-rgb),.15) 0)}
   .card.ev .c{right:calc(var(--cp) + 70px)}
   .popup .form .chips button.more{opacity:.7;font-style:italic}
-  .popup .evbar{height:8px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden;margin-top:14px}
-  .popup .evbar i{display:block;height:100%;background:#fff;border-radius:4px}
+  .popup .evbar{height:8px;border-radius:4px;background:var(--hc-fill-5);overflow:hidden;margin-top:14px}
+  .popup .evbar i{display:block;height:100%;background:var(--hc-ink);border-radius:4px}
   /* timers */
   .card.timers .trows{white-space:normal;display:flex;flex-direction:column;gap:4px;margin-top:8px;overflow:hidden}
   .card.timers .trows div{display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:600;color:var(--fg-2);min-width:0}
   .card.timers .trows div span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .card.timers .trows div b{font-weight:700;color:#fff;font-variant-numeric:tabular-nums;flex:none}
+  .card.timers .trows div b{font-weight:700;color:var(--hc-ink);font-variant-numeric:tabular-nums;flex:none}
   .card.timers .trows div:not(.on) b{color:var(--fg-3);font-weight:600}
   .card.timers .lbl.chips span{font-size:10px;letter-spacing:1px;color:var(--fg-3);margin-left:4px;overflow:hidden;text-overflow:ellipsis}
   .popup .trows2{display:flex;flex-direction:column;gap:4px;margin-top:14px}
-  .popup .trow{display:grid;grid-template-columns:1fr max-content max-content;gap:12px;align-items:center;padding:12px 14px;border-radius:var(--r-sm);background:rgba(255,255,255,.08);border:1px solid var(--line);font-size:14px;font-weight:600}
-  .popup .trow.on{background:rgba(255,255,255,.2);border-color:var(--line-on)}
+  .popup .trow{display:grid;grid-template-columns:1fr max-content max-content;gap:12px;align-items:center;padding:12px 14px;border-radius:var(--r-sm);background:var(--hc-fill-2);border:1px solid var(--line);font-size:14px;font-weight:600}
+  .popup .trow.on{background:var(--hc-fill-6);border-color:var(--line-on)}
   .popup .trow .tn small{display:block;font-size:11px;font-weight:500;opacity:.65;margin-top:2px}
   .popup .trow .tv{font-size:20px;font-weight:700;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
   .popup .trow .tb{display:flex;gap:4px}
-  .popup .trow .tb button{min-width:36px;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:12px;font-weight:700;cursor:pointer;display:grid;place-items:center}
-  .popup .trow .tb button.on{background:rgba(255,255,255,.9);color:#1d1d1f}
+  .popup .trow .tb button{min-width:36px;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:999px;background:var(--hc-fill-4);color:var(--hc-ink);font:inherit;font-size:12px;font-weight:700;cursor:pointer;display:grid;place-items:center}
+  .popup .trow .tb button.on{background:var(--hc-accent);color:var(--hc-on-accent)}
   .popup .trow .tb button ha-icon{--mdc-icon-size:16px}
   /* solar bars in the accent colour */
-  .card.solar .lbl.bars i.sun{background:rgba(242,182,58,.35)}
+  .card.solar .lbl.bars i.sun{background:color-mix(in srgb, var(--hc-warn) 35%, transparent)}
   .card.solar .lbl.bars i.sun.on{background:var(--accent)}
   /* garden zone chips */
   .card.garden .lbl.chips button{max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

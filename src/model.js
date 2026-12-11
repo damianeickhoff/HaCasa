@@ -5,6 +5,8 @@ import { attentionVisible, batteryNeedsAttention } from "./attention.js";
 import { t, locale } from "./i18n.js";
 import { isWashDataState, washDataParts } from "./integrations/washdata.js";
 import { headerReadings } from "./header-sensors.js";
+import { sortRoomsActive, activeCount } from "./active.js";
+import { dyn } from "./dynamic.js";
 /** an area picture as HA stores it is its 512 px preview (/api/image/serve/<id>/512x512): stretched over a whole screen it is
  *  blurred and blocky, so the background takes the uploaded original from the same place (#194, coasting24) */
 const fullPic = u => u ? u.replace(/^(\/api\/image\/serve\/[^/]+\/)\d+x\d+$/, "$1original") : u;
@@ -170,6 +172,7 @@ export function buildRooms(hass, config) {
       motion: latest(ents.motion),
       motionOn: ents.motion.filter(e => !config.home?.bannerSensors || config.home.bannerSensors.includes(e.id)).some(e => isOn(e.state)),
       lightsOn: ents.lights.filter(e => isOn(e.state)).length,
+      active: activeCount(hass, ents),   // things on, for the dynamic order and the count in the top bar (active.js)
     };
   });
   const cfg = config.rooms;
@@ -189,6 +192,8 @@ export function buildRooms(hass, config) {
       .sort((a, b) => a.name.localeCompare(b.name, locale()));
     if (config.maxRooms) rooms = rooms.slice(0, config.maxRooms);
   }
+  // Settings → Top bar: rooms with the most things on first, the same number alphabetically (also over a fixed room list)
+  if (dyn({ config }, "activeRooms")) rooms = sortRoomsActive(rooms, locale());
   return rooms;
 }
 

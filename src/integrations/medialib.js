@@ -5,19 +5,23 @@
 //    runtime, rating, summary, poster, fanart, trailer, deep_link
 //  · JellyHA (the Jellyfin integration from HACS): its websocket command jellyha/get_latest_items, newest movies and episodes,
 //    with image addresses signed by Home Assistant (no mixed content on an https HA)
-//  · the core Plex integration, through media browsing
+//  · the core Plex integration, through media browsing (on a Plex player, else on a Chromecast: its browser has Plex in it)
+//  · the core Radarr and Sonarr integrations: what is coming, from their calendars (no pictures: a title borrows the poster
+//    of the same title in another source)
 // Which sources: Settings → Media → Media library (config.media.sensors); unset = all.
 // Everything library-specific lives in this file; the panel only lists MEDIA_PAGE among its pages (LIB_PAGES).
+import { thumbSrc, keepThumb } from "../thumbs.js";
 import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { keyed } from "lit/directives/keyed.js";
-import { t } from "../i18n.js";
+import { t, locale } from "../i18n.js";
 import { pressDir, ico } from "../cards.js";
+import { libRoom, libBg, libStyles } from "./libpage.js";
 
 /** file names as titles ("Pop_Around_the_Clock-Muse__Simulation_Theory-1164980229") read as words: underscores to spaces,
  *  a trailing id number dropped; titles that already have spaces stay as they are */
 export const niceTitle = v => { const s = String(v ?? ""); return /\s/.test(s) || !s.includes("_") ? s : s.replace(/-\d{6,}$/, "").replace(/_+/g, " ").replace(/\s+/g, " ").trim(); };
-const genresOf = x => String(x.genres || "").split(/\s*[,/|]\s*/).filter(Boolean);
+export const genresOf = x => String(x.genres || "").split(/\s*[,/|]\s*/).filter(Boolean);
 
 /** the titles of one sensor (defaults entry and entries without a title left out) */
 export function mediaItems(s) {
@@ -33,7 +37,18 @@ const pad = n => String(n).padStart(2, "0");
 const jhItem = x => { const ep = x.type === "Episode";
   return { title: niceTitle(ep ? x.series_name || x.name : x.name), played: !!x.is_played, number: ep && x.season != null && x.episode != null ? `S${pad(x.season)}E${pad(x.episode)}` : "", episode: ep ? niceTitle(x.name) : "",
     release: x.year, genres: (x.genres || []).join(", "), runtime: x.runtime_minutes, rating: x.community_rating != null && x.community_rating !== "" ? (+x.community_rating).toFixed(1) : "",
-    summary: x.description, poster: ep ? x.series_poster_url || x.poster_url : x.poster_url, fanart: x.backdrop_url, trailer: x.trailer_url, deep_link: x.jellyfin_url, jid: x.id, kind: x.type, fav: !!x.is_favorite, added: x.date_added || "" }; };
+    summary: x.description, poster: ep ? x.series_poster_url || x.poster_url : x.poster_url, fanart: x.backdrop_url, trailer: x.trailer_url, deep_link: x.jellyfin_url, jid: x.id, kind: x.type, fav: !!x.is_favorite, added: x.date_added || "",
+    // for the details view (libpage.js): the series an episode belongs to, age rating, critics, when it was last played
+    sid: ep ? x.series_id || "" : "", season: x.season, ep: x.episode, age: x.official_rating || "", critic: x.critic_rating ?? null, last: x.last_played_date || "", left: x.unplayed_count ?? null }; };
+export { jhItem, jhKey };
+/** after "watched" or "favourite" was changed in HaCasa: the same change in the kept lists, so the page shows it at once
+ *  (JellyHA's own lists catch up at its next library update) */
+export function jhPatch(p, jid, raw) {
+  for (const x of JHL.items || []) if (x.id === jid) Object.assign(x, raw);
+  const mapped = {}; if ("is_played" in raw) mapped.played = !!raw.is_played; if ("is_favorite" in raw) mapped.fav = !!raw.is_favorite;
+  for (const g of JH.groups) for (const x of g.items) if (x.jid === jid) Object.assign(x, mapped);
+  p._mlPage = null; p.requestUpdate();
+}
 /** null without JellyHA, else a value that changes with its library ("last library update" sensor). The sensors are found by
  *  the integration, not by entity id: HA names them after area and language (sensor.office_jellyha_movies) */
 function jhKey(p) {
@@ -60,13 +75,22 @@ function jellyGroups(p) {
    browser (auth/sign_path), so they load on an https HA too. Plex has no backdrops in the browser: the poster stands in.
    The newest titles feed the tile, the whole library the page; both are fetched again after 15 minutes */
 const PX = { at: 0, busy: false, groups: [], fullAt: 0, fullBusy: false, full: null, sig: new Map() };
-const plexEntity = p => { const st = p.hass.states;
-  return Object.values(p.hass.entities || {}).filter(e => e.platform === "plex" && e.entity_id.startsWith("media_player.") && st[e.entity_id] && (+st[e.entity_id].attributes.supported_features & 131072))
-    .sort((a, b) => (st[a.entity_id].state === "unavailable") - (st[b.entity_id].state === "unavailable"))[0]?.entity_id || null; };
-const browse = (p, entity_id, type, id) => p.hass.callWS({ type: "media_player/browse_media", entity_id, ...(type ? { media_content_type: type } : {}), ...(id ? { media_content_id: id } : {}) });
+/** the player to browse Plex on: { ent, cast }. The Plex integration makes a player only for a Plex app it has seen playing,
+ *  so without one a Chromecast stands in: its media browser has Plex in it (type "plex"), with the same libraries and hubs.
+ *  Players that are on come first; null without the Plex integration or a player that can browse */
+function plexRoute(p) {
+  const st = p.hass.states, ev = Object.values(p.hass.entities || {});
+  if (!ev.some(e => e.platform === "plex")) return null;
+  const can = e => e.entity_id.startsWith("media_player.") && st[e.entity_id] && (+st[e.entity_id].attributes.supported_features & 131072);
+  const off = e => ["unavailable", "unknown"].includes(st[e.entity_id].state);
+  const pick = pf => ev.filter(e => e.platform === pf && can(e)).sort((a, b) => off(a) - off(b))[0] || null;
+  const px = pick("plex"), cc = pick("cast");
+  return px && (!off(px) || !cc || off(cc)) ? { ent: px.entity_id, cast: false } : cc ? { ent: cc.entity_id, cast: true } : null;
+}
+const browse = (p, entity_id, type, id) => p.hass.callWS({ type: "media_player/browse_media", entity_id, ...(type ? { media_content_type: type } : {}), ...(id != null ? { media_content_id: id } : {}) });
 /** the movie and series libraries of every Plex server: [{ lib, server }] */
-async function plexLibraries(p, ent) {
-  const root = await browse(p, ent), servers = root.media_content_type === "server" ? [root] : await Promise.all((root.children || []).map(c => browse(p, ent, "server", c.media_content_id)));
+async function plexLibraries(p, r) {
+  const ent = r.ent, root = await (r.cast ? browse(p, ent, "plex", "") : browse(p, ent)), servers = root.media_content_type === "server" ? [root] : await Promise.all((root.children || []).map(c => browse(p, ent, "server", c.media_content_id)));
   return servers.flatMap(sv => (sv.children || []).filter(c => c.media_content_type === "library" && ["movie", "tv_show"].includes(c.children_media_class)).map(lib => ({ lib, server: sv.title })));
 }
 /** a browser entry as a title: the poster from the image proxy (plex://<server>/<key> → /api/plex_image_proxy/<server>/<key>), signed */
@@ -85,33 +109,89 @@ async function plexRecent(p, ent, l) {
 }
 const plexName = (l, many) => `Plex · ${many ? `${l.server} · ` : ""}${l.lib.title}`;
 function plexGroups(p) {
-  const ent = plexEntity(p); if (!ent) return [];
+  const r = plexRoute(p); if (!r) return [];
   if (!PX.busy && Date.now() - PX.at > 15 * 60000) {
     PX.busy = true; PX.at = Date.now();
     (async () => {
-      const libs = await plexLibraries(p, ent), many = new Set(libs.map(l => l.server)).size > 1;
+      const ent = r.ent, libs = await plexLibraries(p, r), many = new Set(libs.map(l => l.server)).size > 1;
       PX.groups = (await Promise.all(libs.map(async l => ({ id: `plex:${l.lib.media_content_id}`, name: plexName(l, many), items: await plexRecent(p, ent, l) })))).filter(g => g.items.length);
-      p._mlCache = null; p._mlPage = null; p.requestUpdate();
+      p._mlPage = null; p.requestUpdate();
     })().catch(() => {}).finally(() => { PX.busy = false; });
   }
   return PX.groups;
 }
 /** the whole of each library for the page: the newest first (as in the hub), then the rest A–Z */
 function plexFull(p) {
-  const ent = plexEntity(p); if (!ent) return null;
+  const r = plexRoute(p); if (!r) return null;
   if (!PX.fullBusy && Date.now() - PX.fullAt > 15 * 60000) {
     PX.fullBusy = true; PX.fullAt = Date.now();
     (async () => {
-      const libs = await plexLibraries(p, ent), many = new Set(libs.map(l => l.server)).size > 1;
+      const ent = r.ent, libs = await plexLibraries(p, r), many = new Set(libs.map(l => l.server)).size > 1;
       PX.full = await Promise.all(libs.map(async l => {
         const id = `plex:${l.lib.media_content_id}`, recent = await plexRecent(p, ent, l);
         const all = await plexItems(p, (await browse(p, ent, "library", l.lib.media_content_id).catch(() => null))?.children), seen = new Set(recent.map(x => x.pid));
         return { id, name: plexName(l, many), items: [...recent.map(x => ({ ...x, recent: true })), ...all.filter(x => !seen.has(x.pid))] };
       }));
-      p._mlPage = null; p.requestUpdate();
+      p._mlPage = null; p.requestUpdate();   // the whole library also lends Radarr and Sonarr titles their posters
     })().catch(() => {}).finally(() => { PX.fullBusy = false; });
   }
   return PX.full;
+}
+
+/* Radarr and Sonarr (the core integrations): what is coming, from their calendar entities (calendar.radarr: a film's release in
+   cinemas, digital or on disc; calendar.sonarr: "Series - S01E02 - Episode title"), from ARR_BACK days ago to ARR_AHEAD days ahead.
+   Fetched again after 30 minutes. One group per calendar, marked soon: the home tile shows them only when there is nothing new
+   in a library. Home Assistant passes no pictures on: withPosters() lends them the poster of the same title in another source */
+const ARR = { at: 0, busy: false, key: "", groups: [] }, ARR_BACK = 14, ARR_AHEAD = 90;
+const arrCals = p => Object.values(p.hass.entities || {}).filter(e => (e.platform === "radarr" || e.platform === "sonarr") && e.entity_id.startsWith("calendar.") && p.hass.states[e.entity_id]);
+const RELEASE = { inCinemas: "In de bioscoop", digitalRelease: "Digitaal", physicalRelease: "Op disc" };
+const evDay = ev => { const s = ev.start?.date ? ev.start.date + "T00:00:00" : ev.start?.dateTime || ev.start; const d = s ? new Date(s) : null; return d && !isNaN(d) ? d : null; };
+function arrItem(pf, ev, today) {
+  const d = evDay(ev), soon = !!d && d >= today, when = d ? d.toLocaleDateString(locale(), { day: "numeric", month: "short" }) : "";
+  const base = { summary: ev.description || "", day: d ? d.getTime() : 0, soon, arr: pf };
+  if (pf === "sonarr") {
+    const m = String(ev.summary || "").match(/^(.*?) - (S\d+E\d+)(?: - (.*))?$/);
+    return { ...base, kind: "Episode", title: niceTitle(m ? m[1] : ev.summary), number: m?.[2] || "", episode: m?.[3] || "", release: when };
+  }
+  const how = RELEASE[ev.release_type || ev.extra?.release_type];
+  return { ...base, kind: "Movie", title: niceTitle(ev.summary), release: [when, how && t(how)].filter(Boolean).join(" · ") };
+}
+/** coming first (soonest first), then what came out lately (newest first); a film once (its next release, else its last) */
+function arrSort(list, pf) {
+  const order = (a, b) => (b.soon - a.soon) || (a.soon ? a.day - b.day : b.day - a.day);
+  list.sort(order);
+  if (pf !== "radarr") return list;
+  const seen = new Set();
+  return list.filter(x => !seen.has(x.title) && seen.add(x.title));
+}
+function arrGroups(p) {
+  const cals = arrCals(p); if (!cals.length) return [];
+  const key = cals.map(e => e.entity_id).join();
+  if (!ARR.busy && (key !== ARR.key || Date.now() - ARR.at > 30 * 60000)) {
+    ARR.busy = true; ARR.key = key; ARR.at = Date.now();
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const start = new Date(today.getTime() - ARR_BACK * 864e5).toISOString(), end = new Date(today.getTime() + ARR_AHEAD * 864e5).toISOString();
+    const per = pf => cals.filter(e => e.platform === pf).length;
+    Promise.all(cals.map(e => p.hass.callApi("GET", `calendars/${e.entity_id}?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`).then(evs => {
+      const pf = e.platform, name = `${pf === "radarr" ? "Radarr" : "Sonarr"} · ${t("Binnenkort")}`;
+      return { id: `arr:${e.entity_id}`, name: per(pf) > 1 ? `${name} · ${p.hass.states[e.entity_id]?.attributes.friendly_name || e.entity_id}` : name, soon: true,
+        items: arrSort((Array.isArray(evs) ? evs : []).map(ev => arrItem(pf, ev, today)).filter(x => x.title), pf) };
+    }).catch(() => null))).then(gs => { ARR.groups = gs.filter(Boolean); p._mlCache = null; p._mlPage = null; p.requestUpdate(); })
+      .finally(() => { ARR.busy = false; });
+  }
+  return ARR.groups;
+}
+/** "The Accountant 2 (2025)" and "the accountant 2" are the same title */
+const sameT = v => String(v || "").toLowerCase().replace(/\(\d{4}\)/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+/** Radarr and Sonarr titles with the poster and backdrop of the same title in a library; a film that is already in one can be
+ *  played from there too (its Plex or Jellyfin id) */
+function withPosters(groups, libs) {
+  if (!groups.length) return groups;
+  const pics = new Map();
+  for (const g of libs) for (const x of g.items || []) { const k = sameT(x.number ? x.title : x.series || x.title); if ((x.poster || x.fanart) && !pics.has(k)) pics.set(k, x); }
+  return groups.map(g => ({ ...g, items: g.items.map(x => { const m = pics.get(sameT(x.title)); if (!m) return x;
+    const play = x.kind === "Movie" && !m.number ? { pid: m.pid, ptype: m.ptype, jid: m.jid } : {};
+    return { ...x, poster: m.poster, fanart: m.fanart, genres: x.genres || m.genres, ...Object.fromEntries(Object.entries(play).filter(([, v]) => v)) }; }) }));
 }
 
 /** every source there is, picked or not: { id, name, items }; worked out once per state update */
@@ -119,7 +199,7 @@ export function mediaCandidates(p) {
   const c = p._mlCache; if (c && c.states === p.hass.states) return c.list;
   const sensors = Object.values(p.hass.states).filter(s => s.entity_id.startsWith("sensor.") && s.attributes?.data)
     .map(s => ({ id: s.entity_id, name: s.attributes.friendly_name || s.entity_id, items: mediaItems(s).map(x => ({ ...x, recent: true })) })).filter(g => g.items.some(x => x.poster || x.fanart));
-  const list = [...sensors, ...jellyGroups(p), ...plexGroups(p)];
+  const lib = [...sensors, ...jellyGroups(p), ...plexGroups(p)], list = [...lib, ...withPosters(arrGroups(p), [...lib, ...(PX.full || [])])];
   p._mlCache = { states: p.hass.states, list };
   return list;
 }
@@ -158,19 +238,24 @@ function pageSources(p) {
 }
 export const mlibReady = p => p.config.media?.off !== true && mediaSources(p).length > 0;
 
-const facts = x => [x.number, x.release, x.genres, x.runtime ? t("{n} min", { n: Math.round(+x.runtime) }) : ""].filter(v => v != null && String(v).trim() !== "").join(" · ");
-const rating = x => String(x.rating || "").replace(/[★⭐]/g, "").trim();
+export const facts = x => [x.number, x.release, x.genres, x.runtime ? t("{n} min", { n: Math.round(+x.runtime) }) : ""].filter(v => v != null && String(v).trim() !== "").join(" · ");
+export const rating = x => String(x.rating || "").replace(/[★⭐]/g, "").trim();
 
 /** home card: the newest titles of all sensors in turn (every 10 s), each faded in over the whole card like a room photo:
  *  the backdrop (fanart, else the poster from its top) behind, title and "S01E02 · year · genre" bottom-left over a gradient */
+/** a card's picture: lazy, decoded off the main thread, and the small kept copy when there is one (thumbs.js) */
+const mlImg = (p, url, post) => { const src = thumbSrc(p, url);
+  return src ? html`<img class=${classMap({ mlbg: true, post })} src=${src} alt="" loading="lazy" decoding="async" @load=${e => keepThumb(url, e.target)}>` : html`<div class="mlbg"></div>`; };
 export function mlibCard(p) {
-  const src = mediaSources(p), all = src.flatMap((g, gi) => g.items.slice(0, 5).map((x, i) => ({ x, gi, i })));
+  // what is new in a library; only when there is none, what Radarr and Sonarr say is coming
+  const every = mediaSources(p), lib = every.filter(g => !g.soon), src = lib.length ? lib : every, soon = !lib.length;
+  const all = src.flatMap((g, gi) => g.items.slice(0, 5).map((x, i) => ({ x, gi, i })));
   const k = Math.floor(Date.now() / 10000) % all.length, cur = all[k], x = cur.x, total = src.reduce((n, g) => n + g.items.length, 0);
   const img = x.fanart || x.poster, genre = String(x.genres || "").split(/\s*[,/|]\s*/)[0];
-  return html`<div class=${classMap({ card: true, mlib: true, solid: !!img })} ${pressDir(p, { tap: () => { p._mlSel = { k: keyOf(x) }; p._mlMore = false; p._mlFilt = null; p.goPath("__mediatheek__"); } })}>
-    ${keyed(img || "none", img ? html`<div class=${classMap({ mlbg: true, post: !x.fanart })} style=${`background-image:url("${img}")`}></div>` : nothing)}
+  return html`<div class=${classMap({ card: true, mlib: true, solid: !!img })} ${pressDir(p, { tap: () => { p._mlSel = { k: keyOf(x) }; p._mlDet = true; p._mlMore = false; p._mlFilt = null; p.goPath("__mediatheek__"); } })}>
+    ${keyed(img || "none", img ? mlImg(p, img, !x.fanart) : nothing)}
     <div class="i">${ico("mdi:movie-open-outline", "movie")}</div>
-    <div class="c">${t("{n} nieuw", { n: total })}</div>
+    <div class="c">${soon ? t("{n} binnenkort", { n: total }) : t("{n} nieuw", { n: total })}</div>
     <div class="n">${x.title}</div>
     <div class="s">${[x.number, x.release, genre].filter(v => v && String(v).trim()).join(" · ") || src[cur.gi].name}</div>
   </div>`;
@@ -217,22 +302,22 @@ function playOn(p, pl, x) {
 /*  filters (pills on the page, kept for the browser session, cleared when the home tile opens the page): source, unwatched
     (JellyHA titles know it), genre */
 /** a source's name in the filter bar: when all come from one server ("Jellyfin · Filme", "Jellyfin · Videos"), without it */
-const shortName = (src, g) => { const pre = n => (n.match(/^(.+?) · /) || [])[1]; const p0 = pre(src[0].name);
+export const shortName = (src, g) => { const pre = n => (n.match(/^(.+?) · /) || [])[1]; const p0 = pre(src[0].name);
   return p0 && src.every(x => pre(x.name) === p0) ? g.name.slice(p0.length + 3) : g.name; };
 // f.view: "all" (default), "new", "unseen", "fav" or "src:<n>"; f.genre: one genre or none. A title is known by its Jellyfin id, else
 // title and year, so the tile and the page (which have different lists) point at the same one
-const keyOf = x => x.jid || x.pid || `${x.title}|${x.release || ""}`;
+export const keyOf = x => x.jid || x.pid || `${x.title}|${x.release || ""}`;
 // "new": added in the last NEW_DAYS days where the source says when (JellyHA), else what the source itself lists as new
 // (the Plex "Recently added" hub, a sensor's list)
-const NEW_DAYS = 30, isNew = x => x.added ? Date.now() - Date.parse(x.added) < NEW_DAYS * 864e5 : !!x.recent;
+export const NEW_DAYS = 30, isNew = x => x.added ? Date.now() - Date.parse(x.added) < NEW_DAYS * 864e5 : !!x.recent;
 // f.q: the search, words that must all be in the title (or the series, year, genres), any order
 const hay = x => [x.title, x.series, x.release, x.genres, x.number].filter(Boolean).join(" ").toLowerCase();
-const passes = (f, e) => { const v = f.view || "all", q = String(f.q || "").trim().toLowerCase();
+export const passes = (f, e) => { const v = f.view || "all", q = String(f.q || "").trim().toLowerCase();
   return (v === "all" || (v === "new" && isNew(e.x)) || (v === "unseen" && e.x.played === false) || (v === "fav" && e.x.fav) || v === `src:${e.gi}`) && (!f.genre || genresOf(e.x).includes(f.genre))
     && (!q || q.split(/\s+/).every(w => hay(e.x).includes(w))); };
 /* how many of the main views fit in the pill (like the music bar): one fewer while it overflows, again from the start
    when the width changes */
-function fitBar(p, n) {
+export function fitBar(p, n) {
   p.updateComplete.then(() => {
     const seg = p.renderRoot.querySelector(".mltitle .mlfilt .seg.pseg.mlseg"); if (!seg) return;
     const w = seg.parentElement.clientWidth;
@@ -240,17 +325,18 @@ function fitBar(p, n) {
     if (seg.scrollWidth > seg.clientWidth + 1 && n > 1) { p._mlFit = n - 1; p.requestUpdate(); }
   });
 }
-function mlibSel(p) {
+export function mlibSel(p) {
   const src = pageSources(p); if (!src.length) return null;
   const f = p._mlFilt || {}, all = src.flatMap((g, gi) => g.items.map((x, ii) => ({ gi, ii, x }))), list = all.filter(e => passes(f, e));
-  const s = p._mlSel || {}, cur = list.find(e => keyOf(e.x) === s.k) || list[0] || null;
+  // a title opened from elsewhere (a similar title, the home tile) is found even when the filter leaves it out
+  const s = p._mlSel || {}, cur = list.find(e => keyOf(e.x) === s.k) || (s.k && all.find(e => keyOf(e.x) === s.k)) || list[0] || null;
   return { src, all, list, f, gi: cur?.gi ?? -1, ii: cur?.ii ?? -1, x: cur?.x || null };
 }
 /** the page background: the backdrop of that title, like a room photo */
 export function mlibBg(p) { const x = mlibSel(p)?.x || null; return x ? x.fanart || x.poster || "" : ""; }
 
 /** "Play" and the device it goes to (a select over the pill); no device: a hint to open the Jellyfin app */
-function playPills(p, x) {
+export function playPills(p, x) {
   const list = mlibPlayers(p, x);
   if (!list.length) return html`<button class="mlnodev"><ha-icon icon="mdi:television-off"></ha-icon><span>${x.jid ? t("Geen speler: open Jellyfin op de tv") : t("Geen speler gevonden")}</span></button>`;
   let want = null; try { want = localStorage.getItem(PKEY); } catch {}
@@ -259,72 +345,11 @@ function playPills(p, x) {
     <label class="tap mldev" @click=${ev => ev.stopPropagation()}><ha-icon icon=${devIcon(pl)}></ha-icon><span>${pl.name}</span><ha-icon class="dd" icon="mdi:chevron-down"></ha-icon>
       <select @change=${e => { try { localStorage.setItem(PKEY, e.target.value); } catch {} p.requestUpdate(); }}>${list.map(d => html`<option value=${d.id} ?selected=${d.id === pl.id}>${d.name}</option>`)}</select></label>`;
 }
-
-/** the Mediatheek view (Meer → Mediatheek), built like a room: eyebrow, the title big, facts, description and buttons as
- *  pills; below, in the card strip, one card per title (backdrop over the whole card, like the home tile). A card picks the
- *  title and the background fades over to its backdrop. Returns the title block and the cards; panel.js puts them in the strip */
-export function mlibRoom(p) {
-  const sel = mlibSel(p);
-  if (!sel) return { title: html`<section class="title"><div class="tl"><div class="temp"><span>${t("Mediatheek")}</span></div><h1>${t("Mediatheek")}</h1><div class="sub">${t("Geen titels gevonden")}</div></div></section>`, cards: [] };
-  const { src, all, list, f, gi, ii, x } = sel, open = url => ev => { ev.stopPropagation(); window.open(url, "_blank", "noopener"); };
-  const pick = y => { p._mlSel = { k: keyOf(y) }; p._mlMore = false; p.requestUpdate(); };
-  const setF = (k, v) => { p._mlFilt = { ...f, [k]: v }; p._mlMore = false; p.requestUpdate(); };
-  const stop = ev => ev.stopPropagation();
-  // genres of the titles the other filters leave, most common first; the chosen one stays in the list
-  const gcount = new Map(); for (const e of all.filter(e => passes({ ...f, genre: null }, e))) for (const g of genresOf(e.x)) gcount.set(g, (gcount.get(g) || 0) + 1);
-  const genres = [...gcount.keys()].sort((a, b) => gcount.get(b) - gcount.get(a) || a.localeCompare(b)); if (f.genre && !genres.includes(f.genre)) genres.unshift(f.genre);
-  // a segmented bar like the other HaCasa pages (the chosen view white), the genre as a select pill next to it
-  const views = [["all", t("Alle titels")], ...(all.some(e => isNew(e.x)) ? [["new", t("Nieuw")]] : []), ...(all.some(e => e.x.played === false) ? [["unseen", t("Ongezien")]] : []),
-    ...(all.some(e => e.x.fav) ? [["fav", t("Favorieten")]] : []), ...(src.length > 1 ? src.map((g, i) => [`src:${i}`, shortName(src, g)]) : [])];
-  const view = f.view || "all";
-  /* the bar, built like the music bar and the room bar: one pill with the main views (fewer on a phone), "+N" for the sources
-     (a select; a source picked from it joins the pill), a divider and the magnifier; the search opens in the pill itself and
-     filters while typing. The genre stays a pill of its own beside it */
-  const MAIN = matchMedia("(max-width:900px)").matches ? ["all", "new", "unseen"] : ["all", "new", "unseen", "fav"];
-  const fit = p._mlFit ?? MAIN.length, keep = MAIN.filter(k => views.some(v => v[0] === k)).slice(0, fit);
-  let main = views.filter(([k]) => keep.includes(k) || k === view), rest = views.filter(v => !main.includes(v));
-  if (rest.length === 1 && fit >= MAIN.length) { main = views; rest = []; }
-  fitBar(p, keep.length);
-  const pickV = k => { p._mlFit = null; setF("view", k); };
-  const closeS = () => { p._mlSrch = false; if (f.q) setF("q", null); else p.requestUpdate(); };
-  const openS = () => { p._mlSrch = true; p.requestUpdate(); p.updateComplete.then(() => p.renderRoot.querySelector(".mltitle .musb input")?.focus()); };
-  const filters = html`<div class="mlfilt" @click=${stop}>
-    ${p._mlSrch || f.q ? html`<div class="seg pseg musb"><ha-icon icon="mdi:magnify"></ha-icon>
-      <input type="search" placeholder=${t("Zoeken")} .value=${f.q || ""} @keydown=${ev => { ev.stopPropagation(); if (ev.key === "Escape") closeS(); }} @input=${ev => setF("q", ev.target.value || null)}>
-      <button class="x" title=${t("Sluiten")} @click=${closeS}><ha-icon icon="mdi:close"></ha-icon></button></div>`
-    : html`<div class="seg pseg mlseg">${main.map(([k, l]) => html`<button class=${view === k ? "on" : ""} @click=${() => pickV(k)}>${l}</button>`)}
-      ${rest.length ? html`<label class="muovf" title=${rest.map(([, l]) => l).join(", ")}><b>+${rest.length}</b><ha-icon icon="mdi:chevron-down"></ha-icon>
-        <select @change=${e => { if (e.target.value) pickV(e.target.value); }}><option value="" selected disabled>${t("Meer")}</option>${rest.map(([k, l]) => html`<option value=${k}>${l}</option>`)}</select></label>` : nothing}
-      <span class="sep"></span><button class="mulupe" title=${t("Zoeken")} @click=${openS}><ha-icon icon="mdi:magnify"></ha-icon></button></div>`}
-    ${genres.length ? html`<label class=${classMap({ mlgen: true, on: !!f.genre })}><ha-icon icon="mdi:tag-outline"></ha-icon><span>${f.genre || t("Genre")}</span><ha-icon class="dd" icon="mdi:chevron-down"></ha-icon>
-      <select @change=${e => setF("genre", e.target.value || null)}><option value="" ?selected=${!f.genre}>${t("Alle genres")}</option>${genres.map(g => html`<option value=${g} ?selected=${g === f.genre}>${g} (${gcount.get(g) || 0})</option>`)}</select></label>` : nothing}
-  </div>`;
-  if (!x) return { title: html`<section class="title mltitle"><div class="tl"><div class="temp"><span>${t("Mediatheek")}</span></div><h1>${t("Mediatheek")}</h1><div class="sub">${t("Geen titels voor dit filter")}</div>${filters}</div></section>`, cards: [] };
-  const r = rating(x), more = !!p._mlMore, sum = x.summary || x.overview || x.description, len = String(x.title).length;
-  const title = html`<section class="title mltitle"><div class="tl">
-    <div class="temp"><span>${t("Mediatheek")}</span><i class="dt"></i><span>${src[gi].name}</span><i class="dt"></i><span>${t("{n} titels", { n: list.length })}</span></div>
-    <h1 class=${classMap({ long: len > 24, xlong: len > 44 })}>${x.title}</h1>
-    <div class="sub">${[x.episode, facts(x), x.studio].filter(Boolean).join(" · ")}</div>
-    ${sum ? html`<p class=${classMap({ mlsum: true, full: more })} @click=${ev => { stop(ev); p._mlMore = !more; p.requestUpdate(); }}>${sum}</p>` : nothing}
-    <div class="pills">
-      ${x.jid || x.pid ? playPills(p, x) : nothing}
-      ${r ? html`<button class="on"><ha-icon icon="mdi:star"></ha-icon><span>${r}</span></button>` : nothing}
-      ${x.trailer ? html`<button class="tap" @click=${open(x.trailer)}><ha-icon icon="mdi:play-circle-outline"></ha-icon><span>${t("Trailer")}</span></button>` : nothing}
-      ${x.deep_link ? html`<button class="tap" @click=${open(x.deep_link)}><ha-icon icon="mdi:open-in-new"></ha-icon><span>${t("Openen")}</span></button>` : nothing}
-    </div>
-    ${filters}
-  </div></section>`;
-  // at most 80 cards (a library has hundreds; each card loads its picture): the rest is one card that says to filter
-  const CAP = 80, shown = list.slice(0, CAP);
-  const cards = shown.map((e, k) => { const y = e.x, img = y.fanart || y.poster, first = k === 0 || shown[k - 1].gi !== e.gi;
-    return html`<div class=${classMap({ card: true, mlib: true, solid: !!img, mlsel: e.gi === gi && e.ii === ii })} ${pressDir(p, { tap: () => pick(y) })}>
-      ${img ? html`<div class=${classMap({ mlbg: true, post: !y.fanart })} style=${`background-image:url("${img}")`}></div>` : nothing}
-      ${first && f.src == null ? html`<div class="c">${src[e.gi].name}</div>` : nothing}
-      <div class="n">${y.title}</div>
-      <div class="s">${[y.number, y.release, genresOf(y)[0]].filter(v => v && String(v).trim()).join(" · ")}</div>
-    </div>`; });
-  if (list.length > CAP) cards.push(html`<div class="card mlmore"><div class="i">${ico("mdi:filter-variant", "filter")}</div><div class="n">${t("nog {n}", { n: list.length - CAP })}</div><div class="s">${t("kies een filter om ze te zien")}</div></div>`);
-  return { title, cards };
+/** play a title (an episode in the details view) on the device picked in the pills; false when there is none */
+export function playNow(p, x) {
+  const list = mlibPlayers(p, x); if (!list.length) return false;
+  let want = null; try { want = localStorage.getItem(PKEY); } catch {}
+  playOn(p, list.find(d => d.id === want) || list[0], x); return true;
 }
 
 /** Settings → Mediatheek → "Which sources?": every kind of source and player, what it needs, and whether it is there now */
@@ -336,8 +361,9 @@ export function mlibHelp(p) {
   return html`<div class="mlh">
     <h3>${t("Bronnen voor de weergave")}</h3>
     ${row("Jellyfin", t("JellyHA (HACS)"), t("de hele bibliotheek: films, series, video's, nieuwste afleveringen; gezien, favorieten, genres"), jhKey(p) != null)}
-    ${row("Plex", t("Plex-integratie (in Home Assistant)"), t("eerst wat nieuw is, dan de hele film- en seriebibliotheek"), !!plexEntity(p))}
-    ${row("Emby, Sonarr, Radarr …", t("een sensor in het formaat van de Upcoming Media Card, bv. mediarr (HACS)"), sensors ? t("{n} sensoren gevonden; alleen de titels die de sensor levert", { n: sensors }) : t("alleen de titels die de sensor levert"), sensors > 0)}
+    ${row("Plex", t("Plex-integratie (in Home Assistant)"), t("eerst wat nieuw is, dan de hele film- en seriebibliotheek"), !!plexRoute(p))}
+    ${row("Radarr, Sonarr", t("Radarr- of Sonarr-integratie (in Home Assistant)"), t("wat binnenkort uitkomt, uit hun agenda; met de poster van dezelfde titel in Plex of Jellyfin"), arrCals(p).length > 0)}
+    ${row("Emby, mediarr …", t("een sensor in het formaat van de Upcoming Media Card, bv. mediarr (HACS)"), sensors ? t("{n} sensoren gevonden; alleen de titels die de sensor levert", { n: sensors }) : t("alleen de titels die de sensor levert"), sensors > 0)}
     <h3>${t("Afspelen op apparaten")}</h3>
     ${row(t("Jellyfin-app op tv, telefoon of pc"), t("Jellyfin-integratie (in Home Assistant)"), t("de app moet open zijn"), has("jellyfin"))}
     ${row("Chromecast", t("JellyHA voor Jellyfin, de Plex-integratie voor Plex"), t("ook zonder app op het apparaat"), jhKey(p) != null || has("plex"))}
@@ -356,23 +382,23 @@ export const mlibStyles = `
   .mlh p{margin:14px 0 0;font-size:11px;opacity:.6}
   .mlnone{font-size:12px;opacity:.55}
   .card.mlib{grid-template-areas:"i c" ". ." "n n" "s s";grid-template-rows:max-content 1fr max-content max-content;isolation:isolate;overflow:hidden}
-  .card.mlib .mlbg{position:absolute;inset:0;z-index:-2;background:center/cover no-repeat;animation:mlin .9s ease both}
-  .card.mlib .mlbg.post{background-position:center 20%}
+  .card.mlib .mlbg{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;display:block;animation:mlin .9s ease both}
+  .card.mlib .mlbg.post{object-position:center 20%}
   .card.mlib.solid{backdrop-filter:none;-webkit-backdrop-filter:none}   /* the poster or fanart fills the card: a glass blur under it is never seen */
   .card.mlib::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(to top,rgba(12,12,12,.82),rgba(12,12,12,.15) 55%,rgba(12,12,12,.35));pointer-events:none}
-  .card.mlib .n,.card.mlib .s,.card.mlib .c{text-shadow:0 1px 8px rgba(0,0,0,.5)}
+  .card.mlib .n,.card.mlib .s,.card.mlib .c{text-shadow:0 1px 8px rgba(var(--hc-shadow-rgb),calc(.5 * var(--hc-shadow-k)))}
   .card.mlib .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .card.mlib .s{color:rgba(255,255,255,.78)}
+  .card.mlib .s{color:var(--hc-ink-2)}
   @keyframes mlin{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:none}}
-  .card.mlib.mlsel{box-shadow:0 0 0 2px #fff,0 10px 30px rgba(0,0,0,.35)}
+  .card.mlib.mlsel{box-shadow:0 0 0 2px var(--hc-ink),0 10px 30px rgba(var(--hc-shadow-rgb),calc(.35 * var(--hc-shadow-k)))}
   .card.mlib .c{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .mltitle .sub{max-width:60ch}
-  .mltitle .mlsum{margin:8px 0 0;max-width:62ch;font-size:15px;line-height:1.5;color:var(--fg-2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;cursor:pointer;text-shadow:0 1px 10px rgba(0,0,0,.45)}
+  .mltitle .mlsum{margin:8px 0 0;max-width:62ch;font-size:15px;line-height:1.5;color:var(--fg-2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;cursor:pointer;text-shadow:0 1px 10px rgba(var(--hc-shadow-rgb),calc(.45 * var(--hc-shadow-k)))}
   .mltitle .mlsum.full{-webkit-line-clamp:6}
   .mltitle .pills{margin-top:14px}
   .mltitle .pills ha-icon{--mdc-icon-size:17px;width:17px;height:17px}
-  .mltitle .pills .mlplay{background:rgba(255,255,255,.92);color:#1d1d1f}
-  .mltitle .pills .mldev{position:relative;display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px 0 10px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.08);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#fff;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+  .mltitle .pills .mlplay{background:var(--hc-accent);color:var(--hc-on-accent)}
+  .mltitle .pills .mldev{position:relative;display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px 0 10px;border:1px solid var(--line);border-radius:999px;background:var(--hc-fill-2);backdrop-filter:blur(var(--hc-blur));-webkit-backdrop-filter:blur(var(--hc-blur));color:var(--hc-ink);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
   .mltitle .pills .mldev .dd{--mdc-icon-size:15px;width:15px;height:15px;opacity:.7;margin-left:-2px}
   .mltitle .pills .mldev select{position:absolute;inset:0;opacity:0;cursor:pointer;font:inherit;width:100%}
   .mltitle .pills .mlnodev{opacity:.75}
@@ -381,15 +407,16 @@ export const mlibStyles = `
   .mltitle .mlfilt{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:18px}
   .mltitle .mlfilt .fi{--mdc-icon-size:20px;width:20px;height:20px;color:var(--fg-2)}
   .mltitle .mlfilt .seg.pseg{height:40px}
-  .mltitle .mlfilt .mlgen{position:relative;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px 0 12px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.10);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:var(--fg-2);font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer;white-space:nowrap}
-  .mltitle .mlfilt .mlgen.on{background:rgba(255,255,255,.9);color:#1d1d1f}
+  .mltitle .mlfilt .mlgen{position:relative;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px 0 12px;border:1px solid var(--line);border-radius:999px;background:var(--hc-fill-3);backdrop-filter:blur(var(--hc-blur));-webkit-backdrop-filter:blur(var(--hc-blur));color:var(--fg-2);font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer;white-space:nowrap}
+  .mltitle .mlfilt .mlgen.on{background:var(--hc-accent);color:var(--hc-on-accent)}
   .mltitle .mlfilt .mlgen ha-icon{--mdc-icon-size:16px;width:16px;height:16px}
   .mltitle .mlfilt .mlgen .dd{opacity:.7}
   .mltitle .mlfilt .mlgen select{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;font:inherit}
+${libStyles}
 `;
 
 /** the page as the panel lists it (LIB_PAGES in pages.js): in the room bar unless turned off, else under More */
 export const MEDIA_PAGE = {
   key: "mediatheek", icon: "mdi:movie-open-outline", name: () => t("Mediatheek"),
-  ready: mlibReady, inBar: p => p.config.media?.room !== false, bg: mlibBg, room: mlibRoom,
+  ready: mlibReady, inBar: p => p.config.media?.room !== false, bg: p => libBg(p), room: p => libRoom(p),   // the page itself: libpage.js
 };

@@ -128,7 +128,7 @@ export const timeline = (rows, kind) => {
 
 export const extra2Styles = `
   .tl{list-style:none;margin-top:16px;display:flex;flex-direction:column;gap:3px;max-height:40vh;overflow:auto;scrollbar-width:none}
-  .tl li{display:grid;grid-template-columns:52px 1fr max-content;gap:10px;align-items:center;padding:9px 12px;border-radius:var(--r-sm);background:rgba(255,255,255,.07);font-size:13px}
+  .tl li{display:grid;grid-template-columns:52px 1fr max-content;gap:10px;align-items:center;padding:9px 12px;border-radius:var(--r-sm);background:var(--hc-fill-1);font-size:13px}
   .tl li span{font-weight:700}
   .tl li small{opacity:.6;font-size:11px}
 `;

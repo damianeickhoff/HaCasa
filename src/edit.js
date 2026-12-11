@@ -30,12 +30,13 @@ export const hoursLabel = n => n % 24 ? t("{n} uur", { n }) : n === 24 ? t("24 u
 function editDown(p, key, ev) {
   if (ev.button) return;
   ev.stopPropagation();                                                  // not the strip's own drag-to-scroll
-  const shield = ev.currentTarget, touch = ev.pointerType !== "mouse", x0 = ev.clientX, y0 = ev.clientY;
+  // the grip in the badge drags straight away, also on touch; the card itself (the shield) needs a long press there
+  const shield = ev.currentTarget, grip = shield.classList.contains("grip"), touch = ev.pointerType !== "mouse" && !grip, x0 = ev.clientX, y0 = ev.clientY;
   let dragging = false, moved = false, timer = null, ghost = null, ox = 0, oy = 0, z = 1;
   // the card itself turns into a dashed slot; a copy of it follows the pointer (slightly lifted and tilted)
   const start = () => {
     dragging = true; p.editDrag = key; try { shield.setPointerCapture(ev.pointerId); } catch {}
-    const card = shield.parentElement.querySelector(".card");
+    const card = shield.closest(".ecard")?.querySelector(":scope > .card");
     if (!card) return;                                                   // a card that renders nothing (its entity is gone): the slot still moves, just without a lifted copy
     const r = card.getBoundingClientRect();
     ox = x0 - r.left; oy = y0 - r.top;
@@ -46,11 +47,11 @@ function editDown(p, key, ev) {
   };
   if (touch) timer = setTimeout(() => { if (!moved) start(); }, 300);
   const move = e => {
-    if (!dragging) { if (Math.abs(e.clientX - x0) > 6 || Math.abs(e.clientY - y0) > 6) { moved = true; clearTimeout(timer); if (!touch) start(); } if (!dragging) return; }
+    if (!dragging) { if (Math.abs(e.clientX - x0) > (grip ? 2 : 6) || Math.abs(e.clientY - y0) > (grip ? 2 : 6)) { moved = true; clearTimeout(timer); if (!touch) start(); } if (!dragging) return; }
     e.preventDefault();
     if (ghost) ghost.style.transform = `translate(${(e.clientX - ox) / z}px,${(e.clientY - oy) / z}px)`;
     const strip = shield.closest(".strip"); if (!strip) return;
-    const cards = [...strip.querySelectorAll(".ecard")], keys = cards.map(c => c.dataset.key);
+    const cards = [...strip.querySelectorAll(".ecard:not(.etemp)")], keys = cards.map(c => c.dataset.key);
     // drop slot: the card nearest to the pointer (a row on desktop, a grid on phones), after it when the pointer is past its centre
     let near = -1, best = Infinity, rects = cards.map(c => c.getBoundingClientRect());
     rects.forEach((r, i) => { const d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)); if (d < best) { best = d; near = i; } });
@@ -65,7 +66,7 @@ function editDown(p, key, ev) {
   };
   const up = () => { clearTimeout(timer); removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
     if (ghost) { ghost.remove(); ghost = null; }
-    if (dragging) { p.editDrag = null; p.saveOrder(); } else if (!moved) p.openCardForm(key); };
+    if (dragging) { p.editDrag = null; p.saveOrder(); } else if (!moved && !grip) p.openCardForm(key); };
   addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up);
 }
 
@@ -78,17 +79,23 @@ export function editStrip(p, key) {
   const keys = all.map(c => c.key);
   /** one place earlier (-1) or later (+1): for touch screens, keyboards and anyone who'd rather not drag (#195) */
   const shift = (k, d) => { const i = keys.indexOf(k), j = i + d; if (j < 0 || j >= keys.length) return; const next = [...keys]; [next[i], next[j]] = [next[j], next[i]]; p.editOrder = next; p.saveOrder(); };
-  return all.map((c, i) => { const cond = p.condHiddenCard(c.key);
+  // cards Dynamic adds while something runs (a playing speaker, a busy washer or plug): shown too, so the page looks like it
+  // does now, but marked and not movable: they come and go by themselves (Settings → Dynamic → Temporary cards)
+  const room = key === "home" ? null : p.rooms?.find(r => r.id === key), page = key === "home" || room ? p.pageCards(key) : null;
+  const temp = page ? (l => l.slice(0, l.length - page.length))(p.tempCards(page, room)) : [];
+  const tmp = temp.map(c => html`<div class="ecard etemp" title=${t("Tijdelijke kaart: Dynamisch zet hem hier zolang het apparaat bezig is")}>${c.tpl}<div class="shield"></div>
+    <div class="hban"><ha-icon icon="mdi:auto-fix"></ha-icon>${t("Tijdelijk")}</div></div>`);
+  return [...tmp, ...all.map((c, i) => { const cond = p.condHiddenCard(c.key);
     return html`<div class=${classMap({ ecard: true, hid: cond, lift: p.editDrag === c.key })} data-key=${c.key}>
       ${c.tpl}
       <div class="shield" @pointerdown=${ev => editDown(p, c.key, ev)} @contextmenu=${ev => ev.preventDefault()}></div>
-      ${i > 0 ? html`<button class="mv l" title=${t("Naar voren")} @click=${() => shift(c.key, -1)}><ha-icon icon="mdi:chevron-left"></ha-icon></button>` : nothing}
+      <div class="ebadge">${cond ? nothing : html`<span class="grip" title=${t("Sleep om te verplaatsen")} @pointerdown=${ev => editDown(p, c.key, ev)}><ha-icon icon="mdi:drag"></ha-icon></span>`}${i > 0 ? html`<button class="mv l" title=${t("Naar voren")} @click=${() => shift(c.key, -1)}><ha-icon icon="mdi:chevron-left"></ha-icon></button>` : nothing}
       ${i < keys.length - 1 ? html`<button class="mv r" title=${t("Naar achteren")} @click=${() => shift(c.key, 1)}><ha-icon icon="mdi:chevron-right"></ha-icon></button>` : nothing}
       ${cond ? html`<button class="x" title=${t("Kaart instellen")} @click=${() => p.openCardForm(c.key)}><ha-icon icon="mdi:tune"></ha-icon></button>`
         : ownCard(p, key, c.key) ? html`<button class="x" title=${t("Verwijderen")} @click=${() => p.removeAdded(key, c.key)}><ha-icon icon="mdi:trash-can-outline"></ha-icon></button>`
-        : html`<button class="x" title=${t("Verbergen")} @click=${() => p.setHidden(key, c.key, true)}><ha-icon icon="mdi:eye-off-outline"></ha-icon></button>`}
-      ${cond ? html`<div class="hban"><ha-icon icon="mdi:code-braces"></ha-icon>${t("Verborgen door voorwaarde")}</div>` : html`<div class="grip"><ha-icon icon="mdi:drag-vertical"></ha-icon></div>`}
-    </div>`; });
+        : html`<button class="x" title=${t("Verbergen")} @click=${() => p.setHidden(key, c.key, true)}><ha-icon icon="mdi:eye-off-outline"></ha-icon></button>`}</div>
+      ${cond ? html`<div class="hban"><ha-icon icon="mdi:code-braces"></ha-icon>${t("Verborgen door voorwaarde")}</div>` : nothing}
+    </div>`; })];
 }
 /** buttons above the strip while editing: the hidden cards of this page and add a card */
 export function editTools(p, key) {
@@ -106,7 +113,7 @@ export function hiddenPopup(p, pop) {
     <div class="sub">${list.length ? t("Tik op Tonen om een kaart terug op de pagina te zetten.") : t("Er zijn geen verborgen kaarten op deze pagina.")}</div>
     ${list.length ? html`<div class="hgrid">${list.map(c => html`<div class="htile"><div class="hpv"><div class="hsc">${c.tpl}</div></div>
       <div class="hl"><b>${c.label}</b><button @click=${() => restore(c.key)}><ha-icon icon="mdi:eye-outline"></ha-icon>${t("Tonen")}</button></div></div>`)}</div>` : nothing}
-    <div class="modes n2" style="margin-top:18px">${list.length > 1 ? html`<button class="on" @click=${async () => { const pc = p.pageCfg(key); await p.savePage(key, { ...pc, hidden: undefined }); }}>${t("Alles tonen")}</button>` : nothing}<button data-close>${t("Sluiten")}</button></div>
+    <div class="foot"><div class="modes n2">${list.length > 1 ? html`<button class="on" @click=${async () => { const pc = p.pageCfg(key); await p.savePage(key, { ...pc, hidden: undefined }); }}>${t("Alles tonen")}</button>` : nothing}<button data-close>${t("Sluiten")}</button></div></div>
   </div>`;
 }
 

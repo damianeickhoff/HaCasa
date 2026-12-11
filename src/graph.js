@@ -33,13 +33,13 @@ export async function loadGraph(p, g) {
 /** smooth line with a soft fill; the viewBox is stretched, so the stroke keeps its width via vector-effect */
 const W = 300, H = 40;
 function line(pts) {
-  if (!pts || pts.length < 2) return svg`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><line x1="0" x2="${W}" y1="${H - 2}" y2="${H - 2}" stroke="rgba(255,255,255,.3)" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>`;
+  if (!pts || pts.length < 2) return svg`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><line x1="0" x2="${W}" y1="${H - 2}" y2="${H - 2}" style="stroke:var(--hc-fill-7)" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>`;
   const lo = Math.min(...pts), hi = Math.max(...pts), span = hi - lo || 1, pad = 3;
   const xy = pts.map((v, i) => [i / (pts.length - 1) * W, H - pad - (v - lo) / span * (H - 2 * pad)]);
   let d = `M${xy[0][0].toFixed(1)},${xy[0][1].toFixed(1)}`;
   for (let i = 1; i < xy.length; i++) { const [x0, y0] = xy[i - 1], [x1, y1] = xy[i], cx = ((x0 + x1) / 2).toFixed(1); d += ` C${cx},${y0.toFixed(1)} ${cx},${y1.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`; }
-  return svg`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><linearGradient id="gfade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
-    <path d="${d} L${W},${H} L0,${H} Z" fill="url(#gfade)"/><path d=${d} fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+  return svg`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><linearGradient id="gfade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--hc-ink)" stop-opacity=".22"/><stop offset="1" style="stop-color:var(--hc-ink)" stop-opacity="0"/></linearGradient></defs>
+    <path d="${d} L${W},${H} L0,${H} Z" fill="url(#gfade)"/><path d=${d} fill="none" style="stroke:var(--hc-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
 /** on/off history of a binary sensor as a stepped line in the graph band (uses lightHist, 96 quarter-hour steps) */
@@ -51,7 +51,7 @@ export function stepGraph(p, id) {
   let d = `M0,${y(st[0])}`;
   for (let i = 1; i < n; i++) { const x = (i / n * W).toFixed(1); d += ` L${x},${y(st[i - 1])} L${x},${y(st[i])}`; }
   d += ` L${W},${y(st[n - 1])}`;
-  return html`<div class="gl">${svg`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${d} L${W},${H} L0,${H} Z" fill="rgba(255,255,255,.14)"/><path d=${d} fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`}<i class="now" style=${`left:100%;top:${(y(st[n - 1]) / H * 100).toFixed(1)}%`}></i></div>`;
+  return html`<div class="gl">${svg`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${d} L${W},${H} L0,${H} Z" style="fill:var(--hc-fill-5)"/><path d=${d} fill="none" style="stroke:var(--hc-ink)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`}<i class="now" style=${`left:100%;top:${(y(st[n - 1]) / H * 100).toFixed(1)}%`}></i></div>`;
 }
 
 export const fmtVal = (v, unit) => v == null ? "–" : `${(Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString(locale())}${unit === "°C" || unit === "°F" ? "°" : unit === "%" ? " %" : unit ? " " + unit : ""}`;
@@ -79,7 +79,7 @@ export const graphStyles = `
   /* ===== graph card: the line fills the band under the icon, text block stays where every card has it ===== */
   .card.graph .gl{position:absolute;left:var(--cp);right:var(--cp);top:calc(var(--cp) + 36px + 6px);height:36px;pointer-events:none}
   .card.graph .gl svg{display:block;width:100%;height:100%;overflow:visible}
-  .card.graph .gl .now{position:absolute;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
+  .card.graph .gl .now{position:absolute;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:var(--hc-ink);box-shadow:0 0 0 2px rgba(var(--hc-shadow-rgb),calc(.35 * var(--hc-shadow-k)))}
   .card.graph .n{margin-top:58px}
   .card.graph.unavailable .gl{display:none}
   @media (max-width:900px){

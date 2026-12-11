@@ -30,13 +30,45 @@ export const precipText = (v, unit) => `${v.toLocaleString(locale(), { maximumFr
 /* =========================================================== animated icons =========================================================== */
 // the gradients live once in the panel root (wxDefs): an id inside a display:none block (the hidden weather bar on a phone)
 // would leave every icon that points at it without its fill
+/* the simple style (Settings → Appearance → Weather style): line icons in the colour of the text, a calmer sky */
+let WXS = "real";
+export const setWxStyle = v => { WXS = v === "simple" ? "simple" : "real"; };
+const CLOUD_D = "M64 150 H138 A30 30 0 0 0 140 90 A42 42 0 0 0 60 98 A26 26 0 0 0 64 150 Z";
+function lineGlyph(c) {
+  const sun = (cx, cy, k, mask = "") => `<g transform="translate(${cx - 100 * k} ${cy - 100 * k}) scale(${k})"${mask}><circle cx="100" cy="100" r="28"/><g class="w-rot">${Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return `<line x1="${(100 + Math.cos(a) * 46).toFixed(1)}" y1="${(100 + Math.sin(a) * 46).toFixed(1)}" x2="${(100 + Math.cos(a) * 60).toFixed(1)}" y2="${(100 + Math.sin(a) * 60).toFixed(1)}"/>`; }).join("")}</g></g>`;
+  const cloud = (dx = 0, dy = 0, k = 1) => `<g class="w-bob"><path d="${CLOUD_D}" transform="translate(${dx} ${dy}) scale(${k})"/></g>`;
+  const drops = (n, x0, y0, step = 26) => Array.from({ length: n }, (_, i) => `<line class="w-drop" style="animation-delay:-${((i * .37) % 1.1).toFixed(2)}s" x1="${x0 + i * step}" y1="${y0 + (i % 2) * 8}" x2="${x0 + i * step - 5}" y2="${y0 + (i % 2) * 8 + 16}"/>`).join("");
+  const dots = (n, x0, y0, cls = "w-flk") => Array.from({ length: n }, (_, i) => `<circle class="${cls}" style="animation-delay:-${((i * .8) % 2.4).toFixed(1)}s" cx="${x0 + i * 26}" cy="${y0 + (i % 2) * 10}" r="5" fill="currentColor" stroke="none"/>`).join("");
+  const bolt = `<polyline class="w-bolt" points="110,126 90,156 112,156 96,186"/>`;
+  const wind = y0 => [[y0, 110], [y0 + 28, 140], [y0 + 56, 90]].map(([y, l], i) => `<path class="w-wind" style="animation-delay:-${i * .9}s" d="M34 ${y} H${34 + l}${i === 1 ? " a14 14 0 1 0 -14 -14" : ""}"/>`).join("");
+  let g;
+  switch (c) {
+    case "sunny": g = sun(100, 100, 1); break;
+    case "clear-night": g = `<path d="M120 52 A50 50 0 1 0 150 118 A42 42 0 0 1 120 52 Z"/>` + [[156, 50], [168, 84]].map(([x, y], i) => `<circle class="w-tw" style="animation-delay:-${i * .8}s" cx="${x}" cy="${y}" r="4" fill="currentColor" stroke="none"/>`).join(""); break;
+    case "partlycloudy": g = `<g mask="url(#hcw-pc)">${sun(136, 66, .7)}</g>` + cloud(-14, 22); break;   // mask on an unscaled group: its cut-out sits where the cloud is
+    case "rainy": g = cloud(0, -16) + drops(4, 70, 148); break;
+    case "pouring": g = cloud(0, -18) + drops(6, 60, 144, 18); break;
+    case "lightning": g = cloud(0, -18) + bolt; break;
+    case "lightning-rainy": g = cloud(0, -18) + bolt + drops(1, 66, 148) + drops(1, 140, 150); break;
+    case "snowy": g = cloud(0, -16) + dots(4, 66, 156); break;
+    case "snowy-rainy": g = cloud(0, -16) + drops(2, 70, 148, 52) + dots(2, 96, 160); break;
+    case "hail": g = cloud(0, -16) + dots(4, 66, 156, "w-hail"); break;
+    case "fog": g = cloud(0, -28) + [132, 154, 176].map((y, i) => `<line class="w-fog" style="animation-delay:-${i * 1.3}s" x1="${46 + i * 10}" y1="${y}" x2="${154 - i * 6}" y2="${y}"/>`).join(""); break;
+    case "windy": g = wind(72); break;
+    case "windy-variant": g = cloud(8, -34, .85) + wind(128); break;
+    case "exceptional": g = `<path d="M100 40 L172 166 H28 Z"/><line x1="100" y1="88" x2="100" y2="124"/><circle cx="100" cy="146" r="5" fill="currentColor" stroke="none"/>`; break;
+    default: g = cloud(0, 0);
+  }
+  return `<svg viewBox="16 16 168 168" aria-hidden="true" class="wl" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">${g}</svg>`;
+}
 const DEFS = `<defs>
   <radialGradient id="hcw-sun" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#fff3c4"/><stop offset=".55" stop-color="#ffd166"/><stop offset="1" stop-color="#ffa53d"/></radialGradient>
   <linearGradient id="hcw-cl" gradientUnits="userSpaceOnUse" x1="0" y1="52" x2="0" y2="140"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d6deea"/></linearGradient>
   <linearGradient id="hcw-clg" gradientUnits="userSpaceOnUse" x1="0" y1="52" x2="0" y2="140"><stop offset="0" stop-color="#dfe4ec"/><stop offset="1" stop-color="#9ea8b8"/></linearGradient>
   <linearGradient id="hcw-cld" gradientUnits="userSpaceOnUse" x1="0" y1="52" x2="0" y2="140"><stop offset="0" stop-color="#b9b3cf"/><stop offset="1" stop-color="#6f6890"/></linearGradient>
   <radialGradient id="hcw-moon" cx="35%" cy="35%" r="75%"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#c9d4f0"/></radialGradient>
-  <mask id="hcw-mm"><rect width="200" height="200" fill="#fff"/><circle cx="122" cy="80" r="44" fill="#000"/></mask></defs>`;
+  <mask id="hcw-mm"><rect width="200" height="200" fill="#fff"/><circle cx="122" cy="80" r="44" fill="#000"/></mask>
+  <mask id="hcw-pc" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><rect width="200" height="200" fill="#fff"/><path d="${CLOUD_D}" transform="translate(-14 22)" fill="#000" stroke="#000" stroke-width="18" stroke-linejoin="round"/></mask></defs>`;
 function glyph(c) {
   const sun = (cx, cy, k) => `<g transform="translate(${cx - 100 * k} ${cy - 100 * k}) scale(${k})"><g class="w-rot">${Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6; return `<line x1="${(100 + Math.cos(a) * 58).toFixed(1)}" y1="${(100 + Math.sin(a) * 58).toFixed(1)}" x2="${(100 + Math.cos(a) * 78).toFixed(1)}" y2="${(100 + Math.sin(a) * 78).toFixed(1)}" stroke="#ffd166" stroke-width="12" stroke-linecap="round"/>`; }).join("")}</g><circle cx="100" cy="100" r="46" fill="url(#hcw-sun)"/></g>`;
   const cloud = (fill, dx = 0, dy = 0, k = 1) => `<g class="w-bob"><g transform="translate(${dx} ${dy}) scale(${k})" fill="url(#${fill})"><circle cx="66" cy="112" r="28"/><circle cx="104" cy="92" r="40"/><circle cx="142" cy="114" r="26"/><rect x="66" y="108" width="76" height="32"/></g></g>`;
@@ -69,8 +101,8 @@ export const wxDefs = unsafeHTML(`<svg class="wxdefs" width="0" height="0" aria-
 const ICONS = new Map();
 /** animated icon for a weather condition, `size` in px */
 export function wxIcon(c, size = 24) {
-  const k = `${c}|${size}`;
-  if (!ICONS.has(k)) ICONS.set(k, unsafeHTML(`<span class="wxi" style="--s:${size}px">${glyph(c)}</span>`));
+  const k = `${c}|${size}|${WXS}`;
+  if (!ICONS.has(k)) ICONS.set(k, unsafeHTML(`<span class="wxi${WXS === "simple" ? " simple" : ""}" style="--s:${size}px">${WXS === "simple" ? lineGlyph(c) : glyph(c)}</span>`));
   return ICONS.get(k);
 }
 
@@ -173,46 +205,75 @@ function lightning() {
   }).join("") + `<i class="sk-fl far" style="--fx:${rnd(10, 90).toFixed(0)}%;--fy:0%;animation-name:sk-farflash;animation-duration:${rnd(12, 16).toFixed(1)}s;animation-delay:-${rnd(0, 10).toFixed(1)}s"></i>`;
 }
 /** falling streaks at three depths (rain) or round pellets (hail); `still` places them without motion */
-function streaks(amount, ang, speed, still, hail) {
-  const dx = Math.round(-Math.tan(ang * Math.PI / 180) * 280); let x = "", n = 0;
+function streaks(amount, ang, speed, still, hail, big) {
+  const fall = big ? 900 : 280, dx = Math.round(-Math.tan(ang * Math.PI / 180) * fall), sz = big ? 1.7 : 1, tm = big ? 2.1 : 1; let x = "", n = 0;
   for (const [cls, op, len, wd, dur, cnt] of [["far", .28, 9, 1, .8, 26], ["mid", .5, 16, 1.2, .66, 16], ["near", .8, 30, 1.6, .54, 7]]) {
-    for (let i = 0; i < Math.round(cnt * amount); i++, n++) {
+    for (let i = 0; i < Math.round(cnt * amount * (big ? 3.2 : 1)); i++, n++) {
       const pos = `left:${rnd(-5, 125).toFixed(1)}%;${still ? `top:${rnd(-5, 95).toFixed(0)}%;` : ""}`, odd = n % 2 ? " sk-o" : "";
-      x += hail ? `<i class="sk-h ${cls}${odd}" style="--dx:${dx}px;${pos}--z:${(wd * 2.2).toFixed(1)}px;opacity:${(op + .15).toFixed(2)};animation-duration:${(dur * .7 * rnd(.85, 1.15)).toFixed(2)}s;animation-delay:-${rnd(0, 1).toFixed(2)}s"></i>`
-        : `<i class="sk-d ${cls}${odd}" style="--a:${ang}deg;--dx:${dx}px;${pos}width:${wd}px;height:${Math.round(len * rnd(.8, 1.25))}px;opacity:${(op * rnd(.75, 1)).toFixed(2)};animation-duration:${(dur * rnd(.85, 1.15) * speed).toFixed(2)}s;animation-delay:-${rnd(0, 1).toFixed(2)}s"></i>`;
+      x += hail ? `<i class="sk-h ${cls}${odd}" style="--dx:${dx}px;${pos}--z:${(wd * 2.2 * sz).toFixed(1)}px;opacity:${(op + .15).toFixed(2)};animation-duration:${(dur * .7 * tm * rnd(.85, 1.15)).toFixed(2)}s;animation-delay:-${rnd(0, 1).toFixed(2)}s"></i>`
+        : `<i class="sk-d ${cls}${odd}" style="--a:${ang}deg;--dx:${dx}px;${pos}width:${(wd * (big ? 1.25 : 1)).toFixed(2)}px;height:${Math.round(len * sz * rnd(.8, 1.25))}px;opacity:${(op * rnd(.75, 1)).toFixed(2)};animation-duration:${(dur * tm * rnd(.85, 1.15) * speed).toFixed(2)}s;animation-delay:-${rnd(0, 1).toFixed(2)}s"></i>`;
     } }
   return x;
 }
-function flakes(amount, still) {
-  let x = "", n = 0;
+function flakes(amount, still, big) {
+  let x = "", n = 0; const k = big ? 3 : 1, tm = big ? 2.4 : 1;
   for (const [cls, s0, s1, o0, o1, d0, d1, cnt] of [["far", 1.4, 2.4, .45, .65, 15, 20, 30], ["mid", 2.6, 4, .7, .9, 9, 13, 18], ["near", 5, 8, .5, .7, 6, 8, 5]]) {
-    for (let i = 0; i < Math.round(cnt * amount); i++, n++) { const sz = rnd(s0, s1).toFixed(1), sw = Math.round(rnd(6, 16)) * (Math.random() < .5 ? -1 : 1);
-      x += `<i class="sk-f ${cls}${n % 2 ? " sk-o" : ""}" style="--sw:${sw}px;--wx:-${Math.round(rnd(10, 30))}px;left:${rnd(0, 105).toFixed(1)}%;${still ? `top:${rnd(0, 95).toFixed(0)}%;` : ""}width:${sz}px;height:${sz}px;opacity:${rnd(o0, o1).toFixed(2)};animation-duration:${rnd(d0, d1).toFixed(1)}s;animation-delay:-${rnd(0, d1).toFixed(1)}s"></i>`; } }
+    for (let i = 0; i < Math.round(cnt * amount * k); i++, n++) { const sz = (rnd(s0, s1) * (big ? 1.4 : 1)).toFixed(1), sw = Math.round(rnd(6, 16)) * (Math.random() < .5 ? -1 : 1);
+      x += `<i class="sk-f ${cls}${n % 2 ? " sk-o" : ""}" style="--sw:${sw}px;--wx:-${Math.round(rnd(10, 30))}px;left:${rnd(0, 105).toFixed(1)}%;${still ? `top:${rnd(0, 95).toFixed(0)}%;` : ""}width:${sz}px;height:${sz}px;opacity:${rnd(o0, o1).toFixed(2)};animation-duration:${(rnd(d0, d1) * tm).toFixed(1)}s;animation-delay:-${(tm * rnd(0, d1)).toFixed(1)}s"></i>`; } }
   return x;
 }
-function buildScene(k, night, still) {
+/** raindrops on the window: beads landing one by one, a few big ones that suddenly run down and leave a wet trail.
+ *  Sharp, in front of the soft sky; px sizes, more of them on the page than in a card */
+function glass(amount, still, big) {
+  let x = "", n = 0;
+  const beads = Math.round((big ? 110 : 26) * amount), runs = Math.round((big ? 9 : 3) * amount), s0 = big ? 3 : 2.2, s1 = big ? 11 : 7;
+  for (let i = 0; i < beads; i++, n++) {
+    const sz = Math.random() < .8 ? rnd(s0, (s0 + s1) / 2) : rnd((s0 + s1) / 2, s1);
+    x += `<i class="gb${n % 2 ? " sk-o" : ""}" style="--s:${sz.toFixed(1)}px;left:${rnd(1, 99).toFixed(1)}%;top:${rnd(1, 97).toFixed(1)}%${still ? "" : `;--t:${rnd(9, 24).toFixed(1)}s;--dl:-${rnd(0, 24).toFixed(1)}s`}"></i>`;
+  }
+  for (let i = 0; i < runs; i++) {
+    const sz = rnd(big ? 10 : 6.5, big ? 15 : 9.5), d = Math.round(big ? rnd(220, 520) : rnd(60, 130)), at = `left:${rnd(4, 96).toFixed(1)}%;top:${rnd(-4, big ? 50 : 40).toFixed(1)}%`;
+    const tm = still ? "" : `;--t:${rnd(10, 18).toFixed(1)}s;--dl:-${rnd(0, 18).toFixed(1)}s`;
+    x += `<i class="gt" style="--s:${sz.toFixed(1)}px;--d:${d}px;${at}${tm}"></i><i class="gr" style="--s:${sz.toFixed(1)}px;--d:${d}px;${at}${tm}"></i>`;
+  }
+  return `<div class="glass${still ? " still" : ""}" aria-hidden="true">${x}</div>`;
+}
+function buildScene(k, night, still, big, simple) {
   let x = "";
-  if (k === "night" || (night && k === "partly")) for (let i = 0; i < 18; i++) x += `<i class="sk-st" style="left:${rnd(2, 80).toFixed(1)}%;top:${rnd(4, 75).toFixed(1)}%;animation-delay:-${rnd(0, 4).toFixed(1)}s;transform:scale(${rnd(.5, 1.1).toFixed(2)})"></i>`;
-  for (const [w, t, o, dur, tx, blur, pos] of CLOUDS[k] || []) {
+  if (simple) return simpleScene(k, night, still, big);
+  if (!big && (k === "night" || (night && k === "partly"))) for (let i = 0; i < 18; i++) x += `<i class="sk-st" style="left:${rnd(2, 80).toFixed(1)}%;top:${rnd(4, 75).toFixed(1)}%;animation-delay:-${rnd(0, 4).toFixed(1)}s;transform:scale(${rnd(.5, 1.1).toFixed(2)})"></i>`;
+  for (const [w, t, o, dur, tx, blur, pos] of big ? [] : CLOUDS[k] || []) {   // the page has its own photo: no clouds or stars there
     const wp = w / 320 * 100, run = (320 / w + 1) * 100 + 4, place = still ? `left:calc(${(pos * 100).toFixed(0)}% - ${(wp * (1 - pos)).toFixed(1)}%);` : "";
     x += `<i class="sk-cl" style="--w:${wp.toFixed(1)}%;--ar:${tx.startsWith("cu") ? 1.7 : 3};--tx:var(--sk-${tx});--run:${run.toFixed(0)}%;${place}top:${(t / 2).toFixed(1)}%;opacity:${o};animation-duration:${dur}s;animation-delay:-${(pos * dur).toFixed(1)}s${blur ? `;filter:blur(${blur}px)` : ""}"></i>`;
   }
-  if (k === "rain" || k === "storm" || k === "pour" || k === "sleet") x += streaks({ rain: 1, storm: 1.4, pour: 1.7, sleet: .5 }[k], k === "storm" || k === "pour" ? 16 : 10, k === "storm" ? .88 : 1, still);
-  if (k === "hail") x += streaks(.9, 8, 1, still, true);
-  if (k === "snow" || k === "sleet") x += flakes(k === "sleet" ? .55 : 1, still);
-  if (k === "rain" || k === "storm" || k === "pour" || k === "hail") { x += `<i class="sk-haze"></i>`;
-    for (let i = 0; i < 7; i++) { const sl = !still && i % 3 === 0; x += `<i class="sk-gd${sl ? " sl" : ""}" style="--s:${rnd(3, 6.5).toFixed(1)}px;left:${rnd(4, 96).toFixed(1)}%;top:${rnd(5, 85).toFixed(1)}%${sl ? `;animation-duration:${rnd(7, 12).toFixed(1)}s;animation-delay:-${rnd(0, 10).toFixed(1)}s` : ""}"></i>`; } }
+  if (k === "rain" || k === "storm" || k === "pour" || k === "sleet") x += streaks({ rain: 1, storm: 1.4, pour: 1.7, sleet: .5 }[k], k === "storm" || k === "pour" ? 16 : 10, k === "storm" ? .88 : 1, still, false, big);
+  if (k === "hail") x += streaks(.9, 8, 1, still, true, big);
+  if (k === "snow" || k === "sleet") x += flakes(k === "sleet" ? .55 : 1, still, big);
+  const wet = k === "rain" || k === "storm" || k === "pour" || k === "hail";
+  if (wet) x += `<i class="sk-haze"></i>`;
   if (k === "fog") x += [24, 52, 80].map((top, i) => `<i class="sk-mist" style="top:${top}%;animation-duration:${14 + i * 5}s;animation-delay:-${i * 4}s"></i>`).join("");
   if (k === "wind") for (let i = 0; i < 9; i++) x += `<i class="sk-w" style="top:${rnd(8, 92).toFixed(0)}%;width:${rnd(14, 30).toFixed(0)}%;animation-duration:${rnd(1.6, 2.8).toFixed(1)}s;animation-delay:-${rnd(0, 3).toFixed(1)}s;opacity:${rnd(.25, .55).toFixed(2)}"></i>`;
   if ((k === "storm" || k === "bolt") && !still) x += lightning();
-  return `<div class="sky k-${k}${night ? " nt" : ""}${still ? " still" : ""}" aria-hidden="true">${x}</div>`;
+  return `<div class="sky k-${k}${night ? " nt" : ""}${still ? " still" : ""}${big ? " big" : ""}" aria-hidden="true">${x}</div>` + (wet ? glass({ rain: .8, storm: 1.1, pour: 1.4, hail: .5 }[k], still, big) : "");
+}
+/** the simple sky: the tint and glow, a few soft shapes drifting by, light rain or snow; nothing on the window, no bolts */
+function simpleScene(k, night, still, big) {
+  let x = "";
+  const blobs = big ? 0 : { partly: 2, cloudy: 3, rain: 3, pour: 3, storm: 3, bolt: 3, snow: 2, sleet: 2, hail: 3, wind: 2, fog: 1 }[k] || 0;
+  for (let i = 0; i < blobs; i++) { const w = rnd(45, 80), dur = rnd(70, 120), pos = (i + .3) / blobs;
+    x += `<i class="sk-sb" style="--w:${w.toFixed(0)}%;--run:${((100 / w + 1) * 100 + 4).toFixed(0)}%;top:${rnd(-12, 30).toFixed(0)}%;${still ? `left:${(pos * 100 - w / 2).toFixed(0)}%;` : ""}animation-duration:${dur.toFixed(0)}s;animation-delay:-${(pos * dur).toFixed(0)}s"></i>`; }
+  if (k === "rain" || k === "storm" || k === "pour" || k === "sleet") x += streaks({ rain: .5, storm: .7, pour: .8, sleet: .3 }[k], 8, 1.1, still, false, big);
+  if (k === "hail") x += streaks(.45, 6, 1, still, true, big);
+  if (k === "snow" || k === "sleet") x += flakes(k === "sleet" ? .3 : .55, still, big);
+  if (k === "fog") x += [30, 66].map((top, i) => `<i class="sk-mist" style="top:${top}%;animation-duration:${16 + i * 5}s;animation-delay:-${i * 4}s"></i>`).join("");
+  return `<div class="sky simple k-${k}${night ? " nt" : ""}${still ? " still" : ""}${big ? " big" : ""}" aria-hidden="true">${x}</div>`;
 }
 const SCENES = new Map();
 /** the moving sky for a condition; `slot` keeps two places (card, popup) from sharing one random layout */
-export function sky(p, cond, slot = "card") {
+export function sky(p, cond, slot = "card", calm = false) {
   ensureTextures(p);
-  const k = skyKind(cond), night = p.home?.sun?.state === "below_horizon" || cond === "clear-night", still = !motionOn(), key = `${slot}|${k}|${night}|${still}`;
-  if (!SCENES.has(key)) SCENES.set(key, unsafeHTML(buildScene(k, night, still)));
+  const k = skyKind(cond), night = p.home?.sun?.state === "below_horizon" || cond === "clear-night", still = calm || !motionOn(), key = `${slot}|${k}|${night}|${still}|${WXS}`;
+  if (!SCENES.has(key)) SCENES.set(key, unsafeHTML(buildScene(k, night, still, slot === "page", WXS === "simple")));
   return SCENES.get(key);
 }
 
@@ -240,6 +301,12 @@ export const skyStyles = `
   @keyframes w-fog{from{transform:translateX(-8px)}to{transform:translateX(8px)}}
   @keyframes w-wind{from{stroke-dashoffset:260}to{stroke-dashoffset:0}}
   :host(.still) .wxi *{animation:none!important}
+  .wxi.simple{color:inherit}
+  .wxi.simple .w-drop,.wxi.simple .w-flk,.wxi.simple .w-hail{animation-duration:1.6s}
+  .sky.simple{filter:none}
+  .sky .sk-sb{position:absolute;left:calc(var(--w) * -1);width:var(--w);aspect-ratio:3.2;border-radius:999px;background:rgba(250,251,254,.42);filter:blur(10px);animation:sk-drift linear infinite;will-change:transform}
+  .sky.k-rain .sk-sb,.sky.k-pour .sk-sb,.sky.k-hail .sk-sb{background:rgba(200,214,235,.3)}
+  .sky.k-storm .sk-sb,.sky.k-bolt .sk-sb{background:rgba(170,160,205,.3)}
 
   /* the sky: a tint per condition and the moving scene, slightly soft as if seen through the window */
   .sky{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;filter:blur(1.1px)}
@@ -262,32 +329,32 @@ export const skyStyles = `
   .sky .sk-cl{position:absolute;left:calc(var(--w) * -1);width:var(--w);aspect-ratio:var(--ar);background:var(--tx) center / 100% 100% no-repeat;animation:sk-drift linear infinite;will-change:transform}
   .sky .sk-d{position:absolute;top:-40px;border-radius:1px;background:linear-gradient(rgba(225,238,255,0),rgba(225,238,255,.95));transform:rotate(var(--a));animation:sk-fall linear infinite;will-change:transform}
   .sky .sk-d.near{filter:blur(.35px)}
-  .sky .sk-h{position:absolute;top:-10px;width:var(--z);height:var(--z);border-radius:50%;background:radial-gradient(circle at 35% 35%, #fff, rgba(225,235,250,.75));animation:sk-fall linear infinite;--a:0deg}
-  .sky .sk-f{position:absolute;top:-12px;border-radius:50%;background:radial-gradient(circle, #fff 0 34%, rgba(255,255,255,.55) 56%, rgba(255,255,255,0) 72%);animation:sk-snow ease-in-out infinite;will-change:transform}
+  .sky .sk-h{position:absolute;top:-10px;width:var(--z);height:var(--z);border-radius:50%;background:radial-gradient(circle at 35% 35%, var(--hc-ink), rgba(225,235,250,.75));animation:sk-fall linear infinite;--a:0deg}
+  .sky .sk-f{position:absolute;top:-12px;border-radius:50%;background:radial-gradient(circle, var(--hc-ink) 0 34%, rgba(var(--hc-ink-rgb),.55) 56%, rgba(var(--hc-ink-rgb),0) 72%);animation:sk-snow ease-in-out infinite;will-change:transform}
   .sky .sk-f.near{filter:blur(1.4px)}
-  .sky .sk-st{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff;animation:sk-tw 4s ease-in-out infinite}
+  .sky .sk-st{position:absolute;width:2px;height:2px;border-radius:50%;background:var(--hc-ink);animation:sk-tw 4s ease-in-out infinite}
   .sky .sk-haze{position:absolute;inset:0;background:linear-gradient(to bottom, rgba(150,170,205,0) 25%, rgba(150,170,205,.16) 100%)}
-  .sky .sk-gd{position:absolute;width:var(--s);height:calc(var(--s) * 1.12);border-radius:50% 50% 48% 48% / 56% 56% 44% 44%;background:radial-gradient(circle at 36% 30%, rgba(255,255,255,.75) 0 10%, rgba(255,255,255,.12) 32%, rgba(255,255,255,0) 58%),radial-gradient(circle at 55% 78%, rgba(255,255,255,.18) 0 18%, rgba(0,0,0,.10) 60%, transparent 72%);box-shadow:0 1px 1.5px rgba(0,0,0,.18)}
+  .sky .sk-gd{position:absolute;width:var(--s);height:calc(var(--s) * 1.12);border-radius:50% 50% 48% 48% / 56% 56% 44% 44%;background:radial-gradient(circle at 36% 30%, rgba(var(--hc-ink-rgb),.75) 0 10%, rgba(var(--hc-ink-rgb),.12) 32%, rgba(var(--hc-ink-rgb),0) 58%),radial-gradient(circle at 55% 78%, rgba(var(--hc-ink-rgb),.18) 0 18%, rgba(0,0,0,.10) 60%, transparent 72%);box-shadow:0 1px 1.5px rgba(0,0,0,.18)}
   .sky .sk-gd.sl{animation:sk-slide linear infinite}
   .sky .sk-mist{position:absolute;left:-60%;width:220%;height:23%;border-radius:50%;background:rgba(238,240,246,.26);filter:blur(13px);animation:sk-mist ease-in-out infinite alternate}
-  .sky .sk-w{position:absolute;left:-30%;height:1.5px;border-radius:1px;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.8),rgba(255,255,255,0));animation:sk-wind linear infinite}
+  .sky .sk-w{position:absolute;left:-30%;height:1.5px;border-radius:1px;background:linear-gradient(90deg,rgba(var(--hc-ink-rgb),0),rgba(var(--hc-ink-rgb),.8),rgba(var(--hc-ink-rgb),0));animation:sk-wind linear infinite}
   .sky .sk-fl{position:absolute;inset:0;opacity:0;background:radial-gradient(75% 95% at var(--fx) var(--fy), rgba(228,232,255,.8) 0%, rgba(205,212,255,.28) 42%, rgba(205,212,255,0) 78%);mix-blend-mode:screen;animation:sk-flash linear infinite}
   .sky .sk-fl.dim{background:radial-gradient(60% 70% at var(--fx) var(--fy), rgba(220,226,255,.45) 0%, rgba(205,212,255,.12) 45%, rgba(205,212,255,0) 75%)}
   .sky svg.sk-bolt{position:absolute;inset:0;width:100%;height:100%;opacity:0;overflow:visible;animation:sk-strike linear infinite}
   .sky svg.sk-bolt.dist{filter:blur(.9px)}
   .sk-bolt path{fill:none;stroke-linecap:round;stroke-linejoin:round}
   .sk-bolt .gw{stroke:rgba(178,196,255,.85);filter:blur(2.6px)}
-  .sk-bolt .co{stroke:#fff}
-  .sk-bolt .br{stroke:rgba(255,255,255,.75)}
-  .sk-bolt.dist .co{stroke:rgba(255,255,255,.7)}
+  .sk-bolt .co{stroke:var(--hc-ink)}
+  .sk-bolt .br{stroke:rgba(var(--hc-ink-rgb),.75)}
+  .sk-bolt.dist .co{stroke:rgba(var(--hc-ink-rgb),.7)}
   .sk-bolt.dist .gw{stroke:rgba(178,196,255,.55)}
   /* the still version (Animaties off): everything where it was placed, nothing moves, no lightning */
   .sky.still *,.sky.still::before{animation:none!important}
   .sky.still .sk-d,.sky.still .sk-h{transform:rotate(var(--a))}
   @keyframes sk-pulse{0%,100%{transform:scale(1);opacity:.9}50%{transform:scale(1.08);opacity:1}}
   @keyframes sk-drift{from{transform:translateX(0)}to{transform:translateX(var(--run))}}
-  @keyframes sk-fall{from{transform:translate(0,0) rotate(var(--a))}to{transform:translate(var(--dx),280px) rotate(var(--a))}}
-  @keyframes sk-snow{0%{transform:translate(0,0)}25%{transform:translate(var(--sw),70px)}50%{transform:translate(calc(var(--sw) * -.5 + var(--wx) * .5),140px)}75%{transform:translate(calc(var(--sw) * .8 + var(--wx) * .75),210px)}100%{transform:translate(var(--wx),280px)}}
+  @keyframes sk-fall{from{transform:translate(0,0) rotate(var(--a))}to{transform:translate(var(--dx),var(--fall,280px)) rotate(var(--a))}}
+  @keyframes sk-snow{0%{transform:translate(0,0)}25%{transform:translate(var(--sw),calc(var(--fall,280px) * .25))}50%{transform:translate(calc(var(--sw) * -.5 + var(--wx) * .5),calc(var(--fall,280px) * .5))}75%{transform:translate(calc(var(--sw) * .8 + var(--wx) * .75),calc(var(--fall,280px) * .75))}100%{transform:translate(var(--wx),var(--fall,280px))}}
   @keyframes sk-mist{from{transform:translateX(-10%)}to{transform:translateX(10%)}}
   @keyframes sk-wind{from{transform:translateX(0)}to{transform:translateX(560%)}}
   @keyframes sk-tw{0%,100%{opacity:.2}50%{opacity:.85}}
@@ -310,17 +377,42 @@ export const skyStyles = `
   .card.wxsky .tnow span{font-size:13px;font-weight:400;color:var(--fg-2);opacity:.8;letter-spacing:0}
   .card.wxsky .c.wxc{flex-direction:column;align-items:flex-end;justify-content:center;gap:5px;letter-spacing:.6px;overflow:visible}
   .card.wxsky .c.wxc span{display:flex;align-items:center;gap:4px;line-height:1}
-  .card.wxsky .c.wxc .hl{color:#fff;font-size:12px;gap:0}
+  .card.wxsky .c.wxc .hl{color:var(--hc-ink);font-size:12px;gap:0}
   .card.wxsky .c.wxc .hl em{font-style:normal;color:var(--fg-3)}
   .card.wxsky .c.wxc .mm{color:#a9d3ff;text-transform:none;letter-spacing:.4px}
   .card.wxsky .c.wxc .mm.dry{color:var(--fg-3)}
   .card.wxsky .c.wxc svg,.card.wxsky .snt svg{width:.85em;height:.85em;flex:none}
   .card.wxsky .s{color:var(--fg-2)}
-  .card.wxsky .snt{grid-area:l;padding-top:10px;border-top:1px solid rgba(255,255,255,.18);font-size:13px;font-weight:500;line-height:1.4;color:rgba(255,255,255,.62);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}
-  .card.wxsky .snt b{color:#fff;font-weight:700}
+  .card.wxsky .snt{grid-area:l;padding-top:10px;border-top:1px solid rgba(var(--hc-ink-rgb),.18);font-size:13px;font-weight:500;line-height:1.4;color:rgba(var(--hc-ink-rgb),.62);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}
+  .card.wxsky .snt b{color:var(--hc-ink);font-weight:700}
   .card.wxsky .snt .pp{color:#a9d3ff;font-weight:700;white-space:nowrap}
   .card.wxsky .snt .pp svg{display:inline-block;vertical-align:-.08em;margin-right:2px}
   .card.wxsky .snt .sh{display:none}
+  /* drops on the window: sharp, in front of the soft sky */
+  .glass{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;border-radius:inherit}
+  .glass i{position:absolute;display:block;pointer-events:none}
+  .glass .gb,.glass .gr{width:var(--s);height:calc(var(--s) * 1.08);margin:calc(var(--s) * -.5) 0 0 calc(var(--s) * -.5);border-radius:50% 50% 46% 46% / 54% 54% 46% 46%;
+    background:radial-gradient(circle at 34% 27%, rgba(var(--hc-ink-rgb),.95) 0 8%, rgba(var(--hc-ink-rgb),0) 21%),radial-gradient(ellipse at 50% 86%, rgba(var(--hc-ink-rgb),.42) 0 16%, rgba(var(--hc-ink-rgb),0) 44%),radial-gradient(ellipse at 50% 58%, rgba(var(--hc-ink-rgb),0) 0 48%, rgba(var(--hc-ink-rgb),.2) 76%, rgba(var(--hc-ink-rgb),.42) 93%, rgba(var(--hc-ink-rgb),.1) 100%);
+    box-shadow:0 calc(var(--s) * .14) calc(var(--s) * .2) rgba(0,0,0,.3),inset 0 calc(var(--s) * -.12) calc(var(--s) * .16) rgba(0,0,0,.2)}
+  .glass .gb{animation:gl-land var(--t,14s) linear var(--dl,0s) infinite both}
+  .glass .gr{animation:gl-run var(--t,14s) linear var(--dl,0s) infinite both}
+  .glass .gt{width:calc(var(--s) * .34);height:var(--d);margin-left:calc(var(--s) * -.17);border-radius:99px;transform-origin:50% 0;background:linear-gradient(to bottom, rgba(var(--hc-ink-rgb),.05), rgba(var(--hc-ink-rgb),.26) 85%, rgba(var(--hc-ink-rgb),.1));box-shadow:1px 0 1px rgba(0,0,0,.12);animation:gl-trail var(--t,14s) linear var(--dl,0s) infinite both}
+  .glass.still .gb,.glass.still .gr{animation:none}
+  .glass.still .gt{display:none}
+  @keyframes gl-land{0%{transform:scale(.2);opacity:0}2.5%{transform:scale(1.12);opacity:1}4.5%{transform:scale(1)}86%{transform:scale(1);opacity:1}100%{transform:scale(.85);opacity:0}}
+  @keyframes gl-run{0%{transform:translateY(0) scale(.4);opacity:0}5%{transform:translateY(0) scale(1);opacity:1}
+    52%{transform:translateY(0) scale(1.12,1.06);animation-timing-function:cubic-bezier(.55,0,.85,.55)}
+    96%{transform:translateY(var(--d)) scale(.9,1.14);opacity:1}100%{transform:translateY(var(--d)) scale(.9,1.14);opacity:0}}
+  @keyframes gl-trail{0%,52%{transform:scaleY(0);opacity:0;animation-timing-function:step-end}52.1%{opacity:.9;animation-timing-function:cubic-bezier(.55,0,.85,.55)}
+    96%{transform:scaleY(1);opacity:.85}100%{transform:scaleY(1);opacity:0}}
+  /* the page: the same weather over the photo, behind the cards (Settings → Appearance → Weather on the page) */
+  .pwx{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;container-type:size;animation:fadeIn .8s ease-out both}
+  .pwx .sky{--fall:calc(100cqh + 60px);filter:blur(1.4px)}
+  .pwx .sky.k-rain,.pwx .sky.k-pour,.pwx .sky.k-hail{background:linear-gradient(165deg, rgba(110,140,180,.18) 0%, rgba(55,75,110,.08) 70%)}
+  .pwx .sky.k-storm,.pwx .sky.k-bolt{background:linear-gradient(165deg, rgba(85,70,130,.26) 0%, rgba(35,30,60,.16) 75%)}
+  .pwx .sky:not(.k-rain):not(.k-pour):not(.k-hail):not(.k-storm):not(.k-bolt){background:none}
+  .pwx .sky::before{display:none}
+  .pwx .sk-mist{height:30%;filter:blur(30px)}
   /* the weather popup: the header is the same sky, fading into the popup */
   .popup.wxsky{position:relative}
   .popup.wxsky .skybg{position:absolute;left:0;right:0;top:0;height:240px;z-index:-1;pointer-events:none;-webkit-mask-image:linear-gradient(to bottom,#000 40%,rgba(0,0,0,.45) 70%,transparent 100%);mask-image:linear-gradient(to bottom,#000 40%,rgba(0,0,0,.45) 70%,transparent 100%)}

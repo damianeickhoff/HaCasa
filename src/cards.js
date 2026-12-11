@@ -4,7 +4,7 @@ import { t, locale, timeOpts } from "./i18n.js";
 import { html, nothing } from "lit";
 import { directive, Directive, PartType } from "lit/directive.js";
 import { classMap } from "lit/directives/class-map.js";
-import { icon, isOn, unavailable, num, relTime, shortDate, sinceText, domain } from "./util.js";
+import { icon, isOn, unavailable, num, relTime, shortDate, sinceText, domain, vpPhone } from "./util.js";
 import { name, deviceName } from "./model.js";
 import { washDataQuiet } from "./integrations/washdata.js";
 import { mlibReady, mlibCard } from "./integrations/medialib.js";
@@ -73,8 +73,10 @@ export const ico = (mdi, svg) => (svg = svg || ownName(mdi) || ownFor(mdi)) ? ht
 /** an icon exactly as chosen, never swapped for one of ours: hacasa:… is our SVG (as a mask, so it takes the colour and the
     --mdc-icon-size of wherever it sits, like ha-icon), anything else goes to Home Assistant */
 export const anyIco = v => ownName(v) ? html`<ha-icon class="own" style=${`--own:url("${icon(ownName(v))}")`}></ha-icon>` : html`<ha-icon icon=${v}></ha-icon>`;
+/** like ico, but our own icons as a mask in the text colour, so a row of icons (the ticker) is one colour */
+export const inkIco = (mdi, svg) => (svg = svg || ownName(mdi) || ownFor(mdi)) ? html`<ha-icon class="own" style=${`--own:url("${icon(svg)}")`}></ha-icon>` : html`<ha-icon icon=${mdi}></ha-icon>`;
 /** the user's icon when one is set, else the default (which may map onto our own set) */
-export const uico = (v, mdi, svg) => v ? anyIco(v) : ico(mdi, svg);
+export const uico =(v, mdi, svg) => v ? anyIco(v) : ico(mdi, svg);
 /** per-card user settings (name, icon, tap behaviour, hidden) */
 /* ---------- per-card behaviour: panel-wide defaults per card type, overridden per card ---------- */
 /** card type used for the defaults: entity domain, "plug" for a switch with a power meter, "appliance" for devices with a programme */
@@ -94,7 +96,7 @@ export function condHidden(p, key, tpl, invert) {
   const f = condFalse(r.visible); return invert ? !f : f;
 }
 /** a card set to show only on phones or only on bigger screens (#204); phone = the phone layout (max 900px wide) */
-export const deviceHidden = c => !!c?.showOn && (c.showOn === "phone") !== matchMedia("(max-width:900px)").matches;
+export const deviceHidden = c => !!c?.showOn && (c.showOn === "phone") !== vpPhone();
 /** hidden by a condition {visEntity, visOp, visValue} (a comparison on an entity state) or {tplVisible} (Jinja, rendered as p.templates[tplKey]);
     tplVisibleInvert flips it. Used by cards and status pills */
 export function condHiddenBy(p, c, tplKey) {
@@ -154,8 +156,8 @@ const toggleOrPopup = (p, id, toggle, popup) => pressFor(p, id, toggle, popup);
 export const dot = () => html`<i class="dt"></i>`;
 const Cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 export const ua = () => html`<span class="ua" title=${t("Onbereikbaar")}><ha-icon icon="mdi:alert-circle-outline"></ha-icon></span>`;
-/** card background tint for a coloured light (rgb or colour temperature): bg, the layers over the card's live blur, and
- *  flat, the same as one colour (the light's colour at 8 % over white at 40 %), for performance mode */
+/** the bulb's colour for a lit card (rgb or colour temperature), as "r,g,b": styles.js mixes it into the card from the
+ *  theme tokens (--hc-lit-follow of the bulb over --hc-lit-tinted; a theme with one fixed lit colour sets the follow to 0%) */
 function lightTint(s) {
   const a = s?.attributes || {}, mode = a.color_mode;
   let rgb = null;
@@ -164,12 +166,11 @@ function lightTint(s) {
   else if (!mode && a.rgb_color) rgb = a.rgb_color;
   if (!rgb) return null;
   const [r, g, b] = rgb;
-  const al = .08 + .4 * .92, mix = c => Math.round((c * .08 + 255 * .4 * .92) / al);
-  return { bg: `linear-gradient(135deg, rgba(${r},${g},${b},.08), rgba(${r},${g},${b},.08)), rgba(255,255,255,.4)`, flat: `rgba(${mix(r)},${mix(g)},${mix(b)},${al.toFixed(3)})` };
+  return { bulb: `${r},${g},${b}` };
 }
 /* ---------- light card bottom: brightness steps, colour dots or today's usage (per-card setting "bottom") ---------- */
-const TONES = [["#ffb46e", 2700, "warm wit"], ["#fff2e0", 4000, "neutraal wit"], ["#cfe3ff", 5500, "koel wit"]];
-const DEFAULT_COLORS = ["#ffb46e", "#f27a5c", "#7fb6ff", "#9fcf8a"];
+const TONES = [["#ffb46e", 2700, "warm wit"], ["#fff2e0", 4000, "neutraal wit"], ["#cfe3ff", 5500, "koel wit"]];   // literal: light colour presets (content)
+const DEFAULT_COLORS = ["#ffb46e", "#f27a5c", "#7fb6ff", "#9fcf8a"];   // literal: light colour presets (content)
 const hex2rgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(h.trim()); return m ? [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16)) : null; };
 export const lightCaps = s => { const m = s?.attributes?.supported_color_modes || []; return { rgb: m.some(x => ["hs", "rgb", "xy", "rgbw", "rgbww"].includes(x)), ct: m.includes("color_temp"), dim: m.some(x => x !== "onoff") }; };
 /** 24 hourly bars (or a text line) from the entity's on/off history; loads on first use */
@@ -228,7 +229,7 @@ export function lightCard(p, e) {
   const pct = on ? Math.round((s.attributes.brightness || 255) / 2.55) : 0;
   const dim = s?.attributes?.supported_color_modes?.some(m => m !== "onoff");
   const tint = on && !cardCfg(p, e.id).noColor ? lightTint(s) : null;
-  return html`<div class=${classMap({ card: true, light: true, vs: !!dim, on, unavailable: un, tinted: !!tint, acts: hasActs(p, e.id), ...infoCls(cardCfg(p, e.id)) })} style=${tint ? `--tint:${tint.bg};--tintc:${tint.flat}` : ""}
+  return html`<div class=${classMap({ card: true, light: true, vs: !!dim, on, unavailable: un, tinted: !!tint, acts: hasActs(p, e.id), ...infoCls(cardCfg(p, e.id)) })} style=${tint ? `--bulb:${tint.bulb}` : ""}
       ${pressDir(p, toggleOrPopup(p, e.id, () => p.call("light", "toggle", { entity_id: e.id }), () => p.openPopup({ type: "light", e })))}>
     ${un ? ua() : nothing}
     <div class="i">${icoFor(p, e.id, "mdi:lightbulb-outline", lightIcon(s))}</div>
@@ -257,15 +258,15 @@ export function switchCard(p, e) {
 /* streaming apps: name, brand colour and icon for the card when the player gives no artwork.
    Android TV reports package ids (com.netflix.ninja), Cast/Apple TV report names (Netflix). */
 const APPS = [
-  [/netflix/i, "Netflix", "#e50914", "mdi:netflix"], [/tvunplugged|^youtube ?tv$/i, "YouTube TV", "#ff0000", "mdi:youtube-tv"],   // before YouTube: com.google.android.youtube.tvunplugged
-  [/youtube/i, "YouTube", "#ff0000", "mdi:youtube"], [/plex/i, "Plex", "#e5a00d", "mdi:plex"],
-  [/spotify/i, "Spotify", "#1db954", "mdi:spotify"], [/disney/i, "Disney+", "#113ccf", "mdi:movie-star-outline"], [/amazonvideo|prime ?video|com\.amazon\.avod/i, "Prime Video", "#00a8e1", "mdi:filmstrip"],
-  [/videoland/i, "Videoland", "#e3001b", "mdi:filmstrip"], [/npo/i, "NPO Start", "#ff6d00", "mdi:television-classic"], [/hbo|com\.wbd\.stream|^max$/i, "Max", "#002be7", "mdi:filmstrip"],
-  [/skyshowtime/i, "SkyShowtime", "#5d2ec6", "mdi:filmstrip"], [/kodi/i, "Kodi", "#17b2e7", "mdi:kodi"], [/twitch/i, "Twitch", "#9146ff", "mdi:twitch"],
-  [/com\.apple\.tv|^tv$|apple ?tv/i, "Apple TV", "#555555", "mdi:apple"], [/ziggo/i, "Ziggo GO", "#f48c00", "mdi:television-classic"], [/kpn/i, "KPN TV", "#00c300", "mdi:television-classic"],
-  [/hulu/i, "Hulu", "#1ce783", "mdi:hulu"], [/paramount|com\.cbs\.ott/i, "Paramount+", "#0064ff", "mdi:image-filter-hdr"], [/peacock/i, "Peacock", "#000000", "mdi:alpha-p-circle"],
-  [/tubi/i, "Tubi", "#7408ff", "mdi:alpha-t-circle"], [/pluto/i, "Pluto TV", "#fff200", "mdi:alpha-p-box"], [/espn/i, "ESPN", "#cc0000", "mdi:alpha-e-circle"],
-  [/^sling( ?tv)?$|com\.sling/i, "Sling TV", "#0072ce", "mdi:alpha-s-circle"],
+  [/netflix/i, "Netflix", "#e50914", "mdi:netflix"], [/tvunplugged|^youtube ?tv$/i, "YouTube TV", "#ff0000", "mdi:youtube-tv"],   // before YouTube: com.google.android.youtube.tvunplugged   // literal: streaming brand colours
+  [/youtube/i, "YouTube", "#ff0000", "mdi:youtube"], [/plex/i, "Plex", "#e5a00d", "mdi:plex"],   // literal: streaming brand colours
+  [/spotify/i, "Spotify", "#1db954", "mdi:spotify"], [/disney/i, "Disney+", "#113ccf", "mdi:movie-star-outline"], [/amazonvideo|prime ?video|com\.amazon\.avod/i, "Prime Video", "#00a8e1", "mdi:filmstrip"],   // literal: streaming brand colours
+  [/videoland/i, "Videoland", "#e3001b", "mdi:filmstrip"], [/npo/i, "NPO Start", "#ff6d00", "mdi:television-classic"], [/hbo|com\.wbd\.stream|^max$/i, "Max", "#002be7", "mdi:filmstrip"],   // literal: streaming brand colours
+  [/skyshowtime/i, "SkyShowtime", "#5d2ec6", "mdi:filmstrip"], [/kodi/i, "Kodi", "#17b2e7", "mdi:kodi"], [/twitch/i, "Twitch", "#9146ff", "mdi:twitch"],   // literal: streaming brand colours
+  [/com\.apple\.tv|^tv$|apple ?tv/i, "Apple TV", "#555555", "mdi:apple"], [/ziggo/i, "Ziggo GO", "#f48c00", "mdi:television-classic"], [/kpn/i, "KPN TV", "#00c300", "mdi:television-classic"],   // literal: streaming brand colours
+  [/hulu/i, "Hulu", "#1ce783", "mdi:hulu"], [/paramount|com\.cbs\.ott/i, "Paramount+", "#0064ff", "mdi:image-filter-hdr"], [/peacock/i, "Peacock", "#000000", "mdi:alpha-p-circle"],   // literal: streaming brand colours
+  [/tubi/i, "Tubi", "#7408ff", "mdi:alpha-t-circle"], [/pluto/i, "Pluto TV", "#fff200", "mdi:alpha-p-box"], [/espn/i, "ESPN", "#cc0000", "mdi:alpha-e-circle"],   // literal: streaming brand colours
+  [/^sling( ?tv)?$|com\.sling/i, "Sling TV", "#0072ce", "mdi:alpha-s-circle"],   // literal: streaming brand colours
 ];
 const LAUNCHER = /launcher|leanback|com\.google\.android\.tvlauncher|^home$|^startscherm$/i;
 export function appInfo(raw) {
@@ -901,7 +902,7 @@ export function groupCard(p, g0) {
 
 /* ---------- helpers ---------- */
 export const wasteIcon = l => /gft|groen|bio|organic|garden|food|compost/i.test(l) ? "gft" : /pmd|plastic|pbd|packaging/i.test(l) ? "pmd" : /papier|paper|karton|cardboard/i.test(l) ? "papier" : /rest|grijs|grey|general|residual|landfill/i.test(l) ? "rest" : "trash";
-export const wasteColor = l => /gft|groen/i.test(l) ? "#8fd16a" : /pmd|plastic/i.test(l) ? "#ffb24d" : /papier|paper/i.test(l) ? "#7fb6ff" : /rest/i.test(l) ? "#bbb" : "#fff";
+export const wasteColor = l => /gft|groen/i.test(l) ? "#8fd16a" : /pmd|plastic/i.test(l) ? "#ffb24d" : /papier|paper/i.test(l) ? "#7fb6ff" : /rest/i.test(l) ? "#bbb" : "#fff";   // literal: waste type colours (content)
 export const wasteWhen = w => w.days == null ? w.state : w.days === 0 ? t("vandaag") : w.days === 1 ? t("morgen") : w.days <= 7 ? new Date(w.date).toLocaleDateString(locale(), { weekday: "long" }) : new Date(w.date).toLocaleDateString(locale(), { day: "numeric", month: "short" }).replace(".", "");
 export const wasteSentence = w => w.days == null ? `${w.label}: ${w.state}` : w.days <= 7 ? t("{label} wordt {when} opgehaald", { label: w.label, when: wasteWhen(w) }) : t("{label} wordt op {when} opgehaald", { label: w.label, when: wasteWhen(w) });
 export const condText = c => ({ "clear-night": t("Helder"), cloudy: t("Bewolkt"), fog: t("Mist"), hail: t("Hagel"), lightning: t("Onweer"), "lightning-rainy": t("Onweer"), partlycloudy: t("Half bewolkt"), pouring: t("Stortregen"), rainy: t("Regen"), snowy: t("Sneeuw"), "snowy-rainy": t("Natte sneeuw"), sunny: t("Zonnig"), windy: t("Winderig"), "windy-variant": t("Winderig"), exceptional: t("Uitzonderlijk") }[c] || c || "");

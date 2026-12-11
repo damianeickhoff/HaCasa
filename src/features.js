@@ -93,7 +93,7 @@ export function presetCard(p, r) {
 }
 
 export const featureStyles = `
-  .offline{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:8px;padding:10px 18px;border-radius:999px;background:rgba(242,122,92,.95);color:#fff;font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;box-shadow:0 10px 30px rgba(0,0,0,.35);animation:fadeIn .3s ease-out both}
+  .offline{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:8px;padding:10px 18px;border-radius:999px;background:color-mix(in srgb, var(--hc-alert) 95%, transparent);color:var(--hc-ink);font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;box-shadow:0 10px 30px rgba(var(--hc-shadow-rgb),calc(.35 * var(--hc-shadow-k)));animation:fadeIn .3s ease-out both}
   .offline ha-icon{--mdc-icon-size:18px}
   /* desktop only: the hero is centred with a transform there; on phones it is static, and :has() would out-rank the phone rule (#169) */
   @media (min-width:901px){
@@ -101,58 +101,58 @@ export const featureStyles = `
     @media (max-height:620px){ .title:has(.quick){transform:translateY(-64%)} .quick{margin-top:10px} }
   }
   .quick{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0 5px;max-width:640px}
-  .quick button{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 12px;border:0;border-radius:999px;background:rgba(255,255,255,.14);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:#fff;font:inherit;font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;cursor:pointer;-webkit-tap-highlight-color:transparent}
-  .quick button:active{background:rgba(255,255,255,.3)}
-  .quick button.on{background:rgba(255,255,255,.4)}
+  .quick button{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 12px;border:0;border-radius:999px;background:var(--hc-fill-5);backdrop-filter:blur(var(--hc-blur));-webkit-backdrop-filter:blur(var(--hc-blur));color:var(--hc-ink);font:inherit;font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .quick button:active{background:var(--hc-fill-7)}
+  .quick button.on{background:var(--hc-fill-8)}
   .quick button ha-icon{--mdc-icon-size:18px}
-  .card.presets .s button.add{background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+  .card.presets .s button.add{background:var(--hc-fill-1);box-shadow:inset 0 0 0 1px var(--hc-fill-7)}
   .popup .fc.hours{display:flex;overflow-x:auto;scrollbar-width:none}
   .popup .fc.hours>div{flex:1 0 60px}
   .popup .fc div img.ico{width:24px;height:24px;margin:6px auto;display:block}
-  .popup .fc div.today{background:rgba(255,255,255,.22)}
+  .popup .fc div.today{background:var(--hc-fill-6)}
   .popup .confirm-text{white-space:pre-line}
   .popup.wiz .wfoot{margin-top:22px}
   .popup.wiz .dots{display:flex;gap:6px;justify-content:center;margin-bottom:14px}
-  .popup.wiz .dots i{width:8px;height:8px;border-radius:50%;background:#fff;opacity:.3}
+  .popup.wiz .dots i{width:8px;height:8px;border-radius:50%;background:var(--hc-ink);opacity:.3}
   .popup.wiz .dots i.on{opacity:1}
   .popup.wiz .modes.n3{grid-template-columns:1fr 1fr 1fr}
   .popup.wiz .chips{margin-top:14px}
   .popup li img.avatar{width:34px;height:34px;border-radius:50%;object-fit:cover;margin-left:-2px}
   .popup .form.lines .lrow{display:grid;grid-template-columns:150px 1fr max-content;gap:6px;margin-top:4px}
-  .popup .form.lines .lrow button,.popup .form.lines .addline{border:0;border-radius:var(--r-sm);background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:12px;font-weight:700;padding:9px 12px;cursor:pointer}
+  .popup .form.lines .lrow button,.popup .form.lines .addline{border:0;border-radius:var(--r-sm);background:var(--hc-fill-5);color:var(--hc-ink);font:inherit;font-size:12px;font-weight:700;padding:9px 12px;cursor:pointer}
   .popup .form.lines .addline{margin-top:6px}
   .popup .plist li{grid-template-columns:30px 1fr max-content;padding:10px 12px 10px 16px;font-size:14px}
   .popup .plist li.off{opacity:.45}
   .popup .plist li .btns{display:flex;gap:4px}
-  .popup .plist li .btns button{width:32px;height:32px;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font:inherit;font-weight:700;cursor:pointer;display:grid;place-items:center}
+  .popup .plist li .btns button{width:32px;height:32px;padding:0;border:0;border-radius:50%;background:var(--hc-fill-5);color:var(--hc-ink);font:inherit;font-weight:700;cursor:pointer;display:grid;place-items:center}
   .popup .plist li .btns button:disabled{opacity:.3;cursor:default}
   .popup .plist li .btns button ha-icon{--mdc-icon-size:18px}
   .popup .plist li .grip{display:grid;place-items:center;width:30px;height:34px;margin:-4px 0;cursor:grab;touch-action:none;color:var(--fg-3);user-select:none}
   .popup .plist li .grip ha-icon{--mdc-icon-size:22px}
-  .popup .plist li.drag{background:rgba(255,255,255,.22);border-color:var(--line-on);box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:1}
-  .popup .plist li.drag .grip{cursor:grabbing;color:#fff}
+  .popup .plist li.drag{background:var(--hc-fill-6);border-color:var(--line-on);box-shadow:0 8px 24px rgba(var(--hc-shadow-rgb),calc(.25 * var(--hc-shadow-k)));opacity:1}
+  .popup .plist li.drag .grip{cursor:grabbing;color:var(--hc-ink)}
   .popup .plist li .pt{display:flex;align-items:center;gap:12px;min-width:0;cursor:pointer}
   .popup .plist li .pt>div{min-width:0}
   .popup .plist li .pt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .popup .plist li .pt ha-icon{--mdc-icon-size:20px;flex:none}
-  .popup .plist li.open{border-color:var(--line-on);background:rgba(255,255,255,.14);border-bottom-left-radius:0;border-bottom-right-radius:0}
-  .popup .plist li.ped{display:block;margin-top:-4px;padding:6px 12px 14px;background:rgba(255,255,255,.09);border-color:var(--line-on);border-top:0;border-top-left-radius:0;border-top-right-radius:0;font-size:13px}
+  .popup .plist li.open{border-color:var(--line-on);background:var(--hc-fill-5);border-bottom-left-radius:0;border-bottom-right-radius:0}
+  .popup .plist li.ped{display:block;margin-top:-4px;padding:6px 12px 14px;background:var(--hc-fill-2);border-color:var(--line-on);border-top:0;border-top-left-radius:0;border-top-right-radius:0;font-size:13px}
   .popup .plist li.ped .f{grid-template-columns:130px 1fr}
   .popup .plist li.ped .sh{margin-bottom:2px}
   .popup .plist li.ped .pick{display:flex;flex-direction:column;gap:8px;min-width:0}
   .popup .plist li.ped .pick .chips{display:flex;flex-wrap:wrap;gap:6px}
   .popup .plist li.ped .pick .chips button,.popup .plist li.ped .f>.chips button{height:30px;padding:0 11px;font-size:12px;text-transform:none;letter-spacing:.2px}
   .popup .plist li.ped .f>.chips{display:flex;flex-wrap:wrap;gap:6px}
-  .popup .pillpv{margin-top:8px;padding:12px 14px;border-radius:var(--r-sm);background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.08)}
+  .popup .pillpv{margin-top:8px;padding:12px 14px;border-radius:var(--r-sm);background:rgba(var(--hc-shade-rgb),.18);border:1px solid var(--hc-line-soft)}
   .popup .pillpv .pills{margin:0}
   .popup .pillpv .pills button{cursor:default}
   .popup .pillpv .pills .none{font-size:12px;color:var(--fg-3)}
   .popup .plist + .addbtn{margin-top:4px}
   .popup .form .f small{display:block;font-size:11px;font-weight:500;opacity:.65}
-  .popup .form .f button{border:0;border-radius:var(--r-sm);background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:12px;font-weight:700;padding:9px 12px;cursor:pointer;justify-self:start}
+  .popup .form .f button{border:0;border-radius:var(--r-sm);background:var(--hc-fill-5);color:var(--hc-ink);font:inherit;font-size:12px;font-weight:700;padding:9px 12px;cursor:pointer;justify-self:start}
   .popup .chips{display:flex;flex-wrap:wrap;margin-top:10px}
   .settings input[type=file]{padding:7px 10px;font-size:12px}
-  .settings input[type=checkbox]{width:auto;justify-self:start;accent-color:#fff;transform:scale(1.2)}
+  .settings input[type=checkbox]{width:auto;justify-self:start;accent-color:var(--hc-ink);transform:scale(1.2)}
   .settings .row.quick{grid-template-columns:1.2fr 1fr 1fr 1.4fr max-content max-content;align-items:center}
   .settings .row.quick label{display:flex;align-items:center;gap:4px;font-size:11px;opacity:.8;white-space:nowrap}
   @media (max-width:900px){
@@ -163,7 +163,7 @@ export const featureStyles = `
 `;
 
 /* ---------- a newer HaCasa Nova ---------- */
-const REPO = "damianeickhoff/HaCasa";
+export const REPO = "damianeickhoff/HaCasa";
 const parts = v => String(v || "").replace(/^v/, "").split(/[.-]/).slice(0, 3).map(n => parseInt(n, 10) || 0);
 /** true when version a is newer than b ("v3.0.5" > "3.0.4") */
 export const newer = (a, b) => { const x = parts(a), y = parts(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
@@ -174,11 +174,12 @@ export function selfUpdate(p) {
   if (!hass?.user?.is_admin || p.config.noUpdateCheck) return null;
   const ent = Object.values(hass.states).find(s => s.entity_id.startsWith("update.") && (s.entity_id === "update.hacasa_nova_update" || String(s.attributes.release_url || "").includes(REPO)));
   if (ent) return ent.state === "on" && ent.attributes.skipped_version !== ent.attributes.latest_version
-    ? { to: ent.attributes.latest_version, from: ent.attributes.installed_version, open: () => p.moreInfo(ent.entity_id) } : null;
+    ? { to: ent.attributes.latest_version, from: ent.attributes.installed_version, ent: ent.entity_id, url: ent.attributes.release_url, canInstall: (ent.attributes.supported_features & 1) === 1 && !ent.attributes.in_progress, open: () => p.openPopup({ type: "update" }) } : null;
   if (SUFFIX) return null;
   checkGithub(p);
   const g = p.ghLatest;
-  return g?.tag && newer(g.tag, VERSION) ? { to: g.tag, from: VERSION, open: () => window.open(g.url, "_blank", "noopener") } : null;
+  let skipped = null; try { skipped = JSON.parse(localStorage.getItem("hacasa-nova:update-skip") || "null"); } catch { /* private mode */ }
+  return g?.tag && newer(g.tag, VERSION) && skipped !== g.tag ? { to: g.tag, from: VERSION, url: g.url, open: () => p.openPopup({ type: "update" }) } : null;
 }
 let ghBusy = false;
 function checkGithub(p) {
