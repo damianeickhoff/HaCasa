@@ -29,7 +29,7 @@ const LABELS = () => ({
   groups: t("Groepen"), graphs: t("Grafieken"), attention: t("Aandacht"), roomImage: t("Kamerfoto"), noMotion: t("Beweging"),
   devices: t("Apparaten"), pills: t("Statuspillen"), more: t("Meer-menu"), pageModes: t("Extra pagina's"), navMode: t("Navigatie"), phoneNav: t("Telefoon"),
   image: t("Achtergrond"), greeting: t("Begroeting"), lowBattery: t("Batterij bijna leeg"), weather: t("Weer"), situations: t("Situaties"), reflect: t("Reflectie"), cardRows: t("Kaartrijen"),
-  templates: t("Templatekaarten"), idleMinutes: t("Rustscherm"), hidden: t("Verborgen kaarten"), order: t("Volgorde"), dim: t("Helderheid"),
+  templates: t("Templatekaarten"), idleMinutes: t("Schermbeveiliging"), saver: t("Schermbeveiliging"), after: t("Starten na"), wake: t("Wakker worden"), night: t("Nacht"), overlay: t("Over elke modus"), schedule: t("Schema"), hidden: t("Verborgen kaarten"), order: t("Volgorde"), dim: t("Helderheid"),
   bgPos: t("Uitsnede"), lines: t("Eigen regels"), add: t("Toegevoegde kaarten"), keep: t("Toegevoegde kaarten"), ticker: t("Meldingenregel"),
   energy: t("Energie"), calendars: t("Agenda's"), waste: t("Afval"), quick: t("Snelle acties"), doorbell: t("Deurbel / camera-popup"),
 });
@@ -41,12 +41,15 @@ const entName = (p, id) => p.hass?.states?.[id]?.attributes?.friendly_name || id
 /** where a setting lives in Settings: its section (tab), the group in it (to open and flash) and, for a page, the page */
 const LOOK = { theme: "Uiterlijk", themeMode: "Uiterlijk", font: "Uiterlijk", wxStyle: "Uiterlijk", reflect: "Uiterlijk", perfMode: "Uiterlijk", noMotion: "Uiterlijk", pageWeather: "Uiterlijk", cardRows: "Uiterlijk", title: "Uiterlijk",
   language: "Taal en tijd", timeFormat: "Taal en tijd", topbar: "Bovenbalk", navMode: "Bovenbalk", navExpand: "Bovenbalk", maxRooms: "Bovenbalk", rooms: "Bovenbalk",
-  phoneNav: "Op telefoon", bottomTabs: "Op telefoon", idleMinutes: "Slaapstand" };
+  phoneNav: "Op telefoon", bottomTabs: "Op telefoon" };
+const SAVER = { after: "Wanneer", where: "Wanneer", busy: "Wanneer", modes: "Wat er te zien is", how: "Wat er te zien is", mode: "Wat er te zien is", every: "Wat er te zien is", shuffle: "Wat er te zien is", schedule: "Wat er te zien is", overlay: "Over elke modus", wake: "Wakker worden", night: "Nacht" };
 const HOME = { attention: "Aandacht", lowBattery: "Aandacht", quick: "Snelle acties", tickerCalendars: "Regel onder de begroeting", energy: ["conn", "Energie"], calendars: ["conn", "Agenda's"], waste: ["conn", "Afval"],
   doorbell: ["dev", "Deurbel / camera-popup"], bannerSensors: ["dev", "Bewegingsbalk"], nowPlaying: ["look", "Zwevende mediaspeler"] };
 function whereOf(path) {
   const [a, b] = path;
   if (a === "pages") return { tab: "rooms", page: b };
+  if (a === "idleMinutes") return { tab: "saver", grp: "Wanneer" };
+  if (a === "saver") return { tab: "saver", grp: SAVER[b] };
   if (a in LOOK) return { tab: "look", grp: LOOK[a] };
   if (a === "more") return { tab: "rooms", grp: "Meer-menu" };
   if (a === "pageModes" || a === "media" && b === "off") return { tab: "rooms", grp: "Extra pagina's" };

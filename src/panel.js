@@ -28,7 +28,11 @@ import { keepDraft, draftOffer, forgetDraft, diffList } from "./unsaved.js";
 import { renderPage, PAGES, PAGE_ALIAS, PAGE_URL, pageKey, LIB_PAGES, OVERVIEW_PAGES, pageMode } from "./pages.js";
 import { slidesLayer } from "./integrations/photolib.js";
 import { nowPlaying } from "./nowplaying.js";
-import { subscribeNotifications, hourlyToday, idleScreen } from "./extras.js";
+import { subscribeNotifications, hourlyToday } from "./extras.js";
+import { saverScreen, saverTick, saverWoke, saverWatch } from "./saver.js";
+import { sunAt, homeAt } from "./astro.js";
+/** is the sun up? sun.sun, else worked out from the home's location */
+const sunUp = p => { const s = p.hass.states["sun.sun"]; return s ? s.state === "above_horizon" : sunAt(new Date(), ...homeAt(p)).alt > -0.83; };
 import { fetchEvents, fetchHistory, nextEvent, birthdayDays, applianceState, applianceEnd, tickerCalendars } from "./extras2.js";
 import { isHidden, pressDir, label, cardCfg, APPLIANCE_ACTIVE, applianceIcon, condHiddenBy, deviceHidden, anyIco, inkIco, wxDays } from "./cards.js";
 import { wxIcon, wxDefs, sky } from "./sky.js";
@@ -107,7 +111,7 @@ class HacasaNova extends LitElement {
     this._onResize = () => { clearTimeout(this._rsT); this._rsT = setTimeout(() => this.requestUpdate(), 150); }; addEventListener("resize", this._onResize);
     this._mq = matchMedia("(max-width:900px)"); this._mq.addEventListener("change", this._onResize);   // phone ⇄ desktop layout is decided in render()
     this._ro = new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w !== this._hostW) { this._hostW = w; this.requestUpdate(); } }); this._ro.observe(this);   // the HA sidebar opening changes the panel's width, not the window's
-    this._idleT = setInterval(() => { const m = +(this.config.idleMinutes ?? 0); if (m > 0 && !this.idle && Date.now() - this._lastActivity > m * 60000) this.idle = true; if (!this.preview) followTick(this); }, 5000);
+    this._idleT = setInterval(() => { saverTick(this); if (!this.preview) followTick(this); }, 5000);   // the screensaver (saver.js)
     // swipe between rooms (touch only, outside the card strip)
     this._swipeDown = e => { if (e.pointerType !== "touch" || e.composedPath().some(el => el.classList && (el.classList.contains("strip") || el.classList.contains("overlay") || el.classList.contains("page") || el.classList.contains("settings") || el.classList.contains("nav")))) { this._sw = null; return; } this._sw = { x: e.clientX, y: e.clientY, t: Date.now() }; };
     this._swipeUp = e => { if (!this._sw) return; const dx = e.clientX - this._sw.x, dy = e.clientY - this._sw.y, dt = Date.now() - this._sw.t; this._sw = null; if (dt < 600 && Math.abs(dx) > 70 && Math.abs(dy) < 50) this.swipe(dx < 0 ? 1 : -1); };
@@ -117,7 +121,8 @@ class HacasaNova extends LitElement {
     this.addEventListener("pointerdown", e => { if (this.drawer && !e.composedPath().some(el => el.classList?.contains("links") || el.classList?.contains("rtab") || (el.tagName === "BUTTON" && el.classList.contains("menu")))) this.drawer = false; });   // the menu and rooms buttons toggle it themselves
   }
   disconnectedCallback() { super.disconnectedCallback(); this._ro?.disconnect(); clearTimeout(this._userRetry); if (this.userConfig === undefined) this._userLoaded = false; clearInterval(this._clock); clearInterval(this._ticker); clearInterval(this._idleT); removeEventListener("keydown", this._onKey); removeEventListener("resize", this._onResize); this._mq?.removeEventListener("change", this._onResize); if (this._onHash) removeEventListener("hashchange", this._onHash); for (const ev of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"]) removeEventListener(ev, this._activity); this._unsubNotif?.(); this._unsubNotif = null; }
-  wake() { this.idle = false; this._lastActivity = Date.now(); }
+  /** wake from the screensaver: by touch (nothing), or by "motion" (with its room), "arrive" or "alert" (saver.js) */
+  wake(by, room) { const was = this.idle; this.idle = false; this._lastActivity = Date.now(); if (was) saverWoke(this, by, room); }
   /** go to the previous/next room in nav order (home is before the first room) */
   swipe(dir) { const order = [null, ...this.rooms]; const i = order.findIndex(r => (r?.id || null) === (this.room?.id || null)); const n = order[i + dir]; if (n !== undefined) this.go(n); }
   /** a window from last week to five weeks ahead: enough for the week view to page through without refetching */
@@ -282,9 +287,9 @@ class HacasaNova extends LitElement {
     setLang(this.config.language || pickLang(this.hass.language || this.hass.locale?.language));
     if (this.settings || this.page) this.classList.remove("rows2");   // set per view by stripRows()
     { const sc = this.cardScale(); if (!sc) { this.style.removeProperty("--u"); this.style.removeProperty("--cz"); } else if (!this.classList.contains("rows2")) { this.style.setProperty("--u", sc.u1 + "px"); this.style.setProperty("--cz", sc.u1); } }   // card size for pages and popups too
-    { const c = (this.settings && this.draft) || this.config, th = c.theme === "classic"; this.classList.toggle("classic", th); const sys = !!this.hass.themes?.darkMode, m = c.themeMode || "";
-      // colour mode: Classic follows Home Assistant unless set; Nova stays dark unless set to light or to follow Home Assistant ("auto")
-      this.classList.toggle("cdark", th && (m && m !== "auto" ? m === "dark" : sys)); this.classList.toggle("nlight", !th && (m === "light" || (m === "auto" && !sys))); setWxStyle(c.wxStyle || (th ? "simple" : "real")); }   // Settings → Look → Theme (classic.js); previewed live from the settings draft
+    { const c = (this.settings && this.draft) || this.config, th = c.theme === "classic"; this.classList.toggle("classic", th); const m = c.themeMode || "", sys = m === "sun" ? !sunUp(this) : !!this.hass.themes?.darkMode;   // "sun": light while the sun is up, dark after sunset
+      // colour mode: Classic follows Home Assistant unless set; Nova stays dark unless set to light, to follow Home Assistant ("auto") or the sun ("sun")
+      this.classList.toggle("cdark", th && (m && m !== "auto" && m !== "sun" ? m === "dark" : sys)); this.classList.toggle("nlight", !th && (m === "light" || ((m === "auto" || m === "sun") && !sys))); setWxStyle(c.wxStyle || (th ? "simple" : "real")); }   // Settings → Look → Theme (classic.js); previewed live from the settings draft
     if (this.config.font === "system") this.style.setProperty("--font", SYSTEM_FONT); else this.style.removeProperty("--font");   // Settings → General → Font
     if (setTimeFormat(this.hass.locale, this.config.timeFormat)) this.now = clock();   // a changed time format shows at once, not at the next tick
     const still = !!this.config.noMotion || matchMedia("(prefers-reduced-motion: reduce)").matches; this.classList.toggle("still", still); this.classList.toggle("calm", !!this.config.perfMode); setMotion(!still);
@@ -305,7 +310,7 @@ class HacasaNova extends LitElement {
     }
     this._attentionTick = attentionTick;
     if (!this.preview) {   // a preview (studio.js) gets these from the panel that made it
-      watchTriggers(this);
+      watchTriggers(this); saverWatch(this);
       if (!viewing() && this.userConfig?.setupDone && !this.userConfig.kept30 && !this._keepRan && this.hass.areas && Object.keys(this.hass.states).length) { this._keepRan = true; this.migrateKeep(); }
       if (!this._wizardShown && this.userConfig !== undefined && !this.userConfig?.setupDone && !this.cardConfig) { this._wizardShown = true; this.popup = { type: "wizard", step: 0 }; }
       if (!this._hinted && !viewing() && this.userConfig !== undefined && this.userConfig?.setupDone && !this.userConfig?.hintSeen) { this._hinted = true; this.showToast(t("Tik op een kaart om te schakelen, houd vast voor details. Via ⋯ in de popup stel je dit per kaart in."), 9000, "info"); this.saveUser({ hintSeen: true }); }
@@ -634,7 +639,7 @@ class HacasaNova extends LitElement {
   /** after sunset (sun.sun), or 20:00–07:00 without it: the night photo of a "day and night" background */
   get isNight() { const s = this.home?.sun?.state || this.hass?.states["sun.sun"]?.state; if (s) return s === "below_horizon"; const h = new Date().getHours(); return h < 7 || h >= 20; }
   /** dark mode for a "day and night" background that follows it: Classic's colour mode, otherwise Home Assistant's */
-  get isDark() { return this.classList.contains("classic") ? this.classList.contains("cdark") : this.classList.contains("nlight") ? false : this.config?.themeMode === "dark" || !!this.hass?.themes?.darkMode; }
+  get isDark() { return this.classList.contains("classic") ? this.classList.contains("cdark") : this.classList.contains("nlight") ? false : this.config?.themeMode === "dark" || this.config?.themeMode === "sun" || !!this.hass?.themes?.darkMode; }   // "sun" at night: nlight is off, so dark
   get bgEnv() { return { night: this.isNight, dark: this.isDark }; }
   bgRaw(room) { const timed = timedImage(this.pageCfg(room ? room.id : "home"), undefined, this.bgEnv); return timed || (room ? (room.images || [room.image])[0] : this.homeImage) || ""; }
   bgUrl(room) {
@@ -829,7 +834,8 @@ class HacasaNova extends LitElement {
       ${draftOffer(this)}
       ${this.toast ? html`<div class=${classMap({ toast: true, info: this.toastCls === "info", ok: this.toastCls === "ok", out: !!this.toastOut })}>${this.toastCls === "ok" ? html`<ha-icon icon="mdi:check-circle-outline"></ha-icon>` : nothing}${this.toast}</div>` : nothing}
       ${this.popup && innerWidth <= 900 ? html`<div class="overlay" @click=${e => { if (e.target.classList.contains("overlay") || e.target.closest?.("[data-close]")) this.popup = null; }}>${this.safePopup()}</div>` : nothing}
-      ${innerWidth <= 900 ? iconPicker(this) : nothing}`;   // settings: one panel next to the real page (studio.js); popups show inside its preview, except on a phone
+      ${innerWidth <= 900 ? iconPicker(this) : nothing}
+      ${this.idle ? saverScreen(this) : nothing}`;   // settings: one panel next to the real page (studio.js); popups show inside its preview, except on a phone
     const room = this.room, h = this.home;
     const isPage = this.settings || this.page;
     if (isPage || room) this.classList.remove("night", "nalert");   // the night look belongs to the home page only
@@ -885,7 +891,7 @@ class HacasaNova extends LitElement {
       ${draftOffer(this)}
       ${this.toast ? html`<div class=${classMap({ toast: true, info: this.toastCls === "info", ok: this.toastCls === "ok", out: !!this.toastOut })}>${this.toastCls === "ok" ? html`<ha-icon icon="mdi:check-circle-outline"></ha-icon>` : nothing}${this.toast}</div>` : nothing}
       ${slidesLayer(this)}
-      ${this.idle ? idleScreen(this) : nothing}
+      ${this.idle || (this.preview?.settings && this.preview.stab === "saver") ? saverScreen(this) : nothing}
       ${this.popup ? html`<div class="overlay" @click=${e => { if ((e.target.classList.contains("overlay") && this.popup?.type !== "wizard") || e.target.closest?.("[data-close]")) this.popup = null; }}>${this.safePopup()}</div>` : nothing}
       ${iconPicker(this)}
     `;

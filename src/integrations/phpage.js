@@ -5,6 +5,7 @@
 // below, and buttons to show it on a TV or use it as a room's background.
 // The photos, their folders and metadata come from photolib.js (Home Assistant's media sources, read in the browser).
 import { html, nothing } from "lit";
+import { saverCfg } from "../saver.js";
 import { classMap } from "lit/directives/class-map.js";
 import { t, tn, locale, timeOpts } from "../i18n.js";
 import { ico } from "../cards.js";
@@ -220,15 +221,15 @@ function hero(p, M, mem) {
 }
 /** the idle screen, summed up, with a way to its settings */
 function idleCard(p) {
-  const ph = p.config.photos || {}, on = !!ph.idle && (p.config.idleMinutes ?? 0) > 0;
+  const ph = p.config.photos || {}, sv = saverCfg(p.config), on = sv.after > 0 && (sv.modes.includes("photos") || sv.schedule.some(x => x.mode === "photos") && sv.how === "time");
   const n = (ph.folders?.length || (ph.folder ? 1 : 0));
   const rows = [[t("Toont"), n ? tn(n, "{n} map", "{n} mappen") : t("alle foto's")], [t("Wisselt"), t("elke {n} s", { n: ph.interval || 8 })],
     ...(ph.stars ? [[t("Alleen"), "★".repeat(ph.stars) + (ph.stars < 5 ? "+" : "")]] : []), ...(ph.keyword ? [[t("Trefwoord"), ph.keyword]] : [])];
   return html`<aside class="pvidle">
-    <div class="pvidh"><span>${t("Slaapstand")}</span><b class=${on ? "on" : ""}>${on ? t("Aan") : t("Uit")}</b></div>
+    <div class="pvidh"><span>${t("Schermbeveiliging")}</span><b class=${on ? "on" : ""}>${on ? t("Aan") : t("Uit")}</b></div>
     <h3>${t("Diavoorstelling")}</h3>
     <dl>${rows.map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl>
-    <button class="tap" @click=${() => p.openCardForm("photolib")}><ha-icon icon="mdi:cog-outline"></ha-icon><span>${t("Instellingen")}</span></button>
+    <button class="tap" @click=${() => { p.stab = "saver"; p.sopen = true; p._svPick = "photos"; p.nav(p.pagePath("instellingen")); }}><ha-icon icon="mdi:cog-outline"></ha-icon><span>${t("Instellingen")}</span></button>
   </aside>`;
 }
 /** the tabs and the filters */

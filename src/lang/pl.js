@@ -779,4 +779,5 @@ export default {
   "In gebruik": "W użyciu",
   "Probeer": "Wypróbuj",
   "Slecht leesbaar: {what}. Anderen zien dit ook; kies een andere kleur op het tabblad Stijl.": "Słabo czytelne: {what}. Inni też to zobaczą; wybierz inny kolor na karcie Styl.",
+  "met de zon": "ze słońcem",
 };

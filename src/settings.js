@@ -1,5 +1,6 @@
 import { birthdayDays, tickerCalendars } from "./extras2.js";
 import { dynSettings } from "./dyn-settings.js";
+import { saverSettings, saverSettingsStyles } from "./saver-settings.js";
 import { situationOf, SITUATION_LABEL } from "./situation.js";
 // Settings page: edits a draft of the config and stores it per user with Home Assistant's
 // frontend user-data storage (frontend/set_user_data). config.json stays the base; user data overrides it.
@@ -190,7 +191,8 @@ const chips = (states, cur, allIds, setList, extra = () => nothing) => html`<div
  *  the whole panel, or what several cards share, lives here: what one card uses is in that card's settings
  *  (card-globals.js), what one page uses in its page settings */
 export const CATEGORIES = () => [
-  { id: "look", label: t("Weergave"), sub: t("taal, uiterlijk, bovenbalk en kamers, telefoon, slaapstand"), icon: "mdi:palette-outline" },
+  { id: "look", label: t("Weergave"), sub: t("taal, uiterlijk, bovenbalk en kamers, telefoon"), icon: "mdi:palette-outline" },
+  { id: "saver", label: t("Schermbeveiliging"), sub: t("wat het scherm toont als niemand het gebruikt, wakker worden, nacht"), icon: "mdi:monitor-shimmer", note: t("Tik op een modus om hem links te zien; het vinkje zet hem aan.") },
   { id: "rooms", label: t("Pagina's"), sub: t("per pagina, extra pagina's, Meer-menu"), icon: "mdi:file-document-multiple-outline" },
   { id: "home", label: t("Startpagina"), sub: t("meldingen, aandacht, situatie, snelle acties"), icon: "mdi:home-outline", note: t("Wat de startpagina doet, naast de kaarten zelf.") },
   { id: "dyn", label: t("Dynamisch"), sub: t("wat vooraan staat, beweging volgen, per apparaat"), icon: "mdi:auto-fix", note: t("Het dashboard past zich aan aan wat er in huis gebeurt. Elke functie apart aan te zetten, en te beperken tot bepaalde apparaten.") },
@@ -257,8 +259,8 @@ export function renderSettings(p) {
       ${grp(t("Uiterlijk"), () => html`
         ${field(t("Thema"), pills([{ v: "", l: "Nova" }, { v: "classic", l: "Classic" }], d.theme || "", "", v => set("theme", v)), t("Nova: glas over de foto; Classic: effen kaarten in de stijl van HaCasa Classic, de foto blijft de achtergrond"))}
         ${field(t("Eigen thema"), html`<button class="hct-open" @click=${() => { p.thEd = { tab: "style" }; toTop(p); }}><ha-icon icon="mdi:palette-outline"></ha-icon>${d.themeCss ? parseTheme(d.themeCss).meta.name || t("Mijn thema") : t("Thema aanpassen")}<ha-icon icon="mdi:chevron-right"></ha-icon></button>`, t("kleuren, vormen en eigen CSS, met het voorbeeld ernaast; delen en de galerij"))}
-        ${d.theme === "classic" ? field(t("Kleurmodus"), pills([{ v: "", l: t("automatisch") }, { v: "light", l: t("licht") }, { v: "dark", l: t("donker") }], d.themeMode === "auto" ? "" : d.themeMode || "", "", v => set("themeMode", v)), t("automatisch volgt de donkere modus van Home Assistant"))
-          : field(t("Kleurmodus"), pills([{ v: "", l: t("donker") }, { v: "light", l: t("licht") }, { v: "auto", l: t("automatisch") }], d.themeMode === "dark" ? "" : d.themeMode || "", "", v => set("themeMode", v || undefined)), t("licht: heldere glazen kaarten met donkere tekst; automatisch volgt de donkere modus van Home Assistant"))}
+        ${d.theme === "classic" ? field(t("Kleurmodus"), pills([{ v: "", l: t("automatisch") }, { v: "light", l: t("licht") }, { v: "dark", l: t("donker") }, { v: "sun", l: t("met de zon") }], d.themeMode === "auto" ? "" : d.themeMode || "", "", v => set("themeMode", v)), t("automatisch volgt de donkere modus van Home Assistant; met de zon is licht overdag en donker na zonsondergang"))
+          : field(t("Kleurmodus"), pills([{ v: "", l: t("donker") }, { v: "light", l: t("licht") }, { v: "auto", l: t("automatisch") }, { v: "sun", l: t("met de zon") }], d.themeMode === "dark" ? "" : d.themeMode || "", "", v => set("themeMode", v || undefined)), t("licht: heldere glazen kaarten met donkere tekst; automatisch volgt de donkere modus van Home Assistant; met de zon is licht overdag en donker na zonsondergang"))}
         ${field(t("Weerspiegeling"), check(d.reflect ?? (d.theme === "classic" && !d.noReflect), v => set("reflect", v)), t("een zachte, wazige spiegeling van de kaarten eronder, zoals op een tafelblad; op een groot scherm"))}
         ${field(t("Lettertype"), html`<select @change=${e => set("font", e.target.value || undefined)}><option value="" ?selected=${!d.font}>${t("Hanken Grotesk (meegeleverd)")}</option><option value="system" ?selected=${d.font === "system"}>${t("systeemlettertype")}</option></select>`, t("Hanken Grotesk zit in HaCasa Nova zelf, er wordt niets van internet geladen"))}
         ${field(t("Weerstijl"), pills([{ v: "real", l: t("realistisch") }, { v: "simple", l: t("eenvoudig") }], d.wxStyle || (d.theme === "classic" ? "simple" : "real"), "", v => set("wxStyle", v)), t("weericonen en de lucht achter de weerkaart: realistisch, of eenvoudige lijnen die bij Classic passen"))}
@@ -286,10 +288,7 @@ export function renderSettings(p) {
         ${field(t("Tonen"), check(!!d.home?.nowPlaying?.on, v => setNp("on", v || undefined)))}
         ${field(t("Speler"), select(hass, "media_player", d.home?.nowPlaying?.player, v => setNp("player", v || undefined), { empty: t("de speler die nu speelt") }))}
         ${field(t("Laatste nummer laten staan"), check(!!d.home?.nowPlaying?.keep, v => setNp("keep", v || undefined)), t("anders verdwijnt de balk als er niets speelt"))}`, { foot: t("op telefoons een nu-speelt-balk boven de navigatie; tik erop voor de bediening") })}
-      ${grp(t("Slaapstand"), () => html`
-        ${fdiv(t("Slaapstand na"), html`<div class="two">${number(d.idleMinutes ?? 0, v => set("idleMinutes", v))}<button @click=${() => p.showIdle()}>${t("Nu tonen")}</button></div>`, t("minuten zonder aanraking; 0 = uit"))}
-        ${phOn ? field(t("Foto's in de slaapstand"), check(!!d.photos?.idle, v => set("photos", { ...(d.photos || {}), idle: v || undefined })), (d.idleMinutes ?? 0) > 0 ? t("de diavoorstelling vult het slaapscherm, met een kleine klok; tik om te stoppen") : t("zet eerst ‘Slaapstand na’ op een aantal minuten")) : nothing}`)}`,
-
+    `,
     rooms: () => html`
       ${grp(t("Pagina's"), () => html`
         ${fdiv(t("Standaardachtergrond kamers"), photoField(p, d.roomImage, v => set("roomImage", v), "/local/images/rooms/{slug}.jpg", () => p.openPopup({ type: "photopick", cur: d.roomImage, pick: id => { set("roomImage", id); p.popup = null; } })), t("voor elke kamer zonder eigen achtergrond; een eigen achtergrond kies je per pagina met het tandwiel. In een pad wordt {slug} de naam van de kamer.", { slug: "{slug}" }))}
@@ -332,6 +331,7 @@ export function renderSettings(p) {
         <button class="add" @click=${() => setHome("quick", [...quick, { label: "", type: "scene" }])}>${t("+ snelle actie")}</button>`, { foot: t("knoppen onder de begroeting op de startpagina") })}`,
 
     dyn: () => dynSettings(p, d, { grp, fdiv, number, set }),
+    saver: () => saverSettings(p, d, { grp, fdiv, number, set }),
 
     dev: () => html`
       ${grp(t("Kaartstandaarden"), () => defaultsGrid(p, d), { bare: true, wide: true, foot: t("tik op een kaart om de standaard voor die soort in te stellen; per kaart aan te passen via ⋯ in de popup") })}
@@ -458,7 +458,7 @@ export function renderSettings(p) {
       </div></header>`}
     <div class="sbody">
       <nav class="tabs">
-        <label class="ssearch"><ha-icon icon="mdi:magnify"></ha-icon><input type="search" .value=${p.sq || ""} placeholder=${t("Zoek in instellingen")} aria-label=${t("Zoek in instellingen")} @input=${e => { p.sq = e.target.value; }}></label>
+        <label class="ssearch"><ha-icon icon="mdi:magnify"></ha-icon><input type="search" class="sq" .value=${p.sq || ""} placeholder=${t("Zoek in instellingen")} aria-label=${t("Zoek in instellingen")} @input=${e => { p.sq = e.target.value; }}></label>
         ${results ? (results.length ? html`<div class="sres">${results.map(r => html`<button @click=${r.go}><b>${r.label}</b><small>${r.path}</small>${r.tag ? html`<i>${r.tag}</i>` : nothing}</button>`)}</div>`
           : html`<div class="snone">${t("Niets gevonden voor “{q}”", { q: p.sq.trim() })}</div>`)
         : cats.map(c => html`<button class=${c.id === tab ? "on" : ""} @click=${() => { p.stab = c.id; p.spage = null; p.thEd = null; p.sopen = true; toTop(p); }}><ha-icon icon=${c.icon}></ha-icon><span>${c.label}<small>${c.sub}</small></span></button>`)}

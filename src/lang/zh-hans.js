@@ -1583,4 +1583,5 @@ export default {
   "In gebruik": "使用中",
   "Probeer": "试用",
   "Slecht leesbaar: {what}. Anderen zien dit ook; kies een andere kleur op het tabblad Stijl.": "难以阅读：{what}。其他人也会看到；请在“样式”标签中选择其他颜色。",
+  "met de zon": "跟随太阳",
 };

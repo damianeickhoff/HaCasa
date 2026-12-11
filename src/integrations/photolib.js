@@ -208,17 +208,6 @@ export function phoFolders(p) {
   return out;
 }
 
-/** idle screen: the slideshow of the chosen photos, with the time; any touch wakes the panel */
-export function phoIdle(p) {
-  if (!p.config.photos?.idle || p.config.photos?.off === true) return null;
-  const list = chosen(p, 400); if (!list.length) return null;
-  const clock = new Date().toLocaleTimeString(locale(), timeOpts());
-  return html`<div class="idle phidle" @pointerdown=${() => p.wake()}>
-    <hcn-slides class="saver" .hass=${p.hass} .items=${list} .start=${Math.floor(Math.random() * list.length)} .interval=${+(p.config.photos?.interval || 0) || 8} shuffle passive ?still=${!!p.config.perfMode || !!p.config.noMotion}></hcn-slides>
-    <div class="iclock small">${clock}</div>
-  </div>`;
-}
-
 /** the slideshow: two layers that cross-fade, each photo whole (contain) over a blurred copy of itself that fills the screen, a
  *  slow zoom while it stands. The next photo is resolved and decoded before the switch, so it never paints in half-loaded.
  *  Tap left / right (or the arrow keys) for back / next, in the middle (or Escape) to close, Space pauses. `passive`: no
@@ -231,7 +220,7 @@ function soft(im) {
     const g = c.getContext("2d"); g.filter = "blur(2px) saturate(1.2)"; g.drawImage(im, -2, -2, w + 4, h + 4); return c.toDataURL("image/jpeg", .7); } catch { return null; }
 }
 class Slides extends LitElement {
-  static properties = { hass: { attribute: false }, items: { attribute: false }, start: { type: Number }, interval: { type: Number }, shuffle: { type: Boolean }, passive: { type: Boolean }, still: { type: Boolean }, paused: { type: Boolean }, _a: { state: true }, _b: { state: true }, _top: { state: true }, _paused: { state: true } };
+  static properties = { hass: { attribute: false }, items: { attribute: false }, caption: { attribute: false }, start: { type: Number }, interval: { type: Number }, shuffle: { type: Boolean }, passive: { type: Boolean }, still: { type: Boolean }, paused: { type: Boolean }, _a: { state: true }, _b: { state: true }, _top: { state: true }, _paused: { state: true } };
   constructor() { super(); this._top = "a"; this._urls = new Map(); this._key = e => this.onKey(e); }
   connectedCallback() { super.connectedCallback(); window.addEventListener("keydown", this._key); this._i = -1; this._order = null; this._paused = !!this.paused; this.go(0); }
   disconnectedCallback() { super.disconnectedCallback(); window.removeEventListener("keydown", this._key); clearTimeout(this._t); }
@@ -281,6 +270,7 @@ class Slides extends LitElement {
       ${cur && !this.passive ? html`<div class="cap"><b>${cur.x.name || photoName(cur.x.title)}</b>${cur.x.sub ? html`<span class="sub">${cur.x.sub}</span>` : nothing}<span>${(this._i + 1)} / ${n}${this._paused ? " · " + t("gepauzeerd") : ""}</span></div>
         <button class="pp" title=${this._paused ? t("Afspelen") : t("Pauze")} @click=${e => { e.stopPropagation(); this._paused = !this._paused; this._paused ? clearTimeout(this._t) : this.go(1); }}>${this._paused ? "▶" : "❚❚"}</button>
         <button class="x" title=${t("Sluiten")} @click=${e => { e.stopPropagation(); this.close(); }}>✕</button>` : nothing}
+      ${cur && this.passive && this.caption?.(cur.x) ? html`<div class="cap big"><b>${this.caption(cur.x)}</b></div>` : nothing}
     </div>`;
   }
   static styles = css`
@@ -296,7 +286,7 @@ class Slides extends LitElement {
     .still .blur.css{filter:brightness(.4)} .still img{animation:none}
     @keyframes kz{from{transform:scale(1)}to{transform:scale(1.08)}}
     .cap{position:absolute;left:24px;bottom:22px;display:flex;flex-direction:column;gap:3px;color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.7);pointer-events:none;font-family:inherit}   /* literal: full-screen photo viewer over the photo */
-    .cap b{font-size:15px;font-weight:600} .cap span{font-size:11px;letter-spacing:1px;opacity:.7} .cap span.sub{font-size:13px;letter-spacing:0;opacity:.85}
+    .cap b{font-size:15px;font-weight:600} .cap.big{left:48px;bottom:40px} .cap.big b{font-size:20px;font-weight:600} .cap span{font-size:11px;letter-spacing:1px;opacity:.7} .cap span.sub{font-size:13px;letter-spacing:0;opacity:.85}
     .pp{position:absolute;top:calc(14px + env(safe-area-inset-top, 0px));right:calc(62px + env(safe-area-inset-right, 0px));width:40px;height:40px;border:0;border-radius:50%;background:rgba(0,0,0,.35);color:#fff;font-size:13px;cursor:pointer;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}   /* literal: full-screen photo viewer over the photo */
     .x{position:absolute;top:calc(14px + env(safe-area-inset-top, 0px));right:calc(14px + env(safe-area-inset-right, 0px));width:40px;height:40px;border:0;border-radius:50%;background:rgba(0,0,0,.35);color:#fff;font-size:16px;cursor:pointer;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}   /* literal: full-screen photo viewer over the photo */
   `;
@@ -305,9 +295,6 @@ if (!customElements.get("hcn-slides")) customElements.define("hcn-slides", Slide
 
 export const phoStyles = `
   hcn-slides.phshow{position:fixed;inset:0;z-index:65;animation:fadeIn .4s ease-out both}
-  .idle.phidle{background:#000;justify-content:flex-end;padding-bottom:5vh}
-  .idle.phidle hcn-slides.saver{position:absolute;inset:0;z-index:0;pointer-events:none}
-  .idle.phidle>:not(hcn-slides){position:relative;z-index:1;text-shadow:0 2px 12px rgba(var(--hc-shadow-rgb),calc(.6 * var(--hc-shadow-k)))}
 ${phpStyles}
 `;
 

@@ -1,5 +1,6 @@
 import { css, unsafeCSS } from "lit";
 import { settingsStyles } from "./settings.js";
+import { saverSettingsStyles } from "./saver-settings.js";
 import { headerSettingsStyles } from "./header-settings.js";
 import { iconPickerStyles } from "./iconpicker.js";
 import { pageStyles } from "./pages.js";
@@ -15,6 +16,7 @@ import { calendarStyles } from "./calendar.js";
 import { cards2Styles } from "./cards2.js";
 import { popup2Styles } from "./popups2.js";
 import { skyStyles } from "./sky.js";
+import { saverStyles } from "./saver.js";
 import { mlibStyles } from "./integrations/medialib.js";
 import { muStyles } from "./integrations/musiclib.js";
 import { phoStyles } from "./integrations/photolib.js";
@@ -1127,6 +1129,7 @@ const nova = css`
   ${unsafeCSS(extraStyles)}
   ${unsafeCSS(extra2Styles)}
   ${unsafeCSS(settingsStyles)}
+  ${unsafeCSS(saverSettingsStyles)}
   ${unsafeCSS(topbarStyles)}
   ${unsafeCSS(iconPickerStyles)}
   ${unsafeCSS(featureStyles)}
@@ -1143,6 +1146,7 @@ const nova = css`
   .card.unavailable .n{margin-bottom:6px}
   @media (max-width:900px){ .card.unavailable{padding:0 16px} }
   ${unsafeCSS(skyStyles)}
+  ${unsafeCSS(saverStyles)}
   ${unsafeCSS(motionStyles)}
   ${unsafeCSS(mlibStyles)}
   ${unsafeCSS(muStyles)}

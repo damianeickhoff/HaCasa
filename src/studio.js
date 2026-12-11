@@ -172,6 +172,7 @@ export function syncPreview(p) {
     // them blurred); on a phone the preview is behind the settings sheet, so there they stay on this panel
     for (const k of ["popup", "iconPick"]) Object.defineProperty(pv, k, { configurable: true, get: () => innerWidth > 900 ? p[k] : null, set: v => { p[k] = v; } });
   }
+  { const k = [p.stab, p._svPick, p._svTime, p._svWx].join("|"); if (pv._svKey !== k) { pv._svKey = k; pv.requestUpdate(); } }   // the screensaver tab shows the screensaver (saver.js)
   if (pv._fwPop !== pv.popup || pv._fwIcon !== pv.iconPick) { const was = pv._fwPop; pv._fwPop = pv.popup; pv._fwIcon = pv.iconPick; pv.requestUpdate("popup", was); }
   // the scale sits on a wrapper: the preview resets its own transform when it switches views (panel.js updated())
   let box = frame.firstElementChild; if (!box) { box = document.createElement("div"); frame.appendChild(box); }

@@ -3,7 +3,6 @@ import { t, tn, locale, hourLabel } from "./i18n.js";
 import { html, nothing } from "lit";
 import { num, relTime, clock } from "./util.js";
 import { condText, condIcon } from "./cards.js";
-import { phoIdle } from "./integrations/photolib.js";
 
 /* ---------- persistent notifications (live subscription) ---------- */
 /** Home Assistant sends the full set once ("current"), then only what changed ("added", "updated", "removed"),
@@ -51,19 +50,6 @@ export function keypad(p, pop) {
   </div>`;
 }
 
-/* ---------- idle screen ---------- */
-export function idleScreen(p) {
-  const ph = phoIdle(p); if (ph) return ph;   // the photo slideshow (Settings → Media → Photos → On the idle screen)
-  const w = p.home?.weather, h = p.home;
-  const date = new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
-  return html`<div class="idle" @pointerdown=${() => p.wake()}>
-    <div class="iclock">${clock()}</div>
-    <div class="idate">${date}</div>
-    ${w ? html`<div class="iwx"><ha-icon icon=${condIcon(w.state)}></ha-icon>${Math.round(num(w.attributes.temperature) ?? 0)}° · ${condText(w.state)}</div>` : nothing}
-    <div class="iline">${[h?.temp != null ? t("{t}° binnen", { t: h.temp.toFixed(1) }) : "", h?.lightsOn?.length ? t("{n} lampen aan", { n: h.lightsOn.length }) : "", h?.doorsOpen?.length ? t("{n} deur open", { n: h.doorsOpen.length }) : "", h?.attention?.length ? tn(h.attention.length, "{n} melding", "{n} meldingen") : ""].filter(Boolean).join(" · ")}</div>
-  </div>`;
-}
-
 export const extraStyles = `
   .toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:70;max-width:min(560px,calc(100vw - 32px));padding:14px 20px;border-radius:999px;background:color-mix(in srgb, var(--hc-alert) 92%, transparent);color:var(--hc-ink);font-size:13px;font-weight:600;letter-spacing:.5px;box-shadow:0 10px 30px rgba(var(--hc-shadow-rgb),calc(.35 * var(--hc-shadow-k)));animation:fadeIn .25s ease-out both}
   .bars{display:flex;align-items:flex-end;gap:3px;height:70px;margin-top:16px;padding:0 2px}
@@ -77,10 +63,4 @@ export const extraStyles = `
   .kgrid button{height:56px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--hc-fill-3);color:var(--hc-ink);font:inherit;font-size:20px;font-weight:600;cursor:pointer}
   .kgrid button.on{background:var(--hc-fill-8)}
   .klink{display:block;margin:12px auto 0;border:0;background:transparent;color:var(--hc-ink);opacity:.7;font:inherit;font-size:12px;letter-spacing:1px;text-transform:uppercase;cursor:pointer}
-  .idle{position:absolute;inset:0;z-index:60;background:rgba(var(--hc-shade-rgb),.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer;animation:fadeIn 1.2s ease-out both;user-select:none}
-  .iclock{font-size:clamp(72px,16vw,160px);font-weight:700;letter-spacing:-4px;line-height:1;opacity:.9}
-  .idate{font-size:18px;font-weight:500;opacity:.7;text-transform:capitalize}
-  .iwx{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:600;letter-spacing:1px;text-transform:uppercase;opacity:.8;margin-top:14px}
-  .iwx ha-icon{--mdc-icon-size:24px}
-  .iline{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;opacity:.5;margin-top:4px}
 `;
