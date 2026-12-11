@@ -50,7 +50,7 @@ import { VERSION, BASE, TAG, icon, slug, isOn, unavailable, isDown, comfort, hum
 import { ghost, tw, afterRender, setMotion } from "./motion.js";
 import { imageSrc } from "./photopick.js";
 import { abstractTone } from "./abstract.js";
-import { setWxStyle } from "./sky.js";
+import { setWxStyle, wxStyleOf } from "./sky.js";
 import { offerUpdate } from "./updatepop.js";
 import { renderStudio, syncPreview, dropPreview, studioOn, studioKey } from "./studio.js";
 
@@ -289,7 +289,8 @@ class HacasaNova extends LitElement {
     { const sc = this.cardScale(); if (!sc) { this.style.removeProperty("--u"); this.style.removeProperty("--cz"); } else if (!this.classList.contains("rows2")) { this.style.setProperty("--u", sc.u1 + "px"); this.style.setProperty("--cz", sc.u1); } }   // card size for pages and popups too
     { const c = (this.settings && this.draft) || this.config, th = c.theme === "classic"; this.classList.toggle("classic", th); const m = c.themeMode || "", sys = m === "sun" ? !sunUp(this) : !!this.hass.themes?.darkMode;   // "sun": light while the sun is up, dark after sunset
       // colour mode: Classic follows Home Assistant unless set; Nova stays dark unless set to light, to follow Home Assistant ("auto") or the sun ("sun")
-      this.classList.toggle("cdark", th && (m && m !== "auto" && m !== "sun" ? m === "dark" : sys)); this.classList.toggle("nlight", !th && (m === "light" || ((m === "auto" || m === "sun") && !sys))); setWxStyle(c.wxStyle || (th ? "simple" : "real")); }   // Settings → Look → Theme (classic.js); previewed live from the settings draft
+      this.classList.toggle("cdark", th && (m && m !== "auto" && m !== "sun" ? m === "dark" : sys)); this.classList.toggle("nlight", !th && (m === "light" || ((m === "auto" || m === "sun") && !sys)));
+      const wx = wxStyleOf(c); setWxStyle(wx.style, wx.sky); this.classList.toggle("wxd", wx.style === "drawn"); this.classList.toggle("wxdc", wx.style === "drawn" && wx.sky === "colour"); }   // Settings → Look → Theme (classic.js); previewed live from the settings draft
     if (this.config.font === "system") this.style.setProperty("--font", SYSTEM_FONT); else this.style.removeProperty("--font");   // Settings → General → Font
     if (setTimeFormat(this.hass.locale, this.config.timeFormat)) this.now = clock();   // a changed time format shows at once, not at the next tick
     const still = !!this.config.noMotion || matchMedia("(prefers-reduced-motion: reduce)").matches; this.classList.toggle("still", still); this.classList.toggle("calm", !!this.config.perfMode); setMotion(!still);
@@ -828,7 +829,7 @@ class HacasaNova extends LitElement {
 
   /* ---------- render ---------- */
   render() {
-    { const c = (this.settings && this.draft) || this.config; setWxStyle(c.wxStyle || (c.theme === "classic" ? "simple" : "real")); }
+    { const c = (this.settings && this.draft) || this.config, wx = wxStyleOf(c); setWxStyle(wx.style, wx.sky); }
     if (!this.hass) return nothing;
     if (this.settings && studioOn(this)) return html`${wxDefs}${renderStudio(this)}
       ${draftOffer(this)}

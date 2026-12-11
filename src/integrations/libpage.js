@@ -12,7 +12,7 @@ import { t, tn, locale, timeOpts } from "../i18n.js";
 import { ico } from "../cards.js";
 import { thumbSrc, keepThumb } from "../thumbs.js";
 import { tmdbKey, tmdbFill, tmdbEpisode, tmdbSeason } from "./tmdb.js";
-import { mlibSel, keyOf, isNew, genresOf, passes, facts, rating, shortName, playPills, playNow, fitBar, jhKey, jhItem, jhPatch, plexContinue, plexEpisodes, pidBase } from "./medialib.js";
+import { mlibSel, keyOf, isNew, genresOf, passes, facts, rating, shortName, playPills, playNow, fitBar, jhKey, jhItem, jhPatch, jhAs, plexContinue, plexEpisodes, pidBase } from "./medialib.js";
 
 const TTL = 15 * 60000, ROW = 20, CAP = 120;
 const stop = ev => ev.stopPropagation();
@@ -33,18 +33,18 @@ function cached(map, id, load, p) {
 }
 const jellyOk = (p, x) => !!x?.jid && jhKey(p) != null;
 /** the full item (media streams, critics, age rating), or null while it loads */
-const details = (p, x) => jellyOk(p, x) ? cached(DET, x.jid, () => p.hass.callWS({ type: "jellyha/get_item", item_id: x.jid }).then(r => r?.item || {}), p) : null;
+const details = (p, x) => jellyOk(p, x) ? cached(DET, x.jid, () => p.hass.callWS(jhAs(p, { type: "jellyha/get_item", item_id: x.jid })).then(r => r?.item || {}), p) : null;
 /** similar titles from the same library */
-const similar = (p, x) => jellyOk(p, x) ? cached(REC, x.jid, () => p.hass.callWS({ type: "call_service", domain: "jellyha", service: "get_recommendations", service_data: { item_id: x.jid, limit: 12 }, return_response: true })
+const similar = (p, x) => jellyOk(p, x) ? cached(REC, x.jid, () => p.hass.callWS({ type: "call_service", domain: "jellyha", service: "get_recommendations", service_data: jhAs(p, { item_id: x.jid, limit: 12 }), return_response: true })
   .then(r => (r?.response?.items || []).map(jhItem)), p) : null;
 /** every episode of a series (its id), grouped per season later */
-const episodes = (p, sid) => sid && jhKey(p) != null ? cached(EPS, sid, () => p.hass.callWS({ type: "jellyha/get_episodes", series_id: sid }).then(r => (r?.items || []).map(jhItem)), p) : null;
+const episodes = (p, sid) => sid && jhKey(p) != null ? cached(EPS, sid, () => p.hass.callWS(jhAs(p, { type: "jellyha/get_episodes", series_id: sid })).then(r => (r?.items || []).map(jhItem)), p) : null;
 /** JellyHA's "next up": the next unwatched episode of each series being watched; again when the library changes */
 function nextUp(p) {
   const key = jhKey(p); if (key == null) return [];
   if (!NU.busy && (key !== NU.key || Date.now() - NU.at > TTL)) {
     NU.busy = true; NU.key = key; NU.at = Date.now();
-    p.hass.callWS({ type: "jellyha/get_user_next_up" }).then(r => { NU.items = (r?.items || []).map(jhItem); p.requestUpdate(); }).catch(() => {}).finally(() => { NU.busy = false; });
+    p.hass.callWS(jhAs(p, { type: "jellyha/get_user_next_up" })).then(r => { NU.items = (r?.items || []).map(jhItem); p.requestUpdate(); }).catch(() => {}).finally(() => { NU.busy = false; });
   }
   return NU.items;
 }
@@ -85,7 +85,7 @@ function poster(p, x, go) {
   const img = x.poster || x.fanart;
   return html`<button class="lvp" title=${x.title} @click=${() => go(x)}>
     ${img ? pic(p, img, x.poster ? "" : "wide") : html`<span class="lvph">${ico(x.arr ? "mdi:calendar-clock" : "mdi:movie-open-outline", x.arr ? undefined : "movie")}</span>`}
-    ${isNew(x) && !x.played ? html`<b class="lvnew">${t("Nieuw")}</b>` : nothing}
+    ${x.added && isNew(x) && !x.played ? html`<b class="lvnew">${t("Nieuw")}</b>` : nothing}
     ${x.played ? html`<i class="lvmark" title=${t("Gezien")}>${ico("mdi:check-bold")}</i>` : x.fav ? html`<i class="lvmark" title=${t("Favoriet")}>${ico("mdi:heart")}</i>` : nothing}
     <span class="lvt"><b>${x.title}</b><small>${sub(x)}</small></span>
   </button>`;
@@ -152,13 +152,13 @@ const ORDER = {
 /* the facts under a title, with badges for age rating, resolution, HDR and sound once the details are in */
 function badges(x, d) {
   const s = d ? streams(d) : {};
-  return [x.age || d?.official_rating, s.res === "SD" ? "" : s.res, s.range, s.sound].filter(Boolean).map(b => html`<span class="lvbadge">${b}</span>`);
+  return [x.age || d?.official_rating || x.tm?.age, s.res === "SD" ? "" : s.res, s.range, s.sound].filter(Boolean).map(b => html`<span class="lvbadge">${b}</span>`);
 }
 const endsAt = x => { const m = +x.runtime; if (!m || x.arr || x.kind === "Series") return ""; const d = new Date(Date.now() + m * 60000); return t("Klaar om {t}", { t: d.toLocaleTimeString(locale(), timeOpts()) }); };
 /** watched and favourite, both only for Jellyfin titles (JellyHA's mark_watched and update_favorite) */
 function toggles(p, x) {
   if (!jellyOk(p, x)) return nothing;
-  const flip = (svc, field, raw) => { const v = !x[field]; p.call("jellyha", svc, { item_id: x.jid, [raw]: v }).then(() => { x[field] = v; jhPatch(p, x.jid, { [raw]: v }); }).catch(() => {}); };
+  const flip = (svc, field, raw) => { const v = !x[field]; p.call("jellyha", svc, jhAs(p, { item_id: x.jid, [raw]: v })).then(() => { x[field] = v; jhPatch(p, x.jid, { [raw]: v }); }).catch(() => {}); };
   return html`<button class=${classMap({ tap: true, round: true, on: !!x.played })} title=${x.played ? t("Markeer als ongezien") : t("Markeer als gezien")} @click=${ev => { stop(ev); flip("mark_watched", "played", "is_played"); }}><ha-icon icon="mdi:check-bold"></ha-icon></button>
     <button class=${classMap({ tap: true, round: true, on: !!x.fav })} title=${x.fav ? t("Uit favorieten") : t("Aan favorieten toevoegen")} @click=${ev => { stop(ev); flip("update_favorite", "fav", "is_favorite"); }}><ha-icon icon=${x.fav ? "mdi:heart" : "mdi:heart-outline"}></ha-icon></button>`;
 }
@@ -324,13 +324,21 @@ export const libStyles = `
   .lvfacts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
   .lvbadge{display:inline-flex;align-items:center;height:22px;padding:0 7px;border:1.5px solid var(--hc-line-on);border-radius:var(--hc-radius-sm);font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--hc-ink);text-transform:uppercase}
   .lvhero .pills button.round{width:36px;padding:0;justify-content:center}
+  /* the media pages' big buttons under the title (the mockup's 54 px row), Play first and strongest */
+  .lv .lvhero .pills{gap:10px;margin-top:20px;align-items:center}
+  .lv .lvhero .pills>button,.lv .lvhero .pills>.mldev{height:46px;padding:0 18px 0 16px;font-size:15px;font-weight:600;gap:9px}
+  .lv .lvhero .pills>button ha-icon,.lv .lvhero .pills>.mldev>ha-icon:first-child{--mdc-icon-size:19px;width:19px;height:19px}
+  .lv .lvhero .pills>button.round{width:46px;padding:0}
+  .lv .lvhero .pills>button:is(.mlplay,.mvplay,.phplay){height:50px;padding:0 26px 0 20px;font-size:16px;font-weight:700;box-shadow:var(--hc-shadow-float)}
+  .lv .lvhero .pills>button:is(.mlplay,.mvplay,.phplay) ha-icon{--mdc-icon-size:22px;width:22px;height:22px}
+  .lv .lvhero .lvbadge{height:24px;font-size:12px}
   .lvhero .pills button.on ha-icon[icon="mdi:heart"]{color:var(--hc-alert)}
   .lvbody{margin:34px calc(-1 * var(--pad)) 0;padding:6px var(--pad) 0;display:flex;flex-direction:column;gap:30px}
   .lvrow header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:12px}
   .lvrow h2,.lvghead h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.2px}
   .lvrow h2 span{font-weight:500;color:var(--hc-ink-3)}
   .lvall{border:0;background:none;color:var(--hc-ink-2);font:inherit;font-size:14px;font-weight:600;cursor:pointer;padding:6px 0}
-  .lvscroll{display:grid;grid-auto-flow:column;grid-auto-columns:var(--lvw,clamp(128px,12vw,176px));gap:14px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x pan-y;margin:-10px calc(-1 * var(--pad));padding:10px var(--pad);scroll-padding:0 var(--pad);scroll-snap-type:x proximity}
+  .lvscroll{display:grid;grid-auto-flow:column;grid-auto-columns:var(--lvw,clamp(128px,12vw,176px));gap:14px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x pan-y;margin:-10px calc(-1 * var(--pad)) -46px;padding:10px var(--pad) 46px;scroll-padding:0 var(--pad);scroll-snap-type:x proximity}
   .lvscroll::-webkit-scrollbar{display:none}
   .lvwide .lvscroll{--lvw:clamp(220px,22vw,320px)}
   .lvsoons .lvscroll{--lvw:clamp(220px,20vw,300px)}
@@ -401,6 +409,9 @@ export const libStyles = `
   .lveps li button{width:40px;height:40px;border:1px solid var(--hc-line);border-radius:50%;background:var(--hc-fill-3);color:var(--hc-ink);display:grid;place-items:center;cursor:pointer}
   .lveps li button ha-icon{--mdc-icon-size:18px;width:18px;height:18px}
   @media (max-width:900px){
+    .lv .lvhero .pills>button,.lv .lvhero .pills>.mldev{height:40px;padding:0 14px 0 12px;font-size:14px}
+    .lv .lvhero .pills>button.round{width:40px;padding:0}
+    .lv .lvhero .pills>button:is(.mlplay,.mvplay,.phplay){height:44px;padding:0 20px 0 16px;font-size:15px}
     .lv{position:static;flex:1;min-height:0;padding:calc(116px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) var(--pad) calc(96px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))}
     .lv.det{padding-top:calc(100px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))}
     .lvhero h1{font-size:clamp(36px,10vw,56px);letter-spacing:-1.6px}

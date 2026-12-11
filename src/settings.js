@@ -8,6 +8,7 @@ import { situationOf, SITUATION_LABEL } from "./situation.js";
 import { t, locale, LANGUAGES, timeOpts } from "./i18n.js";
 import { attentionSettings } from "./attention-settings.js";
 import { html, nothing } from "lit";
+import { wxStyleOf } from "./sky.js";
 import { domain, slug, roomSlug, SUFFIX, VERSION, labelClick } from "./util.js";
 import { topbarFields } from "./topbar.js";
 import { pagePanel } from "./popups.js";
@@ -15,7 +16,7 @@ import { photoField } from "./photopick.js";
 import { QUICK_TYPES, QUICK_DOMAINS, triggerCandidates, selfUpdate } from "./features.js";
 import { headerSensorFields } from "./header-settings.js";
 import { PAGES, OVERVIEW_PAGES } from "./pages.js";
-import { mediaCandidates } from "./integrations/medialib.js";
+import { mediaCandidates, jhAccounts } from "./integrations/medialib.js";
 import { tmdbTest } from "./integrations/tmdb.js";
 import { muPlayers } from "./integrations/musiclib.js";
 import { phoReady, phoFolders, phoKeywords } from "./integrations/photolib.js";
@@ -86,7 +87,7 @@ export function settingsHistory(p) {
 }
 /** which part of the settings a stored key belongs to, as the settings page names it */
 const AREAS = [
-  [["theme", "themeMode", "themeCss", "font", "reflect", "noReflect", "wxStyle", "pageWeather", "cardRows", "noMotion", "perfMode"], "Uiterlijk"],
+  [["theme", "themeMode", "themeCss", "font", "reflect", "noReflect", "wxStyle", "wxSky", "pageWeather", "cardRows", "noMotion", "perfMode"], "Uiterlijk"],
   [["language", "timeFormat"], "Taal en tijd"],
   [["pages", "roomImage", "homeImage", "more"], "Pagina's"],
   [["rooms", "maxRooms", "title", "nav", "topbar"], "Bovenbalk"],
@@ -263,7 +264,8 @@ export function renderSettings(p) {
           : field(t("Kleurmodus"), pills([{ v: "", l: t("donker") }, { v: "light", l: t("licht") }, { v: "auto", l: t("automatisch") }, { v: "sun", l: t("met de zon") }], d.themeMode === "dark" ? "" : d.themeMode || "", "", v => set("themeMode", v || undefined)), t("licht: heldere glazen kaarten met donkere tekst; automatisch volgt de donkere modus van Home Assistant; met de zon is licht overdag en donker na zonsondergang"))}
         ${field(t("Weerspiegeling"), check(d.reflect ?? (d.theme === "classic" && !d.noReflect), v => set("reflect", v)), t("een zachte, wazige spiegeling van de kaarten eronder, zoals op een tafelblad; op een groot scherm"))}
         ${field(t("Lettertype"), html`<select @change=${e => set("font", e.target.value || undefined)}><option value="" ?selected=${!d.font}>${t("Hanken Grotesk (meegeleverd)")}</option><option value="system" ?selected=${d.font === "system"}>${t("systeemlettertype")}</option></select>`, t("Hanken Grotesk zit in HaCasa Nova zelf, er wordt niets van internet geladen"))}
-        ${field(t("Weerstijl"), pills([{ v: "real", l: t("realistisch") }, { v: "simple", l: t("eenvoudig") }], d.wxStyle || (d.theme === "classic" ? "simple" : "real"), "", v => set("wxStyle", v)), t("weericonen en de lucht achter de weerkaart: realistisch, of eenvoudige lijnen die bij Classic passen"))}
+        ${field(t("Weerstijl"), pills([{ v: "real", l: t("realistisch") }, { v: "simple", l: t("eenvoudig") }, { v: "drawn", l: t("getekend") }], wxStyleOf(d).style, "", v => set("wxStyle", v)), t("weericonen en de lucht achter de weerkaart: realistisch, eenvoudige lijnen, of getekend (vlakke illustraties die bij Classic passen)"))}
+        ${wxStyleOf(d).style === "drawn" ? field(t("Weerlucht"), pills([{ v: "colour", l: t("kleur") }, { v: "soft", l: t("zacht") }], wxStyleOf(d).sky, "", v => set("wxSky", v === "soft" ? v : undefined)), t("kleur: de weerkaart en de kop van het weervenster worden een lucht met witte tekst; zacht: de kaart houdt haar eigen kleur met een lichte tint")) : nothing}
         ${field(t("Weer op de pagina"), check(!!d.pageWeather, v => set("pageWeather", v || undefined)), t("regen, sneeuw, mist en druppels op het raam over de foto, achter de kaarten; per pagina aan of uit te zetten"))}
         ${field(t("Rijen kaarten"), pills([{ v: "", l: t("1 rij") }, { v: "2", l: t("2 rijen") }], d.cardRows === 2 ? "2" : "", "", v => set("cardRows", v ? 2 : undefined)), t("op een groot scherm; de kaarten worden kleiner om te passen, op een laag scherm blijft het één rij"))}
         ${field(t("Animaties"), check(!d.noMotion, v => set("noMotion", v ? undefined : true)), t("overgangen en kleine bewegingen; uit = alles direct, handig op een trage wandtablet"))}
@@ -370,6 +372,12 @@ export function renderSettings(p) {
           ${cands.length ? field(t("Bronnen"), chips(cands, md.sensors, cands.map(s => s.entity_id), l => setMd("sensors", l.length === cands.length ? undefined : l)), t("sensoren in het formaat van de Upcoming Media Card (Emby, mediarr …), JellyHA voor Jellyfin, de Plex-integratie en de agenda's van Radarr en Sonarr; standaard alle"))
             : field(t("Bronnen"), html`<span class="mlnone">${t("geen gevonden")}</span>`, t("welke integraties je nodig hebt: zie Uitleg hieronder"))}
           ${fdiv(t("Welke bronnen?"), go(t("Uitleg"), () => p.openPopup({ type: "mlhelp" })), t("wat herkend wordt en welke integraties je nodig hebt"))}
+          ${(() => { const accs = jhAccounts(p), uid = hass.user?.id, mine = md.accounts?.[uid]?.jellyha;
+            const setAcc = v => { const all = { ...(md.accounts || {}) }; if (v) all[uid] = { ...(all[uid] || {}), jellyha: v }; else delete all[uid]; setMd("accounts", Object.keys(all).length ? all : undefined); };
+            return accs.length > 1 ? field(t("Jellyfin-account"), html`<select @change=${e => setAcc(e.target.value || undefined)}><option value="" ?selected=${!mine}>${t("standaard (de eerste)")}</option>${accs.map(a => html`<option value=${a.id} ?selected=${a.id === mine}>${a.name}</option>`)}</select>`,
+              t("voor {n}: Verder kijken, Volgende aflevering, gezien en favorieten komen van dit account. Voeg JellyHA in Home Assistant één keer per Jellyfin-gebruiker toe; ieder kiest hier het zijne.", { n: hass.user?.name || "" })) : nothing; })()}
+          ${Object.values(hass.entities || {}).some(e => e.platform === "plex") ? field(t("Plex-account"), html`<span class="mlnone">${t("het account van de Plex-integratie")}</span>`,
+            t("Verder kijken van Plex is van het account waarmee de Plex-integratie in Home Assistant is gekoppeld. Die integratie kan niet per persoon van gebruiker wisselen (ook niet met Plex Home), dus iedereen ziet die lijst.")) : nothing}
           ${field(t("Titels per bron"), html`<input type="number" min="1" max="30" .value=${String(md.max || 12)} @change=${e => setMd("max", +e.target.value && +e.target.value !== 12 ? +e.target.value : undefined)}>`)}
           ${field(t("TMDB-sleutel"), html`<div class="row"><input type="password" autocomplete="off" spellcheck="false" placeholder=${t("optioneel")} .value=${md.tmdb || ""} @change=${e => setMd("tmdb", e.target.value.trim() || undefined)}>
             ${md.tmdb ? html`<button @click=${ev => { const b = ev.currentTarget; b.disabled = true; tmdbTest(md.tmdb).then(ok => p.showToast(ok ? t("TMDB-sleutel werkt") : t("TMDB weigert deze sleutel"), 3000, ok ? "ok" : undefined)).finally(() => { b.disabled = false; }); }}>${t("Test")}</button>` : nothing}</div>`,
@@ -523,10 +531,10 @@ export const settingsStyles = `
   .settings .tabs>button>span:last-child{display:block;min-width:0}
   .settings .tabs small{display:block;font-size:12.5px;font-weight:500;color:var(--fg-3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .settings .snote{font-size:12px;color:var(--fg-3);line-height:1.45;margin:10px 12px 4px}
-  .settings .ssearch{display:flex;align-items:center;gap:8px;padding:0 12px;margin-bottom:8px;border-radius:var(--hc-radius-md);background:var(--hc-fill-1);border:1px solid var(--pline)}
-  .settings .ssearch:focus-within{border-color:var(--hc-fill-7)}
+  .settings .ssearch{display:flex;align-items:center;gap:8px;padding:0 12px;margin-bottom:8px;border-radius:var(--hc-radius-md);background:var(--hc-fill-4);cursor:text;transition:background .15s}
+  .settings .ssearch:focus-within{background:var(--hc-fill-6)}
   .settings .ssearch ha-icon{--mdc-icon-size:20px;opacity:.7;flex:none}
-  .settings .ssearch input{background:none;border:0;padding:11px 0;border-radius:0}
+  .settings .ssearch input{flex:1;background:none;border:0;padding:11px 0;border-radius:0;box-shadow:none;outline:none;-webkit-appearance:none;appearance:none}
   .settings .sres{display:flex;flex-direction:column;gap:2px;max-height:65vh;overflow:auto}
   .settings .sres button{display:block;width:100%;text-align:left;background:none;padding:9px 12px;line-height:1.3;border-radius:var(--hc-radius-md)}
   .settings .sres button:hover{background:var(--hc-fill-2)}
@@ -597,6 +605,11 @@ export const settingsStyles = `
   .settings .hint{font-size:13px;opacity:.85;margin-top:12px;line-height:1.5}
   .settings input,.settings select{width:100%;border:0;border-radius:var(--hc-radius-md);padding:10px 12px;background:rgba(var(--hc-shade-rgb),.22);color:var(--hc-ink);font:inherit;font-size:14px;outline:none;min-width:0}
   .settings select{color-scheme:dark}
+  /* fields: no outline, a fill a step stronger than the rows they sit on (--lst = fill-1), stronger still while typing.
+     The search bar is one field: its wrapper carries the fill, the input inside (.sq) stays clear */
+  .settings :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea):not(.sq){background:var(--hc-fill-4);box-shadow:none}
+  .settings :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea):not(.sq):focus{background:var(--hc-fill-6)}
+  .settings input::placeholder,.settings textarea::placeholder{color:var(--fg-3)}
   .settings select option{color:var(--hc-ink);background:#2b2b2b}
   .settings .rooms{list-style:none}
   .settings .rooms li{display:flex;align-items:center;gap:6px;padding:11px 16px;min-height:54px;font-size:14.5px;font-weight:600;opacity:.6;line-height:1.3}

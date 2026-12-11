@@ -42,6 +42,24 @@ const jhItem = x => { const ep = x.type === "Episode";
     // for the details view (libpage.js): the series an episode belongs to, age rating, critics, when it was last played
     sid: ep ? x.series_id || "" : "", season: x.season, ep: x.episode, age: x.official_rating || "", critic: x.critic_rating ?? null, last: x.last_played_date || "", left: x.unplayed_count ?? null }; };
 export { jhItem, jhKey };
+/* JellyHA is added once per Jellyfin user (a config entry each). Every person in HA picks theirs (Settings → Media →
+   Jellyfin-account, kept per HA user), so Continue watching, Next up, watched and favourites are their own; unset, JellyHA
+   answers with its first entry. Each JellyHA command and action takes config_entry_id for that */
+const JA = { ents: null, list: [], titles: new Map(), asked: false };
+export function jhAccounts(p) {
+  const ents = p.hass.entities, devs = p.hass.devices || {};
+  if (ents !== JA.ents) {
+    JA.ents = ents; const ids = new Map();
+    for (const e of Object.values(ents || {})) if (e.platform === "jellyha") { const d = devs[e.device_id], c = d?.primary_config_entry || d?.config_entries?.[0]; if (c && !ids.has(c)) ids.set(c, d.name_by_user || d.name); }
+    JA.list = [...ids].map(([id, dev]) => ({ id, dev }));
+  }
+  if (JA.list.length > 1 && !JA.asked) { JA.asked = true;   // the entries' own titles ("Jellyfin (name)"); someone who isn't an admin may not see them
+    p.hass.callWS({ type: "config_entries/get", domain: "jellyha" }).then(l => { for (const e of l || []) JA.titles.set(e.entry_id, e.title); p.requestUpdate(); }).catch(() => {}); }
+  return JA.list.map((a, i) => ({ id: a.id, name: JA.titles.get(a.id) || `${a.dev || "Jellyfin"} (${i + 1})` }));
+}
+export const jhEntry = p => { const v = p.config.media?.accounts?.[p.hass.user?.id]?.jellyha; return v && jhAccounts(p).some(a => a.id === v) ? v : undefined; };
+/** a JellyHA websocket command or action's data, for this person's Jellyfin account */
+export const jhAs = (p, msg) => { const e = jhEntry(p); return e ? { ...msg, config_entry_id: e } : msg; };
 /** after "watched" or "favourite" was changed in HaCasa: the same change in the kept lists, so the page shows it at once
  *  (JellyHA's own lists catch up at its next library update) */
 export function jhPatch(p, jid, raw) {
@@ -56,13 +74,13 @@ function jhKey(p) {
   const st = p.hass.states, ents = Object.values(p.hass.entities || {}).filter(e => e.platform === "jellyha" && st[e.entity_id]);
   if (!ents.length && !Object.keys(st).some(k => k.startsWith("sensor.jellyha_"))) return null;
   const upd = ents.find(e => /library_update/.test(e.translation_key || "") || /(last_library_update|letztes_bibliotheksupdate)$/.test(e.entity_id));
-  return st[upd?.entity_id || "sensor.jellyha_last_library_update"]?.state || "";
+  return `${st[upd?.entity_id || "sensor.jellyha_last_library_update"]?.state || ""}|${jhEntry(p) || ""}`;   // another account: everything again
 }
 function jellyGroups(p) {
   const key = jhKey(p); if (key == null) return [];
   if (!JH.busy && (key !== JH.key || Date.now() - JH.at > 15 * 60000)) {
     JH.busy = true; JH.key = key; JH.at = Date.now();
-    const lim = Math.min(30, +(p.config.media?.max || 0) || 12), get = ty => p.hass.callWS({ type: "jellyha/get_latest_items", item_types: [ty], limit: lim }).then(r => r?.items || []).catch(() => []);
+    const lim = Math.min(30, +(p.config.media?.max || 0) || 12), get = ty => p.hass.callWS(jhAs(p, { type: "jellyha/get_latest_items", item_types: [ty], limit: lim })).then(r => r?.items || []).catch(() => []);
     Promise.all([get("Movie"), get("Episode")]).then(([m, e]) => {
       JH.groups = [{ id: "jellyha:movies", name: `Jellyfin · ${t("Films")}`, items: m.map(jhItem) }, { id: "jellyha:episodes", name: `Jellyfin · ${t("Afleveringen")}`, items: e.map(jhItem) }];
       p._mlCache = null; p.requestUpdate();
@@ -263,7 +281,7 @@ const JHL = { key: null, at: 0, busy: false, items: null };
 function jellyLibrary(p, key) {
   if (!JHL.busy && (key !== JHL.key || Date.now() - JHL.at > 15 * 60000)) {
     JHL.busy = true; JHL.key = key; JHL.at = Date.now();
-    p.hass.callWS({ type: "jellyha/get_items" }).then(r => { JHL.items = Array.isArray(r?.items) ? r.items : []; p._mlPage = null; p.requestUpdate(); })
+    p.hass.callWS(jhAs(p, { type: "jellyha/get_items" })).then(r => { JHL.items = Array.isArray(r?.items) ? r.items : []; p._mlPage = null; p.requestUpdate(); })
       .catch(() => {}).finally(() => { JHL.busy = false; });
   }
   return JHL.items;
@@ -288,7 +306,7 @@ function pageSources(p) {
 export const mlibReady = p => p.config.media?.off !== true && mediaSources(p).length > 0;
 
 export const facts = x => [x.number, x.release, x.genres, x.runtime ? t("{n} min", { n: Math.round(+x.runtime) }) : ""].filter(v => v != null && String(v).trim() !== "").join(" · ");
-export const rating = x => String(x.rating || "").replace(/[★⭐]/g, "").trim();
+export const rating = x => String(x.rating || x.tm?.rating || "").replace(/[★⭐]/g, "").trim();
 
 /** home card: the newest titles of all sensors in turn (every 10 s), each faded in over the whole card like a room photo:
  *  the backdrop (fanart, else the poster from its top) behind, title and "S01E02 · year · genre" bottom-left over a gradient */
@@ -323,7 +341,10 @@ export function mlibPlayers(p, x) {
   if (!x?.jid && !x?.pid) return [];
   const ents = p.hass.entities || {}, st = p.hass.states, ev = Object.values(ents);
   const jha = jhKey(p) != null, core = ev.some(e => e.platform === "jellyfin");
-  const list = Object.keys(st).filter(id => id.startsWith("media_player.") && !["unavailable", "unknown"].includes(st[id].state) && (+st[id].attributes.supported_features & 512)).map(id => {
+  // several JellyHA accounts each bring the same players: only those of this person's account
+  const accs = jha ? jhAccounts(p) : [], mine = accs.length > 1 ? (jhEntry(p) || accs[0].id) : null;
+  const ofMine = id => { if (!mine || ents[id]?.platform !== "jellyha") return true; const d = p.hass.devices?.[ents[id].device_id]; return (d?.primary_config_entry || d?.config_entries?.[0]) === mine; };
+  const list = Object.keys(st).filter(id => id.startsWith("media_player.") && !["unavailable", "unknown"].includes(st[id].state) && (+st[id].attributes.supported_features & 512) && ofMine(id)).map(id => {
     const pf = ents[id]?.platform;
     const kind = x.jid ? (pf === "jellyha" ? (/_browser$/.test(id) ? null : "jf") : pf === "jellyfin" ? "core" : pf === "cast" ? (jha ? "jhcast" : core ? "ms" : null) : VIDEO_PF.has(pf) && core ? "ms" : null)
       : pf === "plex" || pf === "cast" ? "plex" : null;
@@ -339,7 +360,7 @@ const PKEY = "hcn:mlPlayer";
 const devIcon = d => d.pf === "cast" ? "mdi:cast" : d.kind === "ms" ? "mdi:television" : "mdi:television-play";
 function playOn(p, pl, x) {
   const mp = (id, type) => ["media_player", "play_media", { entity_id: pl.id, media_content_id: id, media_content_type: type }];
-  const done = p.call(...(pl.kind === "jhcast" ? ["jellyha", "play_on_chromecast", { entity_id: pl.id, item_id: x.jid }]
+  const done = p.call(...(pl.kind === "jhcast" ? ["jellyha", "play_on_chromecast", jhAs(p, { entity_id: pl.id, item_id: x.jid })]
     : pl.kind === "core" ? mp(x.jid, x.number ? "episode" : "movie")
     : pl.kind === "ms" ? mp(`media-source://jellyfin/${x.jid}`, "video")
     : pl.kind === "plex" ? mp(x.pid, x.ptype || "movie")
@@ -462,7 +483,8 @@ export const mlibStyles = `
   .mltitle .mlfilt{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:18px}
   .mltitle .mlfilt .fi{--mdc-icon-size:20px;width:20px;height:20px;color:var(--fg-2)}
   .mltitle .mlfilt .seg.pseg{height:40px}
-  .mltitle .mlfilt .mlgen{position:relative;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px 0 12px;border:1px solid var(--line);border-radius:999px;background:var(--hc-fill-3);backdrop-filter:blur(var(--hc-blur));-webkit-backdrop-filter:blur(var(--hc-blur));color:var(--fg-2);font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer;white-space:nowrap}
+  .mltitle .mlfilt .seg.pseg>button:not(.on){color:var(--hc-ink)}   /* the media pages' tabs: full ink, not the More pages' dim labels */
+  .mltitle .mlfilt .mlgen{position:relative;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px 0 12px;border:1px solid var(--line);border-radius:999px;background:var(--hc-fill-3);backdrop-filter:blur(var(--hc-blur));-webkit-backdrop-filter:blur(var(--hc-blur));color:var(--hc-ink);font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer;white-space:nowrap}
   .mltitle .mlfilt .mlgen.on{background:var(--hc-accent);color:var(--hc-on-accent)}
   .mltitle .mlfilt .mlgen ha-icon{--mdc-icon-size:16px;width:16px;height:16px}
   .mltitle .mlfilt .mlgen .dd{opacity:.7}

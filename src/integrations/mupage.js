@@ -49,10 +49,38 @@ function trackRow(p, y, { k = 0, pic = false, q = false, list = null, np = null,
   </div>${on ? html`<div class="racts">${q ? queueActs(p, y, now) : itemActs(p, y, { list })}</div>` : nothing}`;
 }
 
-/** the top left: what plays now (cover, title, artist and album, the buttons, the time line), or "Muziek" when nothing does */
-function hero(p, np) {
-  if (!np) return html`<section class="mltitle lvhero mvidle"><div class="temp"><span>${t("Muziek")}</span>${where(p) ? html`<i class="dt"></i><span>${where(p)}</span>` : nothing}</div>
+/** what the page shows when nothing plays: the album heard last (else the newest), to start again with one tap */
+export const featured = p => (view(p, "recent") || [])[0] || (view(p, "new") || [])[0] || null;
+/* the service an item or stream comes from, by the start of its uri (Music Assistant's provider domains) */
+const PROV = { spotify: "Spotify", apple_music: "Apple Music", tidal: "Tidal", qobuz: "Qobuz", deezer: "Deezer", ytmusic: "YouTube Music", soundcloud: "SoundCloud",
+  tunein: "TuneIn", radiobrowser: "Radio Browser", plex: "Plex", jellyfin: "Jellyfin", subsonic: "Subsonic", filesystem_local: "files", filesystem_smb: "files", audible: "Audible" };
+const provOf = uri => { const v = PROV[(String(uri || "").match(/^([a-z_]+?)(?:--\w+)?:\/\//) || [])[1]] || ""; return v === "files" ? t("Eigen bestanden") : v; };
+function againHero(p) {
+  const x = featured(p);
+  if (!x) return html`<section class="mltitle lvhero mvempty"><div class="temp"><span>${t("Muziek")}</span>${where(p) ? html`<i class="dt"></i><span>${where(p)}</span>` : nothing}</div>
     <h1>${t("Muziek")}</h1><div class="sub">${t("Er speelt niets: kies hieronder een album, playlist of zender")}</div></section>`;
+  const len = String(x.name).length, pl = target(p), prov = provOf(x.uri);
+  const shuffle = () => p.call("media_player", "shuffle_set", { entity_id: leaderOf(p, pl.id), shuffle: true }).then(() => play(p, x)).catch(() => {});
+  return html`<section class="mltitle lvhero mvnow mvagain">
+    <button class="mvcov" title=${x.name} @click=${() => canOpen(x) ? open(p, x) : play(p, x)}>${cover(p, x)}</button>
+    <div class="mvmeta">
+      <div class="temp"><span>${t("Laatst gehoord")}</span>${where(p) ? html`<i class="dt"></i><span>${where(p)}</span>` : nothing}</div>
+      <h1 class=${classMap({ long: len > 24, xlong: len > 44 })} title=${x.name}>${x.name}</h1>
+      <div class="sub">${[x.artist, x.year].filter(Boolean).join(" · ")}</div>
+      ${prov ? html`<div class="mvtags"><span class="lvbadge">${prov}</span></div>` : nothing}
+      <div class="pills">
+        ${x.play !== false ? html`<button class="tap mvplay" @click=${() => play(p, x)}><ha-icon icon="mdi:play"></ha-icon><span>${t("Afspelen")}</span></button>` : nothing}
+        ${["album", "playlist"].includes(x.type) && pl ? html`<button class="tap" @click=${shuffle}><ha-icon icon="mdi:shuffle-variant"></ha-icon><span>${t("Shuffle")}</span></button>` : nothing}
+        ${canOpen(x) ? html`<button class="tap" @click=${() => open(p, x)}><ha-icon icon="mdi:information-outline"></ha-icon><span>${t("Meer info")}</span></button>` : nothing}
+        ${favBtn(p, x)}
+      </div>
+    </div>
+  </section>`;
+}
+
+/** the top left: what plays now (cover, title, artist and album, the buttons, the time line), or the album heard last */
+function hero(p, np) {
+  if (!np) return againHero(p);
   const img = nowImg(p, np), ok = !!img && !BAD.has(img), id = np.id, len = String(np.name).length;
   const btn = (icon, svc, tip, cls = "") => html`<button class=${cls} title=${tip} @click=${ev => { stop(ev); p.call("media_player", svc, { entity_id: id }); }}><ha-icon icon=${icon}></ha-icon></button>`;
   return html`<section class="mltitle mvnow">
@@ -61,6 +89,7 @@ function hero(p, np) {
       <div class="temp"><span>${np.playing ? t("Speelt nu") : t("Gepauzeerd")}</span><i class="dt"></i><span>${where(p)}</span></div>
       <h1 class=${classMap({ long: len > 24, xlong: len > 44 })} title=${np.name}>${np.name}</h1>
       <div class="sub">${[np.artist, np.albumName].filter(Boolean).join(" · ")}</div>
+      ${provOf(np.uri) ? html`<div class="mvtags"><span class="lvbadge">${provOf(np.uri)}</span></div>` : nothing}
       <div class="mvctl">
         ${np.canShuffle ? modeBtn(p, np.shuffle ? "mdi:shuffle-variant" : "mdi:shuffle-disabled", np.shuffle ? t("Shuffle aan") : t("Shuffle uit"), !!np.shuffle,
           () => p.call("media_player", "shuffle_set", { entity_id: id, shuffle: !np.shuffle }).then(() => { QU.at = 0; p.requestUpdate(); })) : nothing}
@@ -82,7 +111,7 @@ function upNext(p, np) {
   const next = nextUp(p, np); if (!next?.length) return nothing;
   return html`<section class="lvrow mvnext">
     <header><h2>${t("Hierna")}<span> · ${t("{n} in de wachtrij", { n: next.length })}</span></h2><button class="lvall" @click=${() => pickView(p, "queue")}>${t("Wachtrij tonen")}</button></header>
-    <div class="mvl">${next.slice(0, 4).map(y => trackRow(p, y, { pic: true, q: true, np }))}</div>
+    <div class="mvl mvcols">${next.slice(0, 6).map(y => trackRow(p, y, { pic: true, q: true, np }))}</div>
   </section>`;
 }
 
@@ -102,8 +131,8 @@ function speakers(p, np) {
   const vols = grp.map(id => volOf(p, id)).filter(v => v != null), gv = vols.length ? Math.round(vols.reduce((a, b) => a + b, 0) / vols.length * 100) : null;
   const srow = d => { const me = d.id === pl.id, inG = grp.includes(d.id), v = volOf(p, d.id);
     return html`<div class=${classMap({ mvsr: true, on: inG, me })}>
-      <button class="mvsn" title=${t("Hier afspelen")} @click=${() => pick(d.id)}><ha-icon icon=${inG ? "mdi:speaker-wireless" : "mdi:speaker"}></ha-icon><span><b>${d.name}</b><small>${me ? t("speelt hier") : inG ? t("gekoppeld") : sub(d)}</small></span></button>
-      ${!me && can(d.id) && can(pl.id) ? html`<button class=${classMap({ mvsw: true, on: inG })} role="switch" aria-checked=${inG ? "true" : "false"} title=${inG ? t("Loskoppelen") : t("Koppelen aan {n}", { n: pl.name })} @click=${() => link(d.id)}><i></i></button>` : html`<span></span>`}
+      <button class="mvsn" title=${t("Hier afspelen")} @click=${() => pick(d.id)}><i class="mvst"><ha-icon icon=${inG ? "mdi:speaker-wireless" : "mdi:speaker"}></ha-icon></i><span><b>${d.name}</b><small>${me ? t("speelt hier") : inG ? t("gekoppeld") : sub(d)}</small></span></button>
+      ${!me && can(d.id) && can(pl.id) ? html`<button class=${classMap({ mvsw: true, on: inG })} role="switch" aria-checked=${inG ? "true" : "false"} title=${inG ? t("Loskoppelen") : t("Koppelen aan {n}", { n: pl.name })} @click=${() => link(d.id)}><ha-icon icon=${inG ? "mdi:check" : "mdi:plus"}></ha-icon></button>` : html`<span></span>`}
       ${inG && v != null ? html`<label class="mvvol">${slider(Math.round(v * 100), x => setVol(d.id, x))}<b>${Math.round(v * 100)}%</b></label>` : nothing}
     </div>`; };
   const others = list.filter(d => !grp.includes(d.id) && d.id !== pl.id);
@@ -111,7 +140,8 @@ function speakers(p, np) {
     <header><h3>${t("Speakers")}</h3><small>${grp.length > 1 ? t("{a} van {b} spelen samen", { a: grp.length, b: list.length }) : t("{n} speakers", { n: list.length })}</small></header>
     ${grp.length > 1 && gv != null ? html`<div class="mvgrp"><ha-icon icon="mdi:speaker-multiple"></ha-icon><b>${t("Volume van de groep")}</b><label class="mvvol">${slider(gv, x => setVol(grp, x))}<b>${gv}%</b></label></div>` : nothing}
     <div class="mvsl">${[pl, ...list.filter(d => grp.includes(d.id) && d.id !== pl.id), ...others].map(srow)}</div>
-    ${np && others.length ? html`<div class="mvmove"><h3>${t("Muziek verplaatsen naar")}</h3><div>${others.map(d => html`<button @click=${() => move(d)}><ha-icon icon="mdi:arrow-right"></ha-icon>${d.name}</button>`)}</div></div>` : nothing}
+    ${np && others.length ? html`<label class="mvmove"><ha-icon icon="mdi:arrow-right"></ha-icon><span>${t("Muziek verplaatsen naar…")}</span>
+      <select @change=${e => { const d = others.find(o => o.id === e.target.value); e.target.value = ""; if (d) move(d); }}><option value="" selected disabled>${t("Muziek verplaatsen naar")}</option>${others.map(d => html`<option value=${d.id}>${d.name}</option>`)}</select></label>` : nothing}
   </aside>`;
 }
 
@@ -121,13 +151,15 @@ function bar(p, s, np) {
   const vk = s.q ? "" : s.view || "home";
   const tabs = [["home", "Overzicht"], ...(np && queueId(p) ? [["queue", "Wachtrij"]] : []), ...VIEWS.filter(([k]) => { const c = LIB.get(k); return k === vk || !c?.items || c.items.length || c.err; })];
   const runQ = q => { set(p, { q: q.trim() || null, open: null, openItem: null, sel: null }); scrollTop(p); };
-  const closeS = () => { p._muSrch = false; if (s.q) runQ(""); else p.requestUpdate(); };
-  const openS = () => { p._muSrch = true; p.requestUpdate(); p.updateComplete.then(() => p.renderRoot.querySelector(".mvbar .musb input")?.focus()); };
-  return html`<div class="mltitle mvbar" @click=${stop}><div class="mlfilt">${p._muSrch || s.q ? html`<div class="seg pseg musb"><ha-icon icon="mdi:magnify"></ha-icon>
-      <input type="search" placeholder=${t("Zoeken")} .value=${s.q || ""} @keydown=${ev => { ev.stopPropagation(); if (ev.key === "Enter") runQ(ev.target.value); if (ev.key === "Escape") closeS(); }} @change=${ev => runQ(ev.target.value)}>
-      <button class="x" title=${t("Sluiten")} @click=${closeS}><ha-icon icon="mdi:close"></ha-icon></button></div>`
-    : html`<div class="seg pseg">${tabs.map(([k, l]) => html`<button class=${vk === k ? "on" : ""} @click=${() => pickView(p, k)}>${t(l)}</button>`)}
-      <span class="sep"></span><button class="mulupe" title=${t("Zoeken")} @click=${openS}><ha-icon icon="mdi:magnify"></ha-icon></button></div>`}
+  const MAX = matchMedia("(max-width:900px)").matches ? 3 : 6;
+  const main = tabs.filter(([k], i) => i < MAX || k === vk), rest = tabs.filter(v => !main.includes(v));
+  return html`<div class="mltitle mvbar" @click=${stop}><div class="mlfilt">
+    <div class="seg pseg">${main.map(([k, l]) => html`<button class=${vk === k ? "on" : ""} @click=${() => pickView(p, k)}>${t(l)}</button>`)}
+      ${rest.length ? html`<label class="muovf" title=${rest.map(([, l]) => t(l)).join(", ")}><b>+${rest.length}</b><ha-icon icon="mdi:chevron-down"></ha-icon>
+        <select @change=${e => { if (e.target.value) pickView(p, e.target.value); }}><option value="" selected disabled>${t("Meer")}</option>${rest.map(([k, l]) => html`<option value=${k}>${t(l)}</option>`)}</select></label>` : nothing}</div>
+    <label class="mvsrch"><ha-icon icon="mdi:magnify"></ha-icon>
+      <input type="search" placeholder=${t("Nummers, artiesten, albums, radio")} .value=${s.q || ""} @keydown=${ev => { ev.stopPropagation(); if (ev.key === "Enter") runQ(ev.target.value); if (ev.key === "Escape") { ev.target.value = ""; runQ(""); } }} @change=${ev => runQ(ev.target.value)}>
+      ${s.q ? html`<button class="x" title=${t("Wissen")} @click=${() => runQ("")}><ha-icon icon="mdi:close"></ha-icon></button>` : nothing}</label>
   </div></div>`;
 }
 
@@ -232,27 +264,37 @@ export const mvStyles = `
   .lv.det.mv{padding-top:calc(130px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))}
   .mvtop{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,360px);gap:36px;align-items:start}
   .mvleft{min-width:0;display:flex;flex-direction:column;gap:26px}
-  .mvnow{display:grid;grid-template-columns:clamp(150px,16vw,240px) minmax(0,1fr);gap:28px;align-items:end}
-  .mvcov{position:relative;display:grid;place-items:center;aspect-ratio:1;border-radius:var(--hc-radius-lg);background-size:cover;background-position:center;box-shadow:0 18px 44px rgba(var(--hc-shadow-rgb),calc(.45 * var(--hc-shadow-k)))}
+  .mvnow{display:grid;grid-template-columns:clamp(150px,36%,300px) minmax(0,1fr);gap:clamp(20px,2.4vw,34px);align-items:center}
+  .mvnow.lvhero{max-width:none}
+  .mvcov{position:relative;display:grid;place-items:center;aspect-ratio:1;overflow:hidden;border-radius:var(--hc-radius-lg);background-size:cover;background-position:center;box-shadow:0 24px 60px rgba(var(--hc-shadow-rgb),calc(.5 * var(--hc-shadow-k)))}
+  button.mvcov{all:unset;cursor:pointer;position:relative;display:block;width:100%;aspect-ratio:1;overflow:hidden;border-radius:var(--hc-radius-lg);box-shadow:0 24px 60px rgba(var(--hc-shadow-rgb),calc(.5 * var(--hc-shadow-k)))}
+  button.mvcov .mlbg{position:absolute;inset:0;background-size:cover;background-position:center}
+  .mvtags{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .mvagain .pills{margin-top:18px}
   .mvcov.muph{background:linear-gradient(150deg,hsl(var(--h) 38% 34%),hsl(calc(var(--h) + 50) 34% 14%))}   /* literal: placeholder cover, its hue comes from the name */
   .mvcov ha-icon{--mdc-icon-size:56px;width:56px;height:56px;color:var(--hc-ink-4)}
   .mvcov .muprobe,.mvart .muprobe,.mvbig .muprobe{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
   .mvmeta{min-width:0}
-  .mvnow h1{font-size:clamp(34px,4.4vw,64px);font-weight:600;letter-spacing:-2px;line-height:1.02;margin:10px 0 6px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .mvnow h1{font-size:clamp(34px,4vw,72px);overflow-wrap:anywhere;font-weight:700;letter-spacing:-2.2px;line-height:1.02;margin:10px 0 8px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
   .mvnow h1.xlong{font-size:clamp(28px,3.2vw,44px);letter-spacing:-1px}
-  .mvnow .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mvnow .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(16px,1.4vw,21px)}
   .mvctl{display:flex;align-items:center;gap:6px;margin:16px 0 10px}
   .mvctl>button{all:unset;cursor:pointer;flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--hc-ink)}
   .mvctl>button:hover{background:var(--hc-fill-3)}
   .mvctl>button ha-icon{--mdc-icon-size:24px;width:24px;height:24px}
-  .mvctl>button.pp{width:56px;height:56px;background:var(--hc-ink);color:rgb(var(--hc-shade-rgb))}
+  .mvctl>button{width:52px;height:52px}
+  .mvctl>button ha-icon{--mdc-icon-size:28px;width:28px;height:28px}
+  .mvctl>button.pp{width:72px;height:72px;background:var(--hc-ink);color:rgb(var(--hc-shade-rgb))}
   .mvctl>button.pp:hover{background:var(--hc-ink-2)}
-  .mvctl>button.pp ha-icon{--mdc-icon-size:28px;width:28px;height:28px}
+  .mvctl>button.pp ha-icon{--mdc-icon-size:34px;width:34px;height:34px}
   .mvctl>button.mode{width:38px;height:38px;opacity:.45} .mvctl>button.mode.on{opacity:1} .mvctl>button.mode ha-icon{--mdc-icon-size:20px;width:20px;height:20px}
   .mvmeta .mutl{display:flex;align-items:center;gap:10px;max-width:560px}
   .mvnext header{margin-bottom:6px}
   .mvl{display:flex;flex-direction:column;gap:2px}
   .mvl .murow{min-height:48px}
+  .mvcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}
+  .mvcols .murow{background:var(--hc-fill-2);border-radius:var(--hc-radius)}
+  .mvcols .racts{grid-column:1 / -1}
   .mvtracks,.mvq{max-width:900px}
   .mvspk{padding:18px 18px 12px;border:1px solid var(--hc-line);border-radius:var(--hc-radius-xl);background:var(--hc-pane);backdrop-filter:blur(var(--hc-blur-strong));-webkit-backdrop-filter:blur(var(--hc-blur-strong));color:var(--hc-ink)}
   .mvsl{max-height:min(52vh,440px);overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain;margin:0 -6px;padding:0 6px}
@@ -266,25 +308,32 @@ export const mvStyles = `
   .mvsr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 10px;padding:10px 0;border-top:1px solid var(--hc-line)}
   .mvgrp+.mvsr,header+.mvsr{border-top:0}
   .mvsn{all:unset;cursor:pointer;display:flex;align-items:center;gap:12px;min-width:0}
-  .mvsn>ha-icon{flex:none;--mdc-icon-size:20px;width:20px;height:20px;color:var(--hc-ink-3)}
-  .mvsr.on .mvsn>ha-icon{color:var(--hc-ink)}
-  .mvsn span{min-width:0} .mvsn b{display:block;font-size:14px} .mvsn small{display:block;font-size:12px;color:var(--hc-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mvst{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:var(--hc-radius-sm);background:var(--hc-fill-3);color:var(--hc-ink-2)}
+  .mvst ha-icon{--mdc-icon-size:20px;width:20px;height:20px}
+  .mvsr.on .mvst{background:var(--hc-fill-5);color:var(--hc-ink)}
+  .mvsn span{min-width:0} .mvsn b{display:block;font-size:15px} .mvsn small{display:block;font-size:13px;color:var(--hc-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .mvsr.me .mvsn b::after{content:"";display:inline-block;width:6px;height:6px;margin-left:8px;border-radius:50%;background:var(--hc-ok);vertical-align:middle}
-  .mvsw{all:unset;cursor:pointer;position:relative;width:40px;height:24px;border-radius:999px;background:var(--hc-fill-5);transition:background .2s}
-  .mvsw i{position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--hc-ink);transition:transform .2s var(--ease)}
-  .mvsw.on{background:var(--hc-accent)} .mvsw.on i{transform:translateX(16px);background:var(--hc-on-accent)}
-  .mvvol{grid-column:1 / -1;display:flex;align-items:center;gap:10px;padding-left:32px}
+  .mvsw{all:unset;cursor:pointer;box-sizing:border-box;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;border:1.5px solid var(--hc-line-on);color:var(--hc-ink);transition:background .2s,color .2s}
+  .mvsw:hover{background:var(--hc-fill-3)}
+  .mvsw.on{background:var(--hc-accent);border-color:transparent;color:var(--hc-on-accent)}
+  .mvsw ha-icon{--mdc-icon-size:20px;width:20px;height:20px}
+  .mvvol{grid-column:1 / -1;display:flex;align-items:center;gap:10px;padding-left:52px}
   .mvgrp .mvvol{padding-left:28px}
   .mvvol input{flex:1;min-width:0;accent-color:var(--hc-ink)}
   .mvvol b{min-width:4ch;text-align:right;font-size:12px;font-weight:600;color:var(--hc-ink-2);font-variant-numeric:tabular-nums}
-  .mvmove{margin-top:8px;padding-top:12px;border-top:1px solid var(--hc-line)}
-  .mvmove h3{margin-bottom:8px}
-  .mvmove div{display:flex;flex-wrap:wrap;gap:6px}
-  .mvmove button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px 0 8px;border-radius:999px;background:var(--hc-fill-3);font-size:13px}
-  .mvmove button:hover{background:var(--hc-fill-5)}
-  .mvmove ha-icon{--mdc-icon-size:16px;width:16px;height:16px}
+  .mvmove{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;height:46px;margin-top:12px;border-radius:999px;border:1px solid var(--hc-line);background:var(--hc-fill-3);font-size:15px;font-weight:600;cursor:pointer}
+  .mvmove:hover{background:var(--hc-fill-5)}
+  .mvmove ha-icon{--mdc-icon-size:19px;width:19px;height:19px}
+  .mvmove select{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;font:inherit}
   .mvbar{margin-top:30px}
-  .mvbar .mlfilt{margin-top:0}
+  .mvbar .mlfilt{margin-top:0;display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+  .mvsrch{position:relative;margin-left:auto;display:flex;align-items:center;gap:10px;height:46px;width:min(360px,100%);box-sizing:border-box;padding:0 8px 0 16px;border:1px solid var(--hc-line);border-radius:999px;background:var(--hc-fill-3);backdrop-filter:blur(var(--hc-blur));-webkit-backdrop-filter:blur(var(--hc-blur));color:var(--hc-ink)}
+  .mvsrch>ha-icon{flex:none;--mdc-icon-size:19px;width:19px;height:19px;color:var(--hc-ink-2)}
+  .mvsrch input{flex:1;min-width:0;border:0;background:none;outline:none;color:inherit;font:inherit;font-size:15px}
+  .mvsrch input::placeholder{color:var(--hc-ink-3)}
+  .mvsrch input::-webkit-search-cancel-button{display:none}
+  .mvsrch .x{all:unset;cursor:pointer;display:grid;place-items:center;width:32px;height:32px;border-radius:50%}
+  .mvsrch .x ha-icon{--mdc-icon-size:17px;width:17px;height:17px}
   .mvbar .mlfilt .seg.pseg:not(.musb){max-width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   .mvbar .mlfilt .seg.pseg::-webkit-scrollbar{display:none}
   .mvbar .mlfilt .seg.pseg button{flex:none;white-space:nowrap}
@@ -328,6 +377,10 @@ export const mvStyles = `
   @media (max-width:900px){
     .lv.mv{padding-top:calc(100px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))}
     .mvnow{grid-template-columns:96px minmax(0,1fr);gap:16px;align-items:center}
+    .mvcols{grid-template-columns:1fr}
+    .mvsrch{margin-left:0;width:100%}
+    .mvagain .pills,.mvnow .mvtags{grid-column:1 / -1}
+    .mvctl>button{width:46px;height:46px} .mvctl>button.pp{width:60px;height:60px}
     .mvnow h1,.mvnow h1.xlong{font-size:24px;letter-spacing:-.4px;margin:4px 0 2px}
     .mvnow .temp{display:none}
     .mvctl{grid-column:1 / -1;justify-content:center;margin:4px 0 0}

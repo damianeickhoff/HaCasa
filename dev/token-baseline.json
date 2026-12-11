@@ -8,7 +8,6 @@
   "radius 5px": 1
  },
  "src/integrations/medialib.js": {
-  "color #7bd88f": 1,
   "color rgba(12,12,12,.15)": 1,
   "color rgba(12,12,12,.35)": 1,
   "color rgba(12,12,12,.82)": 1
@@ -16,9 +15,6 @@
  "src/integrations/musiclib.js": {
   "color #7bd88f": 1,
   "color hsl(var(--h)38%34%)": 2
- },
- "src/integrations/photolib.js": {
-  "color #000000": 1
  },
  "src/motion.js": {
   "blur 20px": 2,

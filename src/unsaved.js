@@ -24,7 +24,7 @@ export function diffList(a, b, path = [], out = []) {
 /* ---------- labels: the settings' own words where there is one, else the key in words ("lowBattery" → "low battery") ---------- */
 const LABELS = () => ({
   theme: t("Thema"), themeMode: t("Kleurmodus"), language: t("Taal"), font: t("Lettertype"), title: t("Titel"), rooms: t("Kamers"),
-  pages: t("Pagina's"), cards: t("Kaarten"), home: t("Startpagina"), topbar: t("Bovenbalk"), wxStyle: t("Weerstijl"), timeFormat: t("Tijdnotatie"),
+  pages: t("Pagina's"), cards: t("Kaarten"), home: t("Startpagina"), topbar: t("Bovenbalk"), wxStyle: t("Weerstijl"), wxSky: t("Weerlucht"), timeFormat: t("Tijdnotatie"),
   modes: t("Modi"), photos: t("Foto's"), music: t("Muziek"), media: t("Media"), perfMode: t("Prestatiemodus"), dyn: t("Dynamisch"),
   groups: t("Groepen"), graphs: t("Grafieken"), attention: t("Aandacht"), roomImage: t("Kamerfoto"), noMotion: t("Beweging"),
   devices: t("Apparaten"), pills: t("Statuspillen"), more: t("Meer-menu"), pageModes: t("Extra pagina's"), navMode: t("Navigatie"), phoneNav: t("Telefoon"),
@@ -39,7 +39,7 @@ const pageLabel = (p, k) => k === "home" ? t("Startpagina") : PAGES[k]?.label ||
 const entName = (p, id) => p.hass?.states?.[id]?.attributes?.friendly_name || id;
 
 /** where a setting lives in Settings: its section (tab), the group in it (to open and flash) and, for a page, the page */
-const LOOK = { theme: "Uiterlijk", themeMode: "Uiterlijk", font: "Uiterlijk", wxStyle: "Uiterlijk", reflect: "Uiterlijk", perfMode: "Uiterlijk", noMotion: "Uiterlijk", pageWeather: "Uiterlijk", cardRows: "Uiterlijk", title: "Uiterlijk",
+const LOOK = { theme: "Uiterlijk", themeMode: "Uiterlijk", font: "Uiterlijk", wxStyle: "Uiterlijk", wxSky: "Uiterlijk", reflect: "Uiterlijk", perfMode: "Uiterlijk", noMotion: "Uiterlijk", pageWeather: "Uiterlijk", cardRows: "Uiterlijk", title: "Uiterlijk",
   language: "Taal en tijd", timeFormat: "Taal en tijd", topbar: "Bovenbalk", navMode: "Bovenbalk", navExpand: "Bovenbalk", maxRooms: "Bovenbalk", rooms: "Bovenbalk",
   phoneNav: "Op telefoon", bottomTabs: "Op telefoon" };
 const SAVER = { after: "Wanneer", where: "Wanneer", busy: "Wanneer", modes: "Wat er te zien is", how: "Wat er te zien is", mode: "Wat er te zien is", every: "Wat er te zien is", shuffle: "Wat er te zien is", schedule: "Wat er te zien is", overlay: "Over elke modus", wake: "Wakker worden", night: "Nacht" };

@@ -11,9 +11,9 @@ import { INK, SURFACES as SURF } from "./tokens.js";
 
 const NOLIT = ":not(.art):not(.appart):not(.cam):not(.wxsky):not(.people):not(.security):not(.air):not(.todo):not(.timers):not(.list):not(.graph):not(.value):not(.net):not(.garden):not(.leaving):not(.climate)";
 export const SOLID = [".pill", ".logo .mark", ".menu", ".sbtn", ".pills button", ".wx .wbar", ".etools button:not(.on)", ".ppills button:not(.on)", ".quick button", ".seg.pseg", ".x", ".pp",
-  ".mltitle .pills .mldev", ".np-back"].join(",");
+  ".mltitle .pills .mldev", ".mltitle .mlfilt .mlgen:not(.on)", ".mvbar .mvsrch", ".pvtags button", ".np-back"].join(",");
 /* the big blocks of the More pages: cards on the photo, like the room cards */
-const BLOCK = [".sblk", ".kpi", ".chart", ".sechero", ".ipbox", ".ecard .hban"].join(",");
+const BLOCK = [".sblk", ".kpi", ".chart", ".sechero", ".ipbox", ".ecard .hban", ".lvside", ".pvidle", ".pvnote", ".mvspk", ".mvwho"].join(",");   /* + the media pages' side panels */
 
 export const classicStyles = `
   :host(.classic){
@@ -147,7 +147,8 @@ export const classicStyles = `
   :host(.classic) .popup :is(ul>li.on,.trow.on){background:var(--k-sel);color:var(--k-on-sel);--hc-ink-rgb:var(--k-wi);--icof:var(--k-icoi);--fg:var(--k-card);--fg-2:rgba(var(--k-wi),.72);--fg-3:rgba(var(--k-wi),.54);--line:rgba(var(--k-wi),.14);${INK}}
   :host(.classic) .popup ul>li.lrow.on{background:var(--k-lit);color:var(--hc-ink);--hc-ink-rgb:var(--hc-lit-ink-rgb);--icof:none;--fg:var(--hc-ink);--fg-2:rgba(var(--hc-ink-rgb),.82);--fg-3:rgba(var(--hc-ink-rgb),.64);--line:rgba(var(--hc-ink-rgb),.2);${INK}}
 
-  :host(.classic) .mltitle .pills button.mlplay.tap{background:var(--k-sel);color:var(--k-on-sel);--icof:var(--k-icoi)}   /* the library's Play: Nova draws it white with dark text, which Classic turned into white on white */
+  :host(.classic) .mltitle .mlfilt .mlgen.on{background:var(--k-sel);color:var(--k-on-sel);border-color:transparent;box-shadow:var(--k-shs)}   /* a chosen genre, sort or photo filter */
+  :host(.classic) .mltitle .pills button:is(.mlplay,.mvplay,.phplay).tap{background:var(--k-sel);color:var(--k-on-sel);--icof:var(--k-icoi)}   /* the media pages' Play (Library, Music, the Photos slideshow): Nova draws it white with dark text, which Classic turned into white on white */
 
   /* ===== weather: the card without a rim, readable rain, the popup in Classic tiles with its sky ===== */
   :host(.classic) .card.wxsky{border-width:0!important}   /* the white card showed through its transparent border: a light rim around the sky */
@@ -167,7 +168,8 @@ export const classicStyles = `
   :host(.classic) .etools button.on{background:var(--k-sel);color:var(--k-on-sel);border-color:transparent;--icof:var(--k-icoi)}
 
   /* ===== controls inside surfaces: light fields, white knobs ===== */
-  :host(.classic) :is(.settings,.popup) :is(input:not([type=checkbox]):not([type=range]):not([type=color]),select,textarea):not(.ssearch input){background:var(--k-card2);color:var(--fg)}
+  :host(.classic) :is(.settings,.popup) :is(input:not([type=checkbox]):not([type=range]):not([type=color]),select,textarea){color:var(--fg)}
+  :host(.classic) .popup :is(input:not([type=checkbox]):not([type=range]):not([type=color]),select,textarea):not(.settings *){background:var(--k-card2)}   /* the settings use their own field fill (settings.js) */
   :host(.classic:not(.cdark)) :is(.settings,.popup) select{color-scheme:light}
   :host(.classic) :is(.settings,.popup) select option{color:var(--k-ink);background:var(--k-card)}
   :host(.classic) .settings .f input[type=checkbox]{background:radial-gradient(circle 11px at 14px 50%,var(--k-knob) 96%,transparent) no-repeat,rgba(var(--hc-ink-rgb),.18)}

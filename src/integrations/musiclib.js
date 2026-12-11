@@ -14,7 +14,7 @@ import { classMap } from "lit/directives/class-map.js";
 import { keyed } from "lit/directives/keyed.js";
 import { t, locale } from "../i18n.js";
 import { pressDir, ico } from "../cards.js";
-import { muPage, mvStyles } from "./mupage.js";
+import { muPage, mvStyles, featured } from "./mupage.js";
 
 /* Music Assistant's app (add-on) in any of its channels: stable, beta, nightly or the dev server (…_music_assistant_beta etc.).
    Its ingress gives the image proxy under Home Assistant's own address: one ingress session for the page, kept alive like
@@ -371,7 +371,8 @@ function current(p) {
   return { s, vk, base, list, openItem, sel };
 }
 /** the page background: the cover of the picked item, blurred (see .bg.mublur) */
-export function muBg(p) { const c = current(p), ok = u => u && !BAD.has(u) ? u : ""; return soft(p, ok(nowImg(p, nowPlaying(p))) || ok(c.sel?.img) || ok(c.openItem?.img) || ""); }
+export function muBg(p) { const c = current(p), ok = u => u && !BAD.has(u) ? u : "";
+  return soft(p, ok(nowImg(p, nowPlaying(p))) || ok(c.sel?.img) || ok(c.openItem?.img) || ok(featured(p)?.img) || ""); }   // nothing plays: the album the page shows (mupage.js)
 /* the blur is done once, not by the browser on every paint: the cover is drawn small (96 px) into a canvas, blurred there
    (three box passes ≈ a gaussian) with the colour of .mublur baked in, and shown as a plain picture that the browser only
    scales up. A full-screen filter:blur(44px) is gone, so the background is a flat picture for the glass above it. Covers
@@ -399,9 +400,9 @@ function blurred(im) {
       for (let k = -R; k <= R; k++) sum += src[at(k)];
       for (let b = 0; b < SZ; b++) { dst[(horiz ? a * SZ + b : b * SZ + a) * 3 + c] = sum / (2 * R + 1); sum += src[at(b + R + 1)] - src[at(b - R)]; } } };
     for (let n = 0; n < 3; n++) { pass(buf, tmp, true); pass(tmp, buf, false); }
-    for (let i = 0; i < SZ * SZ; i++) {   // saturate(1.25) brightness(.8), as the CSS filter did
+    for (let i = 0; i < SZ * SZ; i++) {   // saturate(1.5) brightness(.95): the cover's colours carry the page, as in the mockup
       const r = buf[i * 3], g = buf[i * 3 + 1], b = buf[i * 3 + 2], l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      px[i * 4] = (l + (r - l) * 1.25) * 0.8; px[i * 4 + 1] = (l + (g - l) * 1.25) * 0.8; px[i * 4 + 2] = (l + (b - l) * 1.25) * 0.8; px[i * 4 + 3] = 255; }
+      px[i * 4] = (l + (r - l) * 1.5) * 0.95; px[i * 4 + 1] = (l + (g - l) * 1.5) * 0.95; px[i * 4 + 2] = (l + (b - l) * 1.5) * 0.95; px[i * 4 + 3] = 255; }
     x.putImageData(d, 0, 0); return cv.toDataURL("image/jpeg", 0.92);
   } catch { return ""; }   // tainted after all: the CSS blur
 }
@@ -531,8 +532,9 @@ export function queueActs(p, y, now) {
 export const modeBtn = (p, icon, tip, on, go) => html`<button class=${classMap({ mode: true, on })} title=${tip} @click=${ev => { ev.stopPropagation(); go(); }}><ha-icon icon=${icon}></ha-icon></button>`;
 
 export const muStyles = `
-  .bg.mublur{inset:-6%;filter:blur(44px) saturate(1.25) brightness(.8);animation:fadeIn .4s ease-out both}   /* no slow zoom: invisible on a blurred cover, and it made every glass element above it re-blur each frame */
-  .bg.mublur[style*="data:image/jpeg"]{inset:0;filter:none}   /* blurred already (soft()): just scaled up */
+  .bg.mublur{inset:-6%;filter:blur(44px) saturate(1.5) brightness(.95);animation:fadeIn .4s ease-out both}   /* no slow zoom: invisible on a blurred cover, and it made every glass element above it re-blur each frame */
+  .bg.mublur[style*="data:image/jpeg"]{inset:0;filter:none}
+  .bg.mublur::after{background:linear-gradient(180deg,rgba(var(--hc-shade-rgb),.12) 0%,rgba(var(--hc-shade-rgb),.45) 42%,rgba(var(--hc-shade-rgb),.86) 78%)}   /* light at the top where the cover's colour shows, dark under the rows */   /* blurred already (soft()): just scaled up */
   .card.mlib.mu .mlbg{background-position:center}
   .card.mlib.mu.solid{backdrop-filter:none;-webkit-backdrop-filter:none}   /* the cover fills the card: a glass blur under it is never seen, yet it was paid for on ~60 cards (radio logos are not full, they keep it) */
   .card.mlib.mu .mlbg.logo{background-size:70% auto;background-color:var(--hc-fill-1)}

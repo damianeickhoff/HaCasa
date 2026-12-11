@@ -33,12 +33,15 @@ const ALBUMS = [
   ["Beach days", ["beach", "dusk", "tide"], 12, () => at(Y - 1, 7, 14), 2, ["Domburg", "Netherlands", 51.565, 3.497], ["beach", "summer"]],
   ["Our garden", ["autumn", "meadow", "forest"], 8, () => at(Y, 11, 2), 4, ["Utrecht", "Netherlands", 52.09, 5.12], ["garden"]],
 ];
-const SRC = "media-source://immich", AL = i => `${SRC}/album/${i}`;
+/* laid out like Home Assistant's Immich integration: media-source://immich → the instance → albums, favorites, people, tags,
+   every photo id "<instance>|<collection>|<id>|<asset>|<file>|<mime>" (the same photo has another id in each collection) */
+const SRC = "media-source://immich", UID = "mock-immich", INST = `${SRC}/${UID}`, AL = i => `${INST}|albums|al${i}`;
+const asId = (coll, cid, x) => `${INST}|${coll}|${cid}|${x.asset}|${x.file}|image/jpeg`;
 const PHOTOS = ALBUMS.map(([title, pals, n, first, gap, [city, country, lat, lon], kws], i) => Array.from({ length: n }, (_, k) => {
   const seed = i * 31 + k * 7 + 3, [sw, sh] = SHAPES[(i + k * 3) % SHAPES.length], key = pals[k % pals.length], cam = CAMS[(i + k) % CAMS.length];
-  const id = `${AL(i)}/${k}`, file = `IMG_${4100 + i * 100 + k}.jpg`;
+  const asset = `as${i}-${k}`, file = `IMG_${4100 + i * 100 + k}.jpg`, id = `${AL(i)}|${asset}|${file}|image/jpeg`;
   const date = new Date(Date.parse(first()) + k * gap * 864e5 + (k % 4) * 3600e3).toISOString();
-  return { id, file, thumb: scene(key, seed, sw * 60, sh * 60), full: scene(key, seed, sw * 300, sh * 300),
+  return { id, asset, file, thumb: scene(key, seed, sw * 60, sh * 60), full: scene(key, seed, sw * 300, sh * 300),
     meta: { date, make: cam[0], model: cam[1], lens: cam[2], f: [1.8, 2.8, 4, 5.6, 8][(seed) % 5], exp: [1 / 500, 1 / 250, 1 / 125, 1 / 60, 1 / 1000][k % 5], iso: [100, 160, 200, 400, 800][(k + i) % 5], mm: cam[3],
       city, country, lat: lat + (k % 3) * .004, lon: lon + (k % 2) * .004, keywords: kws.slice(0, 1 + (k % kws.length)), ...(k % 3 === 0 ? { rating: 3 + (k % 3) } : {}), ...(k === 0 ? { title: title } : {}) } };
 }));
@@ -46,7 +49,7 @@ const PHOTOS = ALBUMS.map(([title, pals, n, first, gap, [city, country, lat, lon
 /* the details, straight into the panel's metadata store (photolib.js reads it when it loads, after this module) */
 if (LIB_ON) try {
   const KEY = "hcn:phMeta", cur = JSON.parse(localStorage.getItem(KEY) || "{}");
-  for (const x of PHOTOS.flat()) cur[x.id] = x.meta;
+  for (const x of PHOTOS.flat()) cur[`immich:${UID}|${x.asset}`] = x.meta;
   localStorage.setItem(KEY, JSON.stringify(cur));
 } catch {}
 
@@ -55,15 +58,29 @@ export function addPhotos(add) {
   if (!LIB_ON) return;
   add("media_player.living_room_tv", "living_room", "off", { friendly_name: "Living room TV", supported_features: 21437 }, { reg: { platform: "cast" } });
 }
-const item = x => ({ title: x.file, media_class: "image", media_content_type: "image/jpeg", media_content_id: x.id, can_play: true, can_expand: false, thumbnail: x.thumb });
+const item = (x, id = x.id) => ({ title: x.file, media_class: "image", media_content_type: "image/jpeg", media_content_id: id, can_play: true, can_expand: false, thumbnail: x.thumb });
+const dir = (title, id, thumb) => ({ title, media_class: "directory", media_content_type: "image", media_content_id: id, can_play: false, can_expand: true, thumbnail: thumb || null });
+/* people: a drawn face each (a circle with initials), with the photos they are in; one Immich found but nobody named */
+const FACE = (txt, hue) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="hsl(${hue},45%,62%)"/><circle cx="60" cy="48" r="22" fill="hsl(${hue},40%,86%)"/><path d="M18 120c4-30 22-42 42-42s38 12 42 42z" fill="hsl(${hue},40%,86%)"/><text x="60" y="56" font-family="sans-serif" font-size="20" font-weight="700" text-anchor="middle" fill="hsl(${hue},45%,35%)">${txt}</text></svg>`);
+const PEOPLE = [["Anna", 12, [1, 5]], ["Daan", 200, [1, 2, 4]], ["Sophie", 330, [1, 3]], ["Oma Ria", 40, [1, 5]], ["", 260, [0, 4]]]
+  .map(([name, hue, als], i) => ({ id: `pe${i}`, name, thumb: FACE(name ? name.split(" ").map(w => w[0]).join("") : "?", hue), photos: als.flatMap(a => PHOTOS[a].filter((_, k) => (k + i) % 3 === 0)) }));
+const TAGS = [...new Set(ALBUMS.flatMap(a => a[6]))].slice(0, 8).map((name, i) => ({ id: `tg${i}`, name, photos: PHOTOS.flat().filter(x => x.meta.keywords.includes(name)) }));
+const FAVS = () => PHOTOS.flat().filter(x => (x.meta.rating || 0) >= 3);
 /** browse and resolve for the Immich source; the top of all sources gets it added. undefined: not ours */
 export function photoWS(msg, base) {
   if (!LIB_ON || msg._base || (msg.type !== "media_source/browse_media" && msg.type !== "media_source/resolve_media")) return undefined;
   const id = String(msg.media_content_id || ""), ok = v => new Promise(r => setTimeout(() => r(v), 80));
   if (id === "media-source://" && msg.type === "media_source/browse_media") return base().then(r => ({ ...r, children: [...r.children, { title: "Immich", media_class: "app", media_content_id: SRC, can_expand: true }] }));
   if (!id.startsWith(SRC)) return undefined;
-  if (msg.type === "media_source/resolve_media") { const x = PHOTOS.flat().find(y => y.id === id); return ok({ url: x ? x.full : "", mime_type: "image/svg+xml" }); }
-  if (id === SRC) return ok({ title: "Immich", media_content_id: SRC, can_expand: true, children: ALBUMS.map(([title], i) => ({ title, media_class: "album", media_content_type: "", media_content_id: AL(i), can_play: false, can_expand: true, thumbnail: PHOTOS[i][0].thumb })) });
-  const i = +(id.match(/\/album\/(\d+)$/) || [])[1];
-  return ok({ title: ALBUMS[i]?.[0] || "", media_content_id: id, can_expand: true, children: (PHOTOS[i] || []).map(item) });
+  const parts = id.slice(SRC.length + 1).split("|"), [, coll, cid, asset] = parts;
+  if (msg.type === "media_source/resolve_media") { const x = PHOTOS.flat().find(y => y.asset === asset); return ok({ url: x ? x.full : "", mime_type: "image/svg+xml" }); }
+  const res = (title, children) => ok({ title, media_content_id: id, can_expand: true, can_search: true, children });
+  if (id === SRC) return res("Immich", [dir("Immich", INST)]);
+  if (!coll) return res("Immich", ["albums", "favorites|favorites", "people", "tags"].map(c => dir(c.split("|")[0], `${INST}|${c}`)));
+  if (coll === "albums" && !cid) return res("albums", ALBUMS.map(([title], i) => dir(title, AL(i), PHOTOS[i][0].thumb)));
+  if (coll === "people" && !cid) return res("people", PEOPLE.map(x => dir(x.name, `${INST}|people|${x.id}`, x.thumb)));
+  if (coll === "tags" && !cid) return res("tags", TAGS.map(x => dir(x.name, `${INST}|tags|${x.id}`)));
+  const list = coll === "albums" ? PHOTOS[+cid.slice(2)] : coll === "people" ? PEOPLE.find(x => x.id === cid)?.photos : coll === "tags" ? TAGS.find(x => x.id === cid)?.photos : coll === "favorites" ? FAVS() : null;
+  const title = coll === "albums" ? ALBUMS[+cid.slice(2)]?.[0] : coll === "people" ? PEOPLE.find(x => x.id === cid)?.name : coll === "tags" ? TAGS.find(x => x.id === cid)?.name : coll;
+  return res(title || "", (list || []).map(x => item(x, asId(coll, cid, x))));
 }

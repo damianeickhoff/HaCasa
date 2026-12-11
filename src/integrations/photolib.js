@@ -27,9 +27,15 @@ export const photoName = v => String(v || "").replace(/\.(jpe?g|png|webp|gif|hei
 const later = p => { if (PH.redraw) return; PH.redraw = setTimeout(() => { PH.redraw = null; p._phCache = null; p.requestUpdate(); }, 60); };
 const browse = (p, id) => p.hass.callWS({ type: "media_source/browse_media", media_content_id: id });
 
+/* Immich, through Home Assistant's Immich integration (media-source://immich/<instance>): per instance the collections
+   albums, favorites, people and tags, each id "<instance>|<collection>|<id>|<asset>|<file>|<mime>". The same photo has another
+   id in every collection it is in, so it gets one key (immich:<instance>|<asset>) for its details and to be counted once */
+export const IMM = "media-source://immich/";
+export const immColl = id => { const m = String(id || "").startsWith(IMM) && id.slice(IMM.length).split("|"); return m && m.length === 2 ? m[1] : m && m.length === 3 && m[1] === "favorites" ? "favorites" : null; };
+const keyOf = id => { const m = String(id).startsWith(IMM) && id.slice(IMM.length).split("|"); return m && m.length > 3 ? `immich:${m[0]}|${m[3]}` : id; };
 /** a browsed folder as { id, title, folders, photos } */
 const asNode = (r, id) => ({ id, title: r?.title || "", folders: (r?.children || []).filter(isFolder).map(c => ({ id: c.media_content_id, title: c.title, thumb: c.thumbnail || null })),
-  photos: (r?.children || []).filter(isPhoto).map(c => ({ id: c.media_content_id, title: c.title, thumb: c.thumbnail || null })) });
+  photos: (r?.children || []).filter(isPhoto).map(c => ({ id: c.media_content_id, key: keyOf(c.media_content_id), title: c.title, thumb: c.thumbnail || null })) });
 /** a folder, browsed in the background the first time (and again after TTL); null until it has arrived */
 function node(p, id) {
   const n = PH.nodes.get(id);
@@ -51,6 +57,10 @@ export function roots(p) {
     browse(p, "media-source://").then(async r => {
       const list = (r?.children || []).filter(c => SOURCES.includes(String(c.media_content_id).replace(/^media-source:\/\//, "").split("/")[0]));
       const full = await Promise.all(list.map(c => browse(p, c.media_content_id).then(x => { const v = asNode(x, c.media_content_id); PH.nodes.set(c.media_content_id, { at: Date.now(), v }); return { id: c.media_content_id, title: c.title, v }; }).catch(() => null)));
+      // Immich with one instance (the usual): its collections are the source's top, not a list with one name in it
+      for (const x of full) if (x?.id === IMM.slice(0, -1) && x.v.folders.length === 1 && !x.v.photos.length) {
+        const inst = x.v.folders[0], v = asNode(await browse(p, inst.id).catch(() => null), inst.id);
+        PH.nodes.set(inst.id, { at: Date.now(), v }); x.id = inst.id; x.v = v; x.title = inst.title || x.title; }
       PH.roots = full.filter(x => x && (x.v.folders.length || x.v.photos.length)).map(x => ({ id: x.id, title: x.title === "My media" ? t("Mijn media") : x.title }));
     }).catch(() => { PH.roots = PH.roots || []; }).finally(() => { PH.rootsBusy = false; later(p); });
   }
@@ -80,12 +90,14 @@ export function thumbUrl(p, x) {
 export function photosIn(p, id, max = 400) {
   const key = id || "*", c = PH.all.get(key);
   if (c && c.done && Date.now() - c.at < TTL) return c.list;
-  const start = id ? [id] : (roots(p) || []).map(r => r.id), list = [], seen = new Set(), queue = [...start];
+  const start = id ? [id] : (roots(p) || []).map(r => r.id), list = [], seen = new Set(), had = new Set(), queue = [...start];
   let done = true;
   while (queue.length && list.length < max) {
     const f = queue.shift(); if (seen.has(f)) continue; seen.add(f);
     const n = node(p, f); if (!n) { done = false; continue; }
-    list.push(...n.photos); queue.push(...n.folders.slice(0, 40).map(x => x.id));
+    for (const x of n.photos) if (!had.has(x.key || x.id)) { had.add(x.key || x.id); list.push(x); }
+    // Immich's people and tags hold the same photos as its albums again: only when one is opened itself
+    queue.push(...n.folders.filter(x => !["people", "tags"].includes(immColl(x.id))).slice(0, 40).map(x => x.id));
   }
   PH.all.set(key, { at: Date.now(), done: done && (!!id || !!PH.roots), list: list.slice(0, max) });
   return list.slice(0, max);
@@ -133,16 +145,16 @@ async function readMeta(p, id) {
 }
 function pump(p) {
   while (MQ.running < 4 && MQ.queue.length) {
-    const id = MQ.queue.shift(); MQ.running++;
-    readMeta(p, id).catch(() => ({})).then(m => { META.delete(id); META.set(id, m); saveMeta(); later(p); })
-      .finally(() => { MQ.running--; MQ.queued.delete(id); pump(p); });
+    const [id, key] = MQ.queue.shift(); MQ.running++;
+    readMeta(p, id).catch(() => ({})).then(m => { META.delete(key); META.set(key, m); saveMeta(); later(p); })
+      .finally(() => { MQ.running--; MQ.queued.delete(key); pump(p); });
   }
 }
 /** a photo's metadata, or undefined while it is being read (null when reading is turned off) */
 export function photoMeta(p, x) {
   if (!metaOn(p)) return null;
-  const m = META.get(x.id); if (m) return m;
-  if (!MQ.queued.has(x.id)) { MQ.queued.add(x.id); MQ.queue.push(x.id); pump(p); }
+  const k = x.key || x.id, m = META.get(k); if (m) return m;
+  if (!MQ.queued.has(k)) { MQ.queued.add(k); MQ.queue.push([x.id, k]); pump(p); }
   return undefined;
 }
 export const dateOf = m => m?.date ? new Date(m.date) : null;
@@ -176,7 +188,7 @@ const CH = { sig: "", list: [] };
 export function chosen(p, max = 400) {
   const ph = p.config.photos || {}, ids = ph.folders?.length ? ph.folders : ph.folder ? [ph.folder] : [null];
   const seen = new Set(); let list = [];
-  for (const id of ids) for (const x of photosIn(p, id, max)) if (!seen.has(x.id)) { seen.add(x.id); list.push(x); }
+  for (const id of ids) for (const x of photosIn(p, id, max)) if (!seen.has(x.key || x.id)) { seen.add(x.key || x.id); list.push(x); }
   const stars = +ph.stars || 0, kw = String(ph.keyword || "").trim().toLowerCase();
   if ((stars || kw) && metaOn(p)) list = list.filter(x => { const m = photoMeta(p, x);
     return !!m && (!stars || (m.rating || 0) >= stars) && (!kw || (m.keywords || []).some(k => String(k).toLowerCase() === kw)); });

@@ -9,7 +9,7 @@ import { saverCfg } from "../saver.js";
 import { classMap } from "lit/directives/class-map.js";
 import { t, tn, locale, timeOpts } from "../i18n.js";
 import { ico } from "../cards.js";
-import { st, set, here, photoNode, thumbUrl, photoUrl, photoMeta, photosIn, openSlides, photoName, META, metaOn, dateOf, camera, shutter, place, fromHome, metaLine, passes, pick, counted } from "./photolib.js";
+import { st, set, here, photoNode, thumbUrl, photoUrl, photoMeta, photosIn, openSlides, photoName, META, metaOn, dateOf, camera, shutter, place, fromHome, metaLine, passes, pick, counted, roots, IMM, immColl } from "./photolib.js";
 
 const POOL = 400, SHOWN = 300;
 const stop = ev => ev.stopPropagation();
@@ -164,10 +164,34 @@ function coverOf(p, f, depth = 2) {
 const isEmpty = (p, f) => { const n = photoNode(p, f.id); return !!n && !n.photos.length && !n.folders.length; };
 function album(p, f, go) {
   const n = photoNode(p, f.id), c = coverOf(p, f), im = c ? thumbUrl(p, c) : "";
-  const sub = n ? [n.photos.length ? tn(n.photos.length, "{n} foto", "{n} foto's") : n.folders.length ? tn(n.folders.length, "{n} map", "{n} mappen") : t("leeg"), span(n.photos.map(x => META.get(x.id)))].filter(Boolean).join(" · ") : "";
+  const sub = n ? [n.photos.length ? tn(n.photos.length, "{n} foto", "{n} foto's") : n.folders.length ? tn(n.folders.length, "{n} map", "{n} mappen") : t("leeg"), span(n.photos.map(x => META.get(x.key || x.id)))].filter(Boolean).join(" · ") : "";
   return html`<button class="pva" @click=${go}><span class="pvac">${im ? html`<img src=${im} alt="" loading="lazy" decoding="async">` : html`<span class="lvph">${ico("mdi:folder-image")}</span>`}</span>
     <span class="pvat"><b>${f.title}</b><small>${sub}</small></span></button>`;
 }
+/* Immich (Home Assistant's Immich integration): its instance among the sources, and its albums, people and tags as lists
+   of { id, title, thumb } (null until they are read) */
+function immInst(p) {
+  const r = (roots(p) || []).find(x => x.id.startsWith("media-source://immich")); if (!r) return null;
+  return r.id.startsWith(IMM) ? r.id : photoNode(p, r.id)?.folders[0]?.id || null;
+}
+const immList = (p, inst, coll) => inst ? photoNode(p, `${inst}|${coll}`)?.folders || null : null;
+/** the top's albums: Immich's (its favourites first) and the folders of the other sources */
+function topAlbums(p, n, inst) {
+  const own = n.folders.filter(fd => fd.id && !immColl(fd.id) && !fd.id.startsWith("media-source://immich") && !isEmpty(p, fd));
+  if (!inst) return own;
+  const fav = { id: `${inst}|favorites|favorites`, title: t("Favorieten"), fav: true }, fn = photoNode(p, fav.id);
+  return [...(fn?.photos.length ? [{ ...fav, thumb: fn.photos[0].thumb }] : []), ...(immList(p, inst, "albums") || []), ...own];
+}
+/** Immich's people: a round face and a name; the ones it has no name for are left out (Immich finds many) */
+function people(p, list, open) {
+  if (!list) return html`<p class="lvempty">${t("laden…")}</p>`;
+  const named = list.filter(x => x.title);
+  if (!named.length) return note("mdi:account-group-outline", t("Nog geen namen"), t("Immich herkent gezichten, maar heeft nog niemand een naam gegeven. Geef in Immich mensen een naam; dan komen ze hier."));
+  return html`<div class="pvppl">${named.map(x => { const im = x.thumb ? thumbUrl(p, x) : "";
+    return html`<button class="pvpp" @click=${() => open(x)}><span class="pvface">${im ? html`<img src=${im} alt="" loading="lazy" decoding="async">` : ico("mdi:account")}</span><b>${x.title}</b></button>`; })}</div>`;
+}
+/** an empty tab: what belongs there and where it comes from */
+const note = (icon, title, text) => html`<div class="pvnote"><span>${ico(icon)}</span><div><b>${title}</b><p>${text}</p></div></div>`;
 const row = (name, more, body) => html`<section class="lvrow"><header><h2>${name}</h2>${more || nothing}</header><div class="lvscroll pvalbums">${body}</div></section>`;
 
 /** the timeline: one block per month, a day label on the first photo of each day */
@@ -187,7 +211,8 @@ function timeline(p, M) {
 function places(p, M) {
   const by = new Map(); for (const e of M.all) { const k = place(e.m); if (k) (by.get(k) || by.set(k, []).get(k)).push(e); }
   const list = [...by].sort((a, b) => b[1].length - a[1].length);
-  if (!list.length) return html`<p class="lvempty">${M.reading ? t("gegevens lezen…") : t("Geen plaatsen in de gegevens van deze foto's")}</p>`;
+  if (!list.length) return M.reading ? html`<p class="lvempty">${t("gegevens lezen…")}</p>`
+    : note("mdi:map-marker-outline", t("Nog geen plaatsen"), metaOn(p) ? t("Plaatsen komen uit de GPS-gegevens die je telefoon of camera in een foto zet. In deze foto's staan die (nog) niet.") : t("Zet in Instellingen → Media → Foto's het lezen van fotogegevens aan; dan komen plaatsen uit de GPS-gegevens van je foto's."));
   const card = (k, es) => { const im = thumbUrl(p, es[0].x), km = fromHome(p, es[0].m);
     return html`<button class="pva" @click=${() => set(p, { f: { ...M.f, place: k }, tab: "time" })}><span class="pvac">${im ? html`<img src=${im} alt="" loading="lazy" decoding="async">` : nothing}</span>
       <span class="pvat"><b>${k}</b><small>${[tn(es.length, "{n} foto", "{n} foto's"), span(es.map(e => e.m)), km].filter(Boolean).join(" · ")}</small></span></button>`; };
@@ -201,7 +226,7 @@ function hero(p, M, mem) {
   const coll = list.slice(0, 4), extra = list.length - coll.length;
   const show = (i = 0) => openSlides(p, slides(list), i);
   const eyebrow = mem ? html`<span>${mem.week ? t("Deze week") : t("Op deze dag")}</span><i class="dt"></i><span>${tn(mem.ago, "{n} jaar geleden", "{n} jaar geleden")}</span>`
-    : html`<span>${M.h.depth === 0 && M.h.top ? M.h.top.title : t("Foto's")}</span>${n.folders.length ? html`<i class="dt"></i><span>${tn(n.folders.filter(fd => !isEmpty(p, fd)).length, "{n} map", "{n} mappen")}</span>` : nothing}${M.all.length ? html`<i class="dt"></i><span>${M.filtered ? t("{n} van {m}", { n: M.list.length, m: M.all.length }) + " " + t("foto's") : tn(M.all.length, "{n} foto", "{n} foto's")}</span>` : nothing}`;
+    : html`<span>${M.h.depth === 0 && M.h.top ? M.h.top.title : t("Foto's")}</span>${M.albums?.length ? html`<i class="dt"></i><span>${tn(M.albums.length, "{n} album", "{n} albums")}</span>` : nothing}${M.all.length ? html`<i class="dt"></i><span>${M.filtered ? t("{n} van {m}", { n: M.list.length, m: M.all.length }) + " " + t("foto's") : tn(M.all.length, "{n} foto", "{n} foto's")}</span>` : nothing}`;
   const title = mem ? topPlace(mem.list) || t("Op deze dag") : M.name;
   const sub = mem ? [longDate(dateOf(first?.m)), tn(list.length, "{n} foto", "{n} foto's"), place(first?.m)].filter(Boolean).join(" · ")
     : [span(M.all.map(e => e.m)), M.reading ? t("gegevens lezen…") : ""].filter(Boolean).join(" · ") || (n.folders.length && !M.all.length ? t("kies een map") : "");
@@ -240,9 +265,16 @@ function bar(p, M, tab) {
   const kws = [...counted(others("kw").flatMap(mm => mm?.keywords || []))].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 80);
   const pls = [...counted(others("place").map(place))].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const rated = all.some(e => e.m?.rating);
-  const tabs = [["time", t("Tijdlijn")], ...(n.folders.some(fd => fd.id && !isEmpty(p, fd)) ? [["albums", t("Albums")]] : []), ...(all.some(e => place(e.m)) ? [["places", t("Locaties")]] : [])];
+  // at the top all four, also when one is still empty (it says what it needs); inside a folder only what is there
+  const top = !M.s.path.length;
+  const tabs = [["time", t("Tijdlijn")], ...(top || M.albums?.length ? [["albums", t("Albums")]] : []),
+    ...(top ? [["people", t("Mensen")]] : []), ...(top || all.some(e => place(e.m)) ? [["places", t("Locaties")]] : [])];
+  // the source: which picture source of Home Assistant (media folder, Immich, Synology, Google Photos) the page shows
+  const rs = roots(p) || [], cur = rs.length === 1 ? rs[0].id : M.s.path[0] || "";
+  const toSrc = v => set(p, { path: v && rs.length > 1 ? [v] : [], sel: null, f: null, tab: null });
   return html`<div class="mlfilt" @click=${stop}>
     ${tabs.length > 1 ? html`<div class="seg pseg mlseg">${tabs.map(([k, l]) => html`<button class=${tab === k ? "on" : ""} @click=${() => set(p, { tab: k })}>${l}</button>`)}</div>` : nothing}
+    ${rs.length ? pick("mdi:image-multiple-outline", rs.length > 1 ? t("Bron") : rs[0].title, rs.length > 1 ? cur || null : null, rs.map(r => [r.id, r.title]), toSrc, rs.length > 1 ? t("Alle bronnen") : rs[0].title) : nothing}
     ${years.length || f.year ? pick("mdi:calendar-outline", t("Jaar"), f.year, years.map(([y, c]) => [y, y, c]), val => setF("year", val), t("Alle jaren")) : nothing}
     ${kws.length || f.kw ? pick("mdi:tag-outline", t("Trefwoord"), f.kw, kws.map(([k, c]) => [k, k, c]), val => setF("kw", val), t("Alle trefwoorden")) : nothing}
     ${pls.length || f.place ? pick("mdi:map-marker-outline", t("Plaats"), f.place, pls.map(([k, c]) => [k, k, c]), val => setF("place", val), t("Alle plaatsen")) : nothing}
@@ -254,15 +286,20 @@ function bar(p, M, tab) {
 export function phoRoom(p) {
   const M = model(p);
   if (!M) return { body: html`<div class="lv"><section class="mltitle lvhero"><div class="temp"><span>${t("Foto's")}</span></div><h1>${t("Foto's")}</h1><div class="sub">${t("laden…")}</div></section></div>` };
-  const { s, n } = M, top = !s.path.length, tab = s.tab === "albums" && n.folders.length ? "albums" : s.tab === "places" ? "places" : "time";
+  const { s, n } = M, top = !s.path.length, tab = ["albums", "people", "places"].includes(s.tab) && (top || s.tab !== "people") ? s.tab : "time";
   const mem = top && !M.filtered && tab === "time" ? memory(M.all) : null;
   const openF = fd => set(p, { path: [...s.path, fd.id], sel: null, f: null, tab: null });
-  const albums = n.folders.filter(fd => fd.id && !isEmpty(p, fd));
+  const inst = top ? immInst(p) : null, tags = inst ? immList(p, inst, "tags") || [] : [];
+  const albums = M.albums = top ? topAlbums(p, n, inst) : n.folders.filter(fd => fd.id && !isEmpty(p, fd));
   return { body: html`<div class="lv pv">
     <div class=${classMap({ pvhead: true, side: top })}>${hero(p, M, mem)}${top ? idleCard(p) : nothing}</div>
     <div class="mltitle pvbar">${bar(p, M, tab)}</div>
     <div class="lvbody">
-      ${tab === "albums" ? html`<div class="pvgrid">${albums.map(fd => album(p, fd, () => openF(fd)))}</div>`
+      ${tab === "albums" ? (albums.length || tags.length ? html`${albums.length ? html`<div class="pvgrid">${albums.map(fd => album(p, fd, () => openF(fd)))}</div>` : nothing}
+          ${tags.length ? html`<h2 class="pvsec">${t("Tags")}</h2><div class="pvtags">${tags.map(x => html`<button class="tap" @click=${() => openF(x)}><ha-icon icon="mdi:tag-outline"></ha-icon><span>${x.title}</span></button>`)}</div>` : nothing}`
+          : note("mdi:folder-multiple-image", t("Nog geen albums"), t("De mappen in je fotobron worden hier albums. Maak in de map met je foto's (of in Immich, Synology Photos, Google Foto's) een map of album per gelegenheid.")))
+      : tab === "people" ? (inst ? people(p, immList(p, inst, "people"), openF)
+        : note("mdi:account-group-outline", t("Mensen"), t("HaCasa herkent zelf geen gezichten. Mensen komen van Immich: voeg de Immich-integratie toe in Home Assistant, dan staan de mensen die Immich kent hier.")))
       : tab === "places" ? places(p, M)
       : html`${albums.length && !M.filtered ? row(t("Albums"), albums.length > 6 ? html`<button class="lvall" @click=${() => set(p, { tab: "albums" })}>${t("Alle {n} albums", { n: albums.length })}</button>` : null, albums.slice(0, 20).map(fd => album(p, fd, () => openF(fd)))) : nothing}
         ${timeline(p, M)}`}
@@ -297,6 +334,22 @@ export const phpStyles = `
   .pvidle button{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border:1px solid var(--hc-line);border-radius:999px;background:var(--hc-fill-3);color:var(--hc-ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
   .pvidle button ha-icon{--mdc-icon-size:16px;width:16px;height:16px}
   .pvbar{margin-top:22px}
+  .pvppl{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:22px 14px}
+  .pvpp{display:flex;flex-direction:column;align-items:center;gap:10px;padding:0;border:0;background:none;color:var(--hc-ink);font:inherit;cursor:pointer;min-width:0}
+  .pvpp b{font-size:14px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pvface{display:grid;place-items:center;width:100%;max-width:120px;aspect-ratio:1;border-radius:50%;overflow:hidden;background:var(--hc-fill-3);box-shadow:var(--hc-shadow-float);transition:transform .2s var(--ease)}
+  .pvface img{width:100%;height:100%;object-fit:cover}
+  .pvface ha-icon{--mdc-icon-size:40px;width:40px;height:40px;color:var(--hc-ink-3)}
+  .pvpp:hover .pvface{transform:translateY(-2px)}
+  .pvsec{margin:30px 0 14px;font-size:20px;font-weight:600}
+  .pvtags{display:flex;flex-wrap:wrap;gap:8px}
+  .pvtags button{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px 0 11px;border:1px solid var(--hc-line);border-radius:999px;background:var(--hc-fill-2);color:var(--hc-ink);font:inherit;font-size:14px;cursor:pointer}
+  .pvtags ha-icon{--mdc-icon-size:17px;width:17px;height:17px}
+  .pvnote{display:flex;align-items:flex-start;gap:16px;max-width:620px;padding:20px 22px;border-radius:var(--hc-radius-lg);background:var(--hc-fill-2);border:1px solid var(--hc-line)}
+  .pvnote>span{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:var(--hc-radius);background:var(--hc-fill-3)}
+  .pvnote>span ha-icon{--mdc-icon-size:22px;width:22px;height:22px}
+  .pvnote b{display:block;font-size:16px;margin-bottom:4px}
+  .pvnote p{margin:0;color:var(--hc-ink-2);font-size:14px;line-height:1.5}
   .pvbar .mlfilt{margin-top:0}
   .pvalbums{--lvw:clamp(150px,14vw,200px)}
   .pva{display:flex;flex-direction:column;gap:8px;padding:0;border:0;background:none;color:var(--hc-ink);font:inherit;text-align:left;cursor:pointer;min-width:0;scroll-snap-align:start}

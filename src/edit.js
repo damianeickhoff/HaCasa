@@ -109,7 +109,7 @@ export function editTools(p, key) {
 export function hiddenPopup(p, pop) {
   const key = pop.key, list = hiddenCards(p, key), where = key === "home" ? t("Startpagina") : (p.rooms.find(r => r.id === key)?.name || key);
   const restore = async ck => { const left = list.length - 1; await p.setHidden(key, ck, false); if (left) p.openPopup({ type: "hidden", key }); };
-  return html`<div class="popup wide hidp"><h2>${t("Verborgen kaarten")} <span class="hb"><button data-close title=${t("Sluiten")}><img src=${icon("close")} alt="sluiten" data-close></button></span></h2><div class="big">${where}</div>
+  return html`<div class="popup wide hidp"><h2>${t("Verborgen kaarten")} <span class="hb"><button data-close title=${t("Sluiten")}><ha-icon icon="mdi:close" data-close></ha-icon></button></span></h2><div class="big">${where}</div>
     <div class="sub">${list.length ? t("Tik op Tonen om een kaart terug op de pagina te zetten.") : t("Er zijn geen verborgen kaarten op deze pagina.")}</div>
     ${list.length ? html`<div class="hgrid">${list.map(c => html`<div class="htile"><div class="hpv"><div class="hsc">${c.tpl}</div></div>
       <div class="hl"><b>${c.label}</b><button @click=${() => restore(c.key)}><ha-icon icon="mdi:eye-outline"></ha-icon>${t("Tonen")}</button></div></div>`)}</div>` : nothing}

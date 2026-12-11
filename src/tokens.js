@@ -20,7 +20,7 @@ export const SURFACES = [
   ".pills button", ".wx .wbar", ".etools button", ".settings .tabs", ".settings .scontent", ".searchbar", ".sres", ".drawer", ".btabs",
   /* More pages (pages.js) and the media pages */
   ".sblk", ".kpi", ".chart", ".sechero", ".ipbox", ".ppills button", ".quick button", ".seg.pseg", ".x", ".pp", ".np-back",
-  ".mltitle .pills .mldev", ".ecard .hban",
+  ".mltitle .pills .mldev", ".mltitle .mlfilt .mlgen", ".mvbar .mvsrch", ".pvtags button", ".lvside", ".pvidle", ".pvnote", ".mvspk", ".mvwho", ".ecard .hban",
   /* unsaved settings (unsaved.js): the list of changes and the question after a reload */
   ".chgpop", ".dofr"
 ].join(",");
