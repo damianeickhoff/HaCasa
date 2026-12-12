@@ -27,6 +27,8 @@ export const novaLightStyles = `
   /* popups, menus and the bell: light frosted panes; a highlighted row is white, not the dark ink */
   :host(.nlight) :is(.popup,.pmenu,.tdrop,.menu .dd,.toast){background:rgb(250 250 252 / .82);border-color:rgb(255 255 255 / .8)}   /* literal: light pane */
   :host(.nlight) .popup li.on{background:white;border-color:var(--hc-line)}   /* literal: a highlighted row in a light pane */
+  /* rain on the weather card: the pale blue is for a dark card, on a light one it takes Classic's deeper blue (the colour sky, .wxdc, keeps its own) */
+  :host(.nlight:not(.wxdc)) .card.wxsky :is(.c.wxc .mm:not(.dry),.snt .pp){color:#2f6fc4}   /* literal: rain */
   /* the editor (studio.js) around the preview: light too, otherwise the dark buttons of its bottom bar vanish */
   :host(.nlight) .studio{background:var(--hc-page)}
   :host(.nlight) .studio .settings.side.page{background:color-mix(in srgb,var(--hc-page) 45%,var(--hc-ink-inverse));border-left-color:var(--hc-line)}

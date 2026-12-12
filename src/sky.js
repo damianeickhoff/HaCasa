@@ -564,7 +564,7 @@ export const skyStyles = `
   :host(.wxdc) .card.wxsky .snt{border-top-color:rgba(255,255,255,.3)}
   :host(.wxdc) .card.wxsky :is(.c.wxc .mm:not(.dry),.snt .pp){color:#e3efff}
   :host(.classic.wxdc) .card.wxsky :is(.c.wxc .mm:not(.dry),.snt .pp){color:#e3efff}
-  :host(.classic) .card.wxsky .snt span.pp{background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}   /* Classic's pill look (.pp) boxed the chance of rain */
+  :host(:is(.classic,.nlight)) .card.wxsky .snt span.pp{background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}   /* the pill look of Classic and of Nova in light (.pp) boxed the chance of rain */
   :host(.wxdc) .popup.wxsky>.big{position:relative;margin-bottom:24px;text-shadow:0 1px 10px rgba(0,0,0,.14)}
   :host(.wxdc) .popup.wxsky .skybg{top:-74px;bottom:-18px;left:-30px;right:-30px;height:auto;-webkit-mask-image:none;mask-image:none;overflow:hidden}   /* from the popup's top edge to under the temperature: the popup's padding, the title row and the gap */
   :host(.wxdc) .popup.wxsky>h2,:host(.wxdc) .popup.wxsky>.big{--hc-ink-rgb:255,255,255;--icof:none;${INK} ${ALIASES} color:var(--hc-ink)}
