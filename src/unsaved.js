@@ -7,7 +7,7 @@ import { t, locale } from "./i18n.js";
 import { PAGES } from "./pages.js";
 import { CATEGORIES } from "./settings.js";
 import { relTime } from "./util.js";
-import { loadedPersonal } from "./profiles.js";
+import { loadedPersonal, leaves, onto } from "./profiles.js";
 
 const isObj = x => x && typeof x === "object" && !Array.isArray(x);
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -143,34 +143,32 @@ const savedUser = p => p._studioLive ? p._saved?.user : p.userConfig;   // the s
 function onSaved(k, saved) {
   if (!k?.user) return null;
   if (k.base === undefined) return Object.values(loadedPersonal()?._at || {}).some(ts => ts > k.at) ? null : k;
-  let user = saved || {};
-  for (const c of diffList(k.user, k.base || {})) user = revertAt(user, c.path, c.to);
-  return { ...k, user };
+  return { ...k, user: onto(saved, k.base || {}, k.user) };
 }
 /** called after every render: keeps the draft while it differs from what is saved (only once the offer of an old one is answered) */
 export function keepDraft(p, userOf) {
   if (p.userConfig === undefined || !p.hass) return;
   const saved = savedUser(p);
-  if (!p._draftChecked) { p._draftChecked = true; const was = read(p), k = onSaved(was, saved); if (k && diffList(k.user, saved || {}).length) { p.draftOffer = k; p.requestUpdate(); } else if (was) forgetDraft(p); }
+  if (!p._draftChecked) { p._draftChecked = true; const was = read(p), k = onSaved(was, saved); if (k && leaves(k.user, saved || {}).length) { p.draftOffer = k; p.requestUpdate(); } else if (was) forgetDraft(p); }
   if (p.draftOffer || !p.settings || !p.draft || p._keptDraft === p.draft) return;
   p._keptDraft = p.draft;
   const user = userOf(p.draft);
   if (same(user, saved)) { try { localStorage.removeItem(keyOf(p)); } catch { /* private mode */ } return; }
-  try { localStorage.setItem(keyOf(p), JSON.stringify({ at: Date.now(), user, base: saved || null, stab: p.stab || null })); } catch { /* full or private */ }
+  try { localStorage.setItem(keyOf(p), JSON.stringify({ at: Date.now(), user, base: userOf(p.baseConfig), stab: p.stab || null })); } catch { /* full or private */ }
 }
 /** the question after a reload, as a dialog in the middle of the screen: what is waiting, then go on or throw it away */
 export function draftOffer(p) {
   const k = p.draftOffer; if (!k) return nothing;
   const drop = () => { forgetDraft(p); p.draftOffer = null; };
   const go = () => { p.draftOffer = null; p.resumeDraft(k); };
-  const list = diffList(k.user, savedUser(p) || {}), groups = grouped(p, list);
+  const saved = savedUser(p) || {}, list = diffList(k.user, saved), groups = grouped(p, list), n = leaves(k.user, saved).length;
   return html`<div class="dofr-bg"></div><div class="dofr" role="alertdialog" aria-modal="true" aria-labelledby="dofr-t">
     <div class="dofr-i"><ha-icon icon="mdi:content-save-alert-outline"></ha-icon></div>
     <h2 id="dofr-t">${t("Je hebt niet opgeslagen wijzigingen")}</h2>
     <p>${Date.now() - k.at > 120000 ? t("Je was de instellingen aan het aanpassen toen de pagina opnieuw laadde ({when}). Er is nog niets van toegepast.", { when: relTime(new Date(k.at).toISOString()) }) : t("Je was de instellingen aan het aanpassen toen de pagina opnieuw laadde. Er is nog niets van toegepast.")}</p>
     ${list.length ? html`<ul>${groups.slice(0, 4).map(g => html`<li><ha-icon icon=${g.icon}></ha-icon><span><b>${g.title}${g.sub ? html`<em> · ${g.sub}</em>` : nothing}</b><small>${g.items.slice(0, 3).map(c => whatOf(p, c.path)).join(", ")}${g.items.length > 3 ? " " + t("en {n} meer", { n: g.items.length - 3 }) : ""}</small></span></li>`)}
       ${groups.length > 4 ? html`<li class="more">${t("en {n} meer", { n: groups.slice(4).reduce((s, g) => s + g.items.length, 0) })}</li>` : nothing}</ul>` : nothing}
-    <div class="dob"><button @click=${drop}>${t("Weggooien")}</button><button class="primary" @click=${go}>${list.length === 1 ? t("Verder met 1 wijziging") : t("Verder met {n} wijzigingen", { n: list.length })}</button></div>
+    <div class="dob"><button @click=${drop}>${t("Weggooien")}</button><button class="primary" @click=${go}>${n === 1 ? t("Verder met 1 wijziging") : t("Verder met {n} wijzigingen", { n })}</button></div>
   </div>`;
 }
 

@@ -51,11 +51,12 @@ function setAt(o, path, v) {
   if (isObj(sub) && !Object.keys(sub).length && v === undefined) delete out[k]; else out[k] = sub;
   return out;
 }
-/** the settings that differ between a and b, down to the leaves (a list counts as one value) */
-function leaves(a, b, path = [], out = []) {
+/** the settings that differ between a and b, down to the leaves (a list counts as one value). null is a value of its own:
+ *  a setting that was cleared, where one that is missing follows the default */
+export function leaves(a, b, path = [], out = []) {
   if (isObj(a) && isObj(b)) { for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) leaves(a[k], b[k], [...path, k], out); return out; }
   if (isObj(a) && b === undefined || a === undefined && isObj(b)) { const o = isObj(a) ? a : b; for (const k of Object.keys(o)) leaves(a?.[k], b?.[k], [...path, k], out); return out; }
-  if (!same(a, b)) out.push(path);
+  if (!same(a, b) || (a === null) !== (b === null)) out.push(path);
   return out;
 }
 /** two personal parts into one: every setting that was changed in either is replayed in time order, so per setting the
@@ -86,7 +87,7 @@ function put(part, changes) {
 
 /** what this screen changed (next against what it had read), put onto what is stored now. A screen that has been open for a
  *  while holds old settings: storing its whole copy would undo everything changed elsewhere since */
-function onto(fresh, seen, next) {
+export function onto(fresh, seen, next) {
   let out = strip(fresh || {});
   for (const path of leaves(next, seen)) out = setAt(out, path, getAt(next, path));
   return out;
@@ -136,11 +137,13 @@ export const loadedPersonal = () => S.view ? S.users[S.view] : newest(S.users[S.
 
 /** store settings: the house's part (an admin only), the personal part for whoever is shown.
  *  Only what changed on this screen since it read them goes in, onto what is stored now; whole (restore, import, reset): all of it.
+ *  was: the settings before the change, when value is made from the config (diffConfig). Defaults that were stored are left out of
+ *  both then and what the panel fills in itself is in both, so neither looks like a change.
  *  Returns "own" when it went into your own user store (keep history then), "other" or "legacy" */
-export async function saveProfile(hass, key, value, writeOwn, readOwn, whole = false) {
+export async function saveProfile(hass, key, value, writeOwn, readOwn, whole = false, was = null) {
   if (!S.sys || (!S.house && !S.admin)) { await writeOwn(value); return "legacy"; }   // an admin's first save starts the shared store
   const { house, mine } = value ? splitConfig(value) : { house: {}, mine: {} };
-  const seen = whole || !value ? null : S.seen;
+  const seen = whole || !value || !S.seen ? null : was ? splitConfig(was) : S.seen;
   let dropped = false;
   if (!S.house || !same(house, (seen || splitConfig(S.house)).house)) {
     if (S.admin) { const now = seen && (await hass.callWS({ type: "frontend/get_system_data", key }))?.value, hv = value ? (now ? onto(splitConfig(now).house, seen.house, house) : house) : null; await hass.callWS({ type: "frontend/set_system_data", key, value: hv }); S.house = hv; }
@@ -166,6 +169,7 @@ export async function applyToAll(hass, key, changes, writeOwn) {
   if (!mine.length) return 0;
   const list = await people(hass), fresh = (await hass.callWS({ type: "frontend/get_system_data", key: key + "_users" }))?.value;
   const users = { ...(isObj(fresh) ? fresh : {}) }, shown = S.view || S.me;
+  if (shown !== S.me) S.own = (await hass.callWS({ type: "frontend/get_user_data", key }))?.value || S.own;   // yours may have been saved on another screen since
   let n = 0;
   for (const u of list) {
     if (u.id === shown) continue;   // saved just now
