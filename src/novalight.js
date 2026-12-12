@@ -17,7 +17,7 @@ export const novaLightStyles = `
   /* no photo: light versions of the plain and the room-coloured backgrounds */
   :host(.nlight) .bg.plain:not(.pk){background:radial-gradient(120% 90% at 15% 0%,#f4f5f7 0%,#e9ebee 55%,#dfe2e6 100%)}   /* literal: page backdrop (light) */
   :host(.nlight) .bg.grad{background:linear-gradient(160deg,hsl(var(--hue,210) 30% 88%),hsl(calc(var(--hue,210) + 40) 24% 76%))}   /* literal: page backdrop (light) */
-  :host(.nlight) .title h1,:host(.nlight) .title .sub,:host(.nlight) .clock{text-shadow:none}
+  :host(.nlight) .title h1,:host(.nlight) .title .sub,:host(.nlight) .clock,:host(.nlight) .lvhero h1,:host(.nlight) .mltitle .mlsum{text-shadow:none}
   /* Nova's own icons are white line drawings: dark here */
   :host(.nlight) :is(img.ico,img[src^="data:image/svg"]){filter:var(--icof)}
   /* the pills, the top bar and the round buttons: white glass too (they were the ink at a low alpha: grey on a light page) */
@@ -31,6 +31,8 @@ export const novaLightStyles = `
   :host(.nlight) .popup li.on{background:white;border-color:var(--hc-line)}   /* literal: a highlighted row in a light pane */
   /* rain on the weather card: the pale blue is for a dark card, on a light one it takes Classic's deeper blue (the colour sky, .wxdc, keeps its own) */
   :host(.nlight:not(.wxdc)) .card.wxsky :is(.c.wxc .mm:not(.dry),.snt .pp){color:#2f6fc4}   /* literal: rain */
+  /* titles on a film picture (Library) stand on its dark lower edge: light, whatever the page around it is */
+  :host(.nlight) :is(.lvp,.lvw,.card.mlib){--hc-ink-rgb:255,255,255;--hc-ink-inverse-rgb:29,29,31;--icof:none;${INK}color:var(--hc-ink)}
   /* the editor (studio.js) around the preview: light too, otherwise the dark buttons of its bottom bar vanish */
   :host(.nlight) .studio{background:var(--hc-page)}
   :host(.nlight) .studio .settings.side.page{background:color-mix(in srgb,var(--hc-page) 45%,var(--hc-ink-inverse));border-left-color:var(--hc-line)}
