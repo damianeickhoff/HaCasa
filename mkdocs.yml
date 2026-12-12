@@ -9,7 +9,8 @@ copyright: HaCasa Nova · MIT · design based on <a href="https://github.com/iam
 
 theme:
   name: material
-  logo: assets/logo/hacasa-mark-white.svg
+  custom_dir: overrides
+  logo: assets/logo/hacasa-mark-white-peach.svg
   favicon: assets/logo/favicon.svg
   font:
     text: Hanken Grotesk
@@ -59,6 +60,7 @@ nav:
       - Theme for Home Assistant: theme.md
   - Help:
       - Troubleshooting: troubleshooting.md
+      - Roadmap: roadmap.md
       - Development: development.md
       - Changelog: changelog.md
       - HaCasa v2 (legacy): legacy.md
@@ -79,6 +81,18 @@ markdown_extensions:
       emoji_generator: !!python/name:material.extensions.emoji.to_svg
 
 extra:
+  install_url: installation/
+  header_links:
+    - title: Get started
+      url: installation/
+    - title: Cards
+      url: cards/
+    - title: Settings
+      url: settings/
+    - title: Roadmap
+      url: roadmap/
+    - title: Changelog
+      url: changelog/
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/damianeickhoff/HaCasa

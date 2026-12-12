@@ -2,7 +2,20 @@
 
 Every entity in a room becomes a card. A card shows its icon top left, its state top right, the name and a short line in the middle, and an optional extra line at the bottom.
 
+<div class="hc-gestures">
+  <span><b>Tap</b>toggles lights and switches</span>
+  <span><b>Hold</b>opens the details</span>
+</div>
+
 **Tap and hold.** By default lights and switches **toggle on tap** and open details on **hold**. Everything else opens details on tap. Media, covers and thermostats also have buttons right on the card. You can change all of this per card or per card type: see [Card settings](card-settings.md).
+
+<div class="hc-kinds" aria-label="Jump to a card type">
+  <a href="#lights"><span class="hc-kinds__well"><img src="../assets/cards/light.webp" alt=""></span><b>Lights</b></a>
+  <a href="#switches-and-smart-plugs"><span class="hc-kinds__well"><img src="../assets/cards/plug.webp" alt=""></span><b>Switches and plugs</b></a>
+  <a href="#media"><span class="hc-kinds__well"><img src="../assets/cards/media.webp" alt=""></span><b>Media</b></a>
+  <a href="#climate"><span class="hc-kinds__well"><img src="../assets/cards/climate.webp" alt=""></span><b>Climate</b></a>
+  <a href="#appliances" class="hc-kinds__more"><span>Appliances<br>Covers and fans<br>Locks and vacuums<br>Sensors and cameras</span><b>All card types →</b></a>
+</div>
 
 ## Lights
 
