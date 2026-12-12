@@ -717,21 +717,29 @@ class HacasaNova extends LitElement {
     // measured once per render, not while scrolling: a scroll frame only writes
     const g = st.__geo ||= (l0 => ({ W: st.clientWidth, max: st.scrollWidth - st.clientWidth, P: parseFloat(getComputedStyle(st).paddingLeft) || 0,
       cards: [...st.querySelectorAll(".card")].filter(c => !c.parentElement.closest(".card")).map(c => { const r = c.getBoundingClientRect(); return { c, l: r.left - l0, w: r.width, z: parseFloat(getComputedStyle(c).zoom) || 1 }; }) }))(st.getBoundingClientRect().left - st.scrollLeft);
-    // how far each fade is in: it grows with the first 64px of scrolling and is gone again at the end of the row
-    const F = 64, O = 64, x = st.scrollLeft, kl = Math.min(1, Math.max(0, x / F)), kr = Math.min(1, Math.max(0, (g.max - x) / F)), L = g.P + F, R = g.W - F;
+    // 64px wide and as strong as the shadows were (.38). P is the title line: from there a card leaving on the left also fades as
+    // a whole, in step with how much of it has left, so it is gone when its right edge reaches the line
+    const F = 64, O = 64, S = .38, { P, W } = g, x = st.scrollLeft, kl = st.__fk ??= x > 4 ? 1 : 0, kr = Math.min(1, Math.max(0, (g.max - x) / F));
+    const SR = this.classList.contains("rows2") ? 1 : S;   // two rows end at the page margin, not at the edge of the screen: there the cards fade out completely
+    const lerp = (p, q, t) => p + (q - p) * Math.min(1, Math.max(0, t));
     for (const { c, l, w, z } of g.cards) {
-      const a = l - x, b = a + w, left = kl > 0 && a < L, right = kr > 0 && b > R;
+      const a = l - x, b = a + w, left = kl > 0 && a < P + F, right = kr > 0 && b > W - F;
       let m = "";
       if (left || right) {
+        const whole = a >= P ? 1 : 1 - kl * (1 - Math.min(1, Math.max(0, (b - P) / w)));
+        const at = v => whole * (!left ? 1 : v <= P ? lerp(1 - kl, 1 - S * kl, v / P) : lerp(1 - S * kl, 1, (v - P) / F)) * (right ? lerp(1, 1 - SR * kr, (v - W + F) / F) : 1);
         // stops in the card's own, unzoomed px, and only inside the mask (O px past each side, for the card's shadow): Firefox draws a gradient with stops far outside as one flat colour
-        const at = v => (1 - (left ? kl * (1 - Math.min(1, Math.max(0, v / L))) : 0)) * (1 - (right ? kr * Math.min(1, Math.max(0, (v - R) / F)) : 0));
-        const lo = a - O * z, hi = b + O * z, xs = [lo, ...[0, L, R, g.W].filter(v => v > lo && v < hi).sort((p, q) => p - q), hi];
+        const lo = a - O * z, hi = b + O * z, xs = [lo, ...[0, P, P + F, W - F, W].filter(v => v > lo && v < hi).sort((p, q) => p - q), hi];
         m = `linear-gradient(to right,${xs.map(v => `rgba(0,0,0,${at(v).toFixed(3)}) ${((v - a) / z + O).toFixed(1)}px`).join(",")})`;
       }
       if (g.done && m === (c.__fm || "")) continue;   // unchanged: no repaint; after a render every mask is written once more (it may have reset the card's class or style)
       c.__fm = m; c.classList.toggle("fm", !!m); if (m) c.style.setProperty("--fm", m);
     }
     g.done = true;
+    // the left fade eases in and out over .25s, as the shadow did
+    const to = x > 4 ? 1 : 0; if (kl === to || st.__fkRaf) return;
+    const t0 = performance.now();
+    st.__fkRaf = requestAnimationFrame(t => { st.__fkRaf = 0; const d = Math.max(8, t - t0) / 250; st.__fk = to ? Math.min(1, kl + d) : Math.max(0, kl - d); this._fadeCards(st); });
   }
   /** the right-hand fade only while there are cards further along */
   stripEnd() { const st = this.renderRoot.querySelector(".strip"), f = this.renderRoot.querySelector(".sfade.r"); if (!st) return; const end = st.scrollLeft >= st.scrollWidth - st.clientWidth - 4;
