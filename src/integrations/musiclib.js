@@ -535,6 +535,7 @@ export const muStyles = `
   .bg.mublur{inset:-6%;filter:blur(44px) saturate(1.5) brightness(.95);animation:fadeIn .4s ease-out both}   /* no slow zoom: invisible on a blurred cover, and it made every glass element above it re-blur each frame */
   .bg.mublur[style*="data:image/jpeg"]{inset:0;filter:none}
   .bg.mublur::after{background:linear-gradient(180deg,rgba(var(--hc-shade-rgb),.12) 0%,rgba(var(--hc-shade-rgb),.45) 42%,rgba(var(--hc-shade-rgb),.86) 78%)}   /* light at the top where the cover's colour shows, dark under the rows */   /* blurred already (soft()): just scaled up */
+  :host(.nlight) .bg.mublur::after{background:linear-gradient(180deg,rgb(248 248 248 / .5) 0%,rgb(248 248 248 / .7) 42%,rgb(248 248 248 / .9) 78%)}   /* literal: Nova light has dark text: the same veil in light */
   .card.mlib.mu .mlbg{background-position:center}
   .card.mlib.mu.solid{backdrop-filter:none;-webkit-backdrop-filter:none}   /* the cover fills the card: a glass blur under it is never seen, yet it was paid for on ~60 cards (radio logos are not full, they keep it) */
   .card.mlib.mu .mlbg.logo{background-size:70% auto;background-color:var(--hc-fill-1)}
