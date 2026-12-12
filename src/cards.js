@@ -15,7 +15,7 @@ import { applianceState, applianceEnd, eventDate, eventWhen, nextEvent } from ".
 import { spark } from "./extras3.js";
 import { tw } from "./motion.js";
 import { ua, napLine } from "./naps.js";
-import { sky, feelsLike, precipUnit, precipText } from "./sky.js";
+import { sky, condNow, feelsLike, precipUnit, precipText } from "./sky.js";
 import { graphCard, stepGraph } from "./graph.js";
 import { peopleCard, securityCard, todoCard, todoEntity, evCard, evReady, timersCard, timerList, solarCard, solarReady, gardenCard, gardenReady } from "./cards2.js";
 import "./camsnap.js";
@@ -839,7 +839,7 @@ export function weatherCard(p, w) {
     ${sky(p, w.state)}
     <div class="tnow"><b>${tw(String(temp))}<sup>°</sup></b>${feels != null ? html`<span>${t("voelt als {v}", { v: Math.round(feels) + "°" })}</span>` : nothing}</div>
     ${hi != null || rainBit !== nothing ? html`<div class="c wxc">${hi != null ? html`<span class="hl">${Math.round(hi)}°${lo != null ? html`<em>/${Math.round(lo)}°</em>` : nothing}</span>` : nothing}${rainBit}</div>` : nothing}
-    <div class="n">${condText(w.state)}</div><div class="s">${expect}</div>
+    <div class="n">${condText(condNow(p, w))}</div><div class="s">${expect}</div>
     ${tomorrow ? html`<div class="snt"><span class="lg">${tomorrowLine(tomorrow, false)}</span><span class="sh">${tomorrowLine(tomorrow, true)}</span></div>` : nothing}
   </div>`;
 }
@@ -907,13 +907,13 @@ export const wasteIcon = l => /gft|groen|bio|organic|garden|food|compost/i.test(
 export const wasteColor = l => /gft|groen/i.test(l) ? "#8fd16a" : /pmd|plastic/i.test(l) ? "#ffb24d" : /papier|paper/i.test(l) ? "#7fb6ff" : /rest/i.test(l) ? "#bbb" : "#fff";   // literal: waste type colours (content)
 export const wasteWhen = w => w.days == null ? w.state : w.days === 0 ? t("vandaag") : w.days === 1 ? t("morgen") : w.days <= 7 ? new Date(w.date).toLocaleDateString(locale(), { weekday: "long" }) : new Date(w.date).toLocaleDateString(locale(), { day: "numeric", month: "short" }).replace(".", "");
 export const wasteSentence = w => w.days == null ? `${w.label}: ${w.state}` : w.days <= 7 ? t("{label} wordt {when} opgehaald", { label: w.label, when: wasteWhen(w) }) : t("{label} wordt op {when} opgehaald", { label: w.label, when: wasteWhen(w) });
-export const condText = c => ({ "clear-night": t("Helder"), cloudy: t("Bewolkt"), fog: t("Mist"), hail: t("Hagel"), lightning: t("Onweer"), "lightning-rainy": t("Onweer"), partlycloudy: t("Half bewolkt"), pouring: t("Stortregen"), rainy: t("Regen"), snowy: t("Sneeuw"), "snowy-rainy": t("Natte sneeuw"), sunny: t("Zonnig"), windy: t("Winderig"), "windy-variant": t("Winderig"), exceptional: t("Uitzonderlijk") }[c] || c || "");
+export const condText = c => ({ "clear-night": t("Helder"), cloudy: t("Bewolkt"), fog: t("Mist"), hail: t("Hagel"), lightning: t("Onweer"), "lightning-rainy": t("Onweer"), partlycloudy: t("Half bewolkt"), "partlycloudy-night": t("Half bewolkt"), pouring: t("Stortregen"), rainy: t("Regen"), snowy: t("Sneeuw"), "snowy-rainy": t("Natte sneeuw"), sunny: t("Zonnig"), windy: t("Winderig"), "windy-variant": t("Winderig"), exceptional: t("Uitzonderlijk") }[c] || c || "");
 /** thin SVG icon for a weather condition (see icons/) */
 export const condSvg = c => ({ "clear-night": "moon", cloudy: "cloud", fog: "fog", hail: "snow", lightning: "lightning", "lightning-rainy": "lightning", partlycloudy: "partly_cloudy", pouring: "pouring", rainy: "rain", snowy: "snow", "snowy-rainy": "snow", sunny: "sun", windy: "wind", "windy-variant": "wind" }[c] || "cloud");
 /** colour weather glyphs (home card, header block, weather popup); the room cards keep the thin-line icons */
 const WX_EMOJI = { sunny: "☀️", "clear-night": "🌙", partlycloudy: "⛅", cloudy: "☁️", rainy: "🌧️", pouring: "🌧️", lightning: "⛈️", "lightning-rainy": "⛈️", snowy: "🌨️", "snowy-rainy": "🌨️", hail: "🌨️", fog: "🌫️", windy: "💨", "windy-variant": "💨", exceptional: "⚠️" };
 export const wxEmoji = c => html`<span class="wxe">${WX_EMOJI[c] || "☁️"}</span>`;
-export const condIcon = c => ({ "clear-night": "mdi:weather-night", cloudy: "mdi:weather-cloudy", fog: "mdi:weather-fog", hail: "mdi:weather-hail", lightning: "mdi:weather-lightning", "lightning-rainy": "mdi:weather-lightning-rainy", partlycloudy: "mdi:weather-partly-cloudy", pouring: "mdi:weather-pouring", rainy: "mdi:weather-rainy", snowy: "mdi:weather-snowy", "snowy-rainy": "mdi:weather-snowy-rainy", sunny: "mdi:weather-sunny", windy: "mdi:weather-windy", "windy-variant": "mdi:weather-windy-variant" }[c] || "mdi:weather-cloudy");
+export const condIcon = c => ({ "clear-night": "mdi:weather-night", cloudy: "mdi:weather-cloudy", fog: "mdi:weather-fog", hail: "mdi:weather-hail", lightning: "mdi:weather-lightning", "lightning-rainy": "mdi:weather-lightning-rainy", partlycloudy: "mdi:weather-partly-cloudy", "partlycloudy-night": "mdi:weather-night-partly-cloudy", pouring: "mdi:weather-pouring", rainy: "mdi:weather-rainy", snowy: "mdi:weather-snowy", "snowy-rainy": "mdi:weather-snowy-rainy", sunny: "mdi:weather-sunny", windy: "mdi:weather-windy", "windy-variant": "mdi:weather-windy-variant" }[c] || "mdi:weather-cloudy");
 
 /** Drag on the in-card slider: converts pointer x to percent and calls fn on release (and while dragging, throttled). */
 function sliderDrag(ev, fn) {

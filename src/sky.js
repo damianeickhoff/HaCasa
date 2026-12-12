@@ -7,6 +7,7 @@ import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { num } from "./util.js";
 import { locale } from "./i18n.js";
 import { motionOn } from "./motion.js";
+import { sunAt, homeAt } from "./astro.js";
 import { INK, ALIASES } from "./tokens.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -50,6 +51,7 @@ function lineGlyph(c) {
     case "sunny": g = sun(100, 100, 1); break;
     case "clear-night": g = `<path d="M120 52 A50 50 0 1 0 150 118 A42 42 0 0 1 120 52 Z"/>` + [[156, 50], [168, 84]].map(([x, y], i) => `<circle class="w-tw" style="animation-delay:-${i * .8}s" cx="${x}" cy="${y}" r="4" fill="currentColor" stroke="none"/>`).join(""); break;
     case "partlycloudy": g = `<g mask="url(#hcw-pc)">${sun(136, 66, .7)}</g>` + cloud(-14, 22); break;   // mask on an unscaled group: its cut-out sits where the cloud is
+    case "partlycloudy-night": g = `<g mask="url(#hcw-pc)"><g transform="translate(76 6) scale(.62)"><path d="M120 52 A50 50 0 1 0 150 118 A42 42 0 0 1 120 52 Z"/></g></g>` + cloud(-14, 22); break;
     case "rainy": g = cloud(0, -16) + drops(4, 70, 148); break;
     case "pouring": g = cloud(0, -18) + drops(6, 60, 144, 18); break;
     case "lightning": g = cloud(0, -18) + bolt; break;
@@ -71,6 +73,7 @@ const DEFS = `<defs>
   <linearGradient id="hcw-clg" gradientUnits="userSpaceOnUse" x1="0" y1="52" x2="0" y2="140"><stop offset="0" stop-color="#dfe4ec"/><stop offset="1" stop-color="#9ea8b8"/></linearGradient>
   <linearGradient id="hcw-cld" gradientUnits="userSpaceOnUse" x1="0" y1="52" x2="0" y2="140"><stop offset="0" stop-color="#b9b3cf"/><stop offset="1" stop-color="#6f6890"/></linearGradient>
   <radialGradient id="hcw-moon" cx="35%" cy="35%" r="75%"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#c9d4f0"/></radialGradient>
+  <radialGradient id="hcw-moonw" cx="35%" cy="35%" r="75%"><stop offset="0" stop-color="#fff4cf"/><stop offset="1" stop-color="#f2d27a"/></radialGradient>
   <mask id="hcw-mm"><rect width="200" height="200" fill="#fff"/><circle cx="122" cy="80" r="44" fill="#000"/></mask>
   <mask id="hcw-dm" maskContentUnits="objectBoundingBox"><rect x="-.2" y="-.2" width="1.4" height="1.4" fill="#fff"/><circle cx=".8" cy=".26" r=".44" fill="#000"/></mask>
   <mask id="hcw-pc" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><rect width="200" height="200" fill="#fff"/><path d="${CLOUD_D}" transform="translate(-14 22)" fill="#000" stroke="#000" stroke-width="18" stroke-linejoin="round"/></mask></defs>`;
@@ -86,6 +89,7 @@ function glyph(c) {
     case "sunny": g = sun(100, 100, 1); break;
     case "clear-night": g = `<circle cx="100" cy="100" r="54" fill="url(#hcw-moon)" mask="url(#hcw-mm)"/>` + [[156, 56, 7], [164, 124, 5], [58, 46, 5]].map(([x, y, r], i) => `<circle class="w-tw" style="animation-delay:-${i * .8}s" cx="${x}" cy="${y}" r="${r}" fill="#fff"/>`).join(""); break;
     case "partlycloudy": g = sun(124, 76, .8) + cloud("hcw-cl", -8, 24, .95); break;
+    case "partlycloudy-night": g = `<g transform="translate(50 -4) scale(.74)"><circle cx="100" cy="100" r="54" fill="url(#hcw-moonw)" mask="url(#hcw-mm)"/></g><circle class="w-tw" cx="62" cy="50" r="5" fill="#fff"/>` + cloud("hcw-cl", -8, 24, .95); break;
     case "rainy": g = cloud("hcw-cl", 0, -12) + drops(4, 66, 146); break;
     case "pouring": g = cloud("hcw-clg", 0, -16) + drops(6, 56, 140, 19); break;
     case "lightning": g = cloud("hcw-cld", 0, -16) + bolt; break;
@@ -101,6 +105,19 @@ function glyph(c) {
   }
   return `<svg viewBox="16 16 168 168" aria-hidden="true">${g}</svg>`;
 }
+/** is it night at this moment (now when `when` is empty)? A forecast's own is_daytime first, then sun.sun for now and the hour
+ *  we're in, and for the other hours where the sun stands at home then: right in every time zone and in the far north */
+export function nightAt(hass, when, isDay) {
+  if (isDay === true) return false; if (isDay === false) return true;
+  const sun = hass?.states?.["sun.sun"]; if (!sun) return false;
+  const d = when ? new Date(when) : null, ago = d ? Date.now() - d : 0;
+  if (!d || (ago >= 0 && ago < 36e5)) return sun.state === "below_horizon";
+  return sunAt(d, ...homeAt({ hass })).alt < -0.83;
+}
+/** HA has only "clear-night": at night a sunny sky gets the moon, a partly cloudy one the moon behind a cloud */
+export const nightCond = (c, night) => !night ? c : c === "sunny" ? "clear-night" : c === "partlycloudy" ? "partlycloudy-night" : c;
+/** the weather now, as its icon and its words show it */
+export const condNow = (p, w) => nightCond(w.state, nightAt(p.hass));
 /* =========================================================== the drawn style =========================================================== */
 // Settings → Look → Weather style "drawn" (the Classic theme's default): flat illustrations in three tones (shade, body,
 // highlight) at Classic's calm pace. Icons: the sun's rounded rays turn and breathe, a halo ripples out; the moon has craters
@@ -229,10 +246,10 @@ function drawnScene(cond, k, night, still, slot, soft, light) {
 /** render once in the panel root, outside anything that can be hidden */
 export const wxDefs = unsafeHTML(`<svg class="wxdefs" width="0" height="0" aria-hidden="true">${DEFS}</svg>`);
 const ICONS = new Map();
-/** animated icon for a weather condition, `size` in px */
+/** animated icon for a weather condition, `size` in px; "partlycloudy-night" (nightCond) is our own */
 export function wxIcon(c, size = 24) {
   const k = `${c}|${size}|${WXS}`;
-  if (!ICONS.has(k)) ICONS.set(k, unsafeHTML(`<span class="wxi${WXS === "real" ? "" : " " + WXS}" style="--s:${size}px">${WXS === "simple" ? lineGlyph(c) : WXS === "drawn" ? drawnGlyph(c) : glyph(c)}</span>`));
+  if (!ICONS.has(k)) ICONS.set(k, unsafeHTML(`<span class="wxi${WXS === "real" ? "" : " " + WXS}" style="--s:${size}px">${WXS === "simple" ? lineGlyph(c) : WXS === "drawn" ? (c === "partlycloudy-night" ? drawnGlyph("partlycloudy", true) : drawnGlyph(c)) : glyph(c)}</span>`));
   return ICONS.get(k);
 }
 
@@ -402,6 +419,7 @@ const SCENES = new Map();
 /** the moving sky for a condition; `slot` keeps two places (card, popup) from sharing one random layout */
 export function sky(p, cond, slot = "card", calm = false) {
   ensureTextures(p);
+  if (cond === "sunny" && p.home?.sun?.state === "below_horizon") cond = "clear-night";   // no sun in a night sky
   const k = skyKind(cond), night = p.home?.sun?.state === "below_horizon" || cond === "clear-night", still = calm || !motionOn();
   const drawn = WXS === "drawn" && slot !== "page", light = (p.classList.contains("classic") && !p.classList.contains("cdark")) || p.classList.contains("nlight");   // the page keeps the calm simple sky over its photo
   const key = drawn ? `${slot}|${cond}|${night}|${still}|drawn|${WXSKY}|${light}` : `${slot}|${k}|${night}|${still}|${WXS}`;
