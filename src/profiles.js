@@ -84,8 +84,17 @@ function put(part, changes) {
   return { ...out, _at: at };
 }
 
+/** what this screen changed (next against what it had read), put onto what is stored now. A screen that has been open for a
+ *  while holds old settings: storing its whole copy would undo everything changed elsewhere since */
+function onto(fresh, seen, next) {
+  let out = strip(fresh || {});
+  for (const path of leaves(next, seen)) out = setAt(out, path, getAt(next, path));
+  return out;
+}
+
 /* ---------- the state: whose settings are shown, and what was read ---------- */
-const S = { sys: null, house: null, users: {}, own: null, view: null, me: null, admin: false };
+// seen: the settings ({ house, mine }) as the panel on this screen knows them, from its last read or save
+const S = { seen: null, sys: null, house: null, users: {}, own: null, view: null, me: null, admin: false };
 /** whose dashboard the panel shows: null = your own (only an admin can pick someone else) */
 export const viewing = () => S.view;
 export const profilesOn = () => S.sys === true && (!!S.house || S.admin);
@@ -94,6 +103,11 @@ export function setView(id) { S.view = id && id !== S.me ? id : null; }
 
 /** read the settings of whoever is shown. Throws when Home Assistant could not be asked (see loadUserConfig) */
 export async function loadProfile(hass, key, readOwn) {
+  const r = await readProfile(hass, key, readOwn);
+  S.seen = r ? splitConfig(r) : null;
+  return r;
+}
+async function readProfile(hass, key, readOwn) {
   S.me = hass.user?.id || null; S.admin = !!hass.user?.is_admin;
   S.own = await readOwn();
   if (S.sys !== false) {
@@ -121,24 +135,27 @@ export async function loadProfile(hass, key, readOwn) {
 export const loadedPersonal = () => S.view ? S.users[S.view] : newest(S.users[S.me], S.own);
 
 /** store settings: the house's part (an admin only), the personal part for whoever is shown.
+ *  Only what changed on this screen since it read them goes in, onto what is stored now; whole (restore, import, reset): all of it.
  *  Returns "own" when it went into your own user store (keep history then), "other" or "legacy" */
-export async function saveProfile(hass, key, value, writeOwn) {
+export async function saveProfile(hass, key, value, writeOwn, readOwn, whole = false) {
   if (!S.sys || (!S.house && !S.admin)) { await writeOwn(value); return "legacy"; }   // an admin's first save starts the shared store
   const { house, mine } = value ? splitConfig(value) : { house: {}, mine: {} };
+  const seen = whole || !value ? null : S.seen;
   let dropped = false;
-  if (!S.house || !same(house, splitConfig(S.house).house)) {
-    if (S.admin) { const hv = value ? house : null; await hass.callWS({ type: "frontend/set_system_data", key, value: hv }); S.house = hv; }
+  if (!S.house || !same(house, (seen || splitConfig(S.house)).house)) {
+    if (S.admin) { const now = seen && (await hass.callWS({ type: "frontend/get_system_data", key }))?.value, hv = value ? (now ? onto(splitConfig(now).house, seen.house, house) : house) : null; await hass.callWS({ type: "frontend/set_system_data", key, value: hv }); S.house = hv; }
     else dropped = true;
   }
   if (S.view) {
     const fresh = (await hass.callWS({ type: "frontend/get_system_data", key: key + "_users" }))?.value;   // someone may have saved another person since
     const users = { ...(isObj(fresh) ? fresh : {}) };
-    users[S.view] = stamp(users[S.view], mine);
-    await hass.callWS({ type: "frontend/set_system_data", key: key + "_users", value: users }); S.users = users;
+    users[S.view] = stamp(users[S.view], seen ? onto(splitConfig(users[S.view] || {}).mine, seen.mine, mine) : mine);
+    await hass.callWS({ type: "frontend/set_system_data", key: key + "_users", value: users }); S.users = users; S.seen = { house, mine };
     return "other";
   }
-  const own = stamp(newest(S.users[S.me], S.own), mine);
-  await writeOwn(value ? withHouse(own) : own); S.own = own;
+  const prev = newest(S.users[S.me], seen ? await readOwn() : S.own);   // read again: another screen may have saved since
+  const own = stamp(prev, seen ? onto(splitConfig(prev).mine, seen.mine, mine) : mine);
+  await writeOwn(value ? withHouse(own) : own); S.own = own; S.seen = { house, mine };
   if (dropped) console.info("[hacasa-nova] settings of the house were not saved: only an admin can change those");
   return "own";
 }

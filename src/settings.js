@@ -54,7 +54,7 @@ export async function loadUserConfig(hass) {
  *  why: "restore", "import" or "reset" always gets its own entry (that is what makes those undoable too) */
 export async function saveUserConfig(hass, value, why) {
   if (!viewing()) try { await remember(hass, value, why); } catch (e) { console.warn("[hacasa-nova] settings history not kept", e); }   // never in the way of saving
-  const r = await saveProfile(hass, USER_DATA_KEY, value, v => hass.callWS({ type: "frontend/set_user_data", key: USER_DATA_KEY, value: v }));
+  const r = await saveProfile(hass, USER_DATA_KEY, value, v => hass.callWS({ type: "frontend/set_user_data", key: USER_DATA_KEY, value: v }), () => readOwn(hass), !!why);
   if (!viewing()) LAST = value;
   return r;
 }

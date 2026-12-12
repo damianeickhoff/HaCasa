@@ -7,6 +7,7 @@ import { t, locale } from "./i18n.js";
 import { PAGES } from "./pages.js";
 import { CATEGORIES } from "./settings.js";
 import { relTime } from "./util.js";
+import { loadedPersonal } from "./profiles.js";
 
 const isObj = x => x && typeof x === "object" && !Array.isArray(x);
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -136,16 +137,26 @@ const keyOf = p => `hcn:sdraft:${p.hass?.user?.id || "user"}`;
 const read = p => { try { return JSON.parse(localStorage.getItem(keyOf(p)) || "null"); } catch { return null; } };
 export const forgetDraft = p => { try { localStorage.removeItem(keyOf(p)); } catch { /* private mode */ } p._keptDraft = null; };
 const savedUser = p => p._studioLive ? p._saved?.user : p.userConfig;   // the studio runs the panel on the draft: what is saved sits aside
+/** a kept draft on top of what is saved now: only what was changed in it (against what was saved then), so going on with it
+ *  doesn't undo what was saved elsewhere in the meantime. A draft from before this was kept can't be told apart: it goes
+ *  when anything was saved after it */
+function onSaved(k, saved) {
+  if (!k?.user) return null;
+  if (k.base === undefined) return Object.values(loadedPersonal()?._at || {}).some(ts => ts > k.at) ? null : k;
+  let user = saved || {};
+  for (const c of diffList(k.user, k.base || {})) user = revertAt(user, c.path, c.to);
+  return { ...k, user };
+}
 /** called after every render: keeps the draft while it differs from what is saved (only once the offer of an old one is answered) */
 export function keepDraft(p, userOf) {
   if (p.userConfig === undefined || !p.hass) return;
   const saved = savedUser(p);
-  if (!p._draftChecked) { p._draftChecked = true; const k = read(p); if (k?.user && !same(k.user, saved)) { p.draftOffer = k; p.requestUpdate(); } else if (k) forgetDraft(p); }
+  if (!p._draftChecked) { p._draftChecked = true; const was = read(p), k = onSaved(was, saved); if (k && diffList(k.user, saved || {}).length) { p.draftOffer = k; p.requestUpdate(); } else if (was) forgetDraft(p); }
   if (p.draftOffer || !p.settings || !p.draft || p._keptDraft === p.draft) return;
   p._keptDraft = p.draft;
   const user = userOf(p.draft);
   if (same(user, saved)) { try { localStorage.removeItem(keyOf(p)); } catch { /* private mode */ } return; }
-  try { localStorage.setItem(keyOf(p), JSON.stringify({ at: Date.now(), user, stab: p.stab || null })); } catch { /* full or private */ }
+  try { localStorage.setItem(keyOf(p), JSON.stringify({ at: Date.now(), user, base: saved || null, stab: p.stab || null })); } catch { /* full or private */ }
 }
 /** the question after a reload, as a dialog in the middle of the screen: what is waiting, then go on or throw it away */
 export function draftOffer(p) {
