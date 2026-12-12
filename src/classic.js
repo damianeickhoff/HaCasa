@@ -18,15 +18,15 @@ const BLOCK = [".sblk", ".kpi", ".chart", ".sechero", ".ipbox", ".ecard .hban", 
 export const classicStyles = `
   :host(.classic){
     --k-ink:#16171a; --k-card:#fff; --k-card2:#f2f2f4; --k-rgb:22,23,26; --k-wi:255,255,255; --k-icof:brightness(.1); --k-icoi:none;
-    --k-sh:rgba(149,157,165,.2) 0 8px 24px; --k-shs:rgba(149,157,165,.22) 0 3px 10px;
+    --k-sh:rgba(149,157,165,calc(.2 * var(--hc-shadow-k))) 0 8px 24px; --k-shs:rgba(149,157,165,calc(.22 * var(--hc-shadow-k))) 0 3px 10px;   /* --hc-shadow-k: the theme editor's Shadow */
     --k-lit:var(--hc-lit-color,#dd8a4c); --hc-lit-ink-rgb:255,255,255; --hc-lit-icof:none; --k-sel:var(--hc-accent-color,var(--k-ink)); --k-on-sel:var(--hc-on-accent-color,var(--k-card)); --k-blue:#6f8fd6; --k-heat:#c8502e; --k-cool:#4f9fd0; --k-rain:#2f6fc4; --k-raini:#9cc7ff;
     --r:16px; --r-sm:10px; --accent:#f0a03a;
     --k-alarm:#e2553b; --k-cam:#24262a; --k-knob:#fff; --k-knob-sh:0 1px 5px rgba(0,0,0,.3); --k-glass:rgba(255,255,255,.8); --k-fade:rgba(255,255,255,.4);
-    --k-sh-pop:0 24px 70px rgba(0,0,0,.28); --k-title-sh:0 2px 24px rgba(0,0,0,.3);
+    --k-sh-pop:0 24px 70px rgba(0,0,0,calc(.28 * var(--hc-shadow-k))); --k-title-sh:0 2px 24px rgba(0,0,0,.3);
   }
   :host(.classic.cdark){
     --k-ink:#f3f3f1; --k-card:#1b1b1d; --k-card2:#28282b; --k-rgb:255,255,255; --k-wi:29,29,31; --k-icof:none; --k-icoi:brightness(.1);
-    --k-sh:rgba(0,0,0,.3) 0 8px 24px; --k-shs:rgba(0,0,0,.25) 0 3px 10px;
+    --k-sh:rgba(0,0,0,calc(.3 * var(--hc-shadow-k))) 0 8px 24px; --k-shs:rgba(0,0,0,calc(.25 * var(--hc-shadow-k))) 0 3px 10px;
     --k-lit:var(--hc-lit-color,#c26f31); --hc-lit-ink-rgb:255,255,255; --hc-lit-icof:none; --k-sel:var(--hc-accent-color,var(--k-ink)); --k-on-sel:var(--hc-on-accent-color,var(--k-card)); --k-blue:#5f80c2; --k-heat:#b9482a; --k-cool:#3f86b5; --k-rain:#86b4f2; --k-raini:#2f6fc4;
   }
   :host(.classic) :where(${SURF}){   /* :where: no weight, so the state rules below and Nova's own win */
