@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The top bar fits on a tablet again (#290).** With the navigation per floor, the menu ran on underneath the pills on the right when it didn't fit, on an iPad for example. It now moves to the left when there is room there, and what still doesn't fit goes under "+n", like rooms already did. With the navigation per room, a long alarm text no longer overlaps the menu.
+
 ## 3.2.0-beta.11 (beta)
 
 - **The live landscapes are drawn all over again.** The mountains, the lake, the dunes and the city are all new: snow lies where it can lie, the low sun colours the peaks, forests run up the slopes, and the lake and the river mirror what stands above them, with a sailing boat or a ferry now and then. The weather got the same treatment: clouds that drift with the wind, rain in gusts with rings on the water, snow that settles on the trees, fog between the hills, hail, a rainbow, and lightning that lights up the land.

@@ -123,7 +123,7 @@ const nova = css`
   .ham{width:44px;height:44px;border:0;border-radius:50%;background:var(--hc-fill-4);backdrop-filter:blur(var(--hc-blur));color:var(--hc-ink);cursor:pointer;display:grid;place-items:center;flex:none}
   .ham ha-icon{--mdc-icon-size:20px}
   .pill{border-radius:999px;background:var(--hc-fill-3);backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.3);-webkit-backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.3);border:1px solid var(--line);box-shadow:var(--hc-highlight),0 10px 30px rgba(var(--hc-shadow-rgb),calc(.18 * var(--hc-shadow-k)))}
-  .links{position:absolute;left:50%;top:0;transform:translateX(-50%);display:flex;gap:2px;padding:4px;max-width:calc(100% - 2 * var(--side, 280px));width:max-content;overflow:visible}   /* max-content: left:50% would otherwise halve the room it may take */
+  .links{position:absolute;left:50%;top:0;transform:translateX(calc(-50% + var(--shift,0px)));display:flex;gap:2px;padding:4px;max-width:calc(100% - 2 * var(--side, 280px));width:max-content;overflow:visible}   /* max-content: left:50% would otherwise halve the room it may take */
   /* one row of rooms; the ones that don't fit go under the "+N" pill (#195), "Meer" and search stay put (fitRooms() measures the wrap) */
   .links .rl{display:flex;flex-wrap:wrap;gap:2px;min-width:0;flex:0 1 auto}
   .links .ovf b{font-weight:700}
@@ -146,6 +146,11 @@ const nova = css`
   /* the pill glass sits on ::before so the dropdown (a child) is not inside a backdrop-filter and can blur on its own; z-index lifts it over the search bar */
   .links.floors{overflow:visible;position:absolute;z-index:7;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;border:0;box-shadow:none}
   .links.floors::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--hc-fill-3);backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.3);-webkit-backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.3);border:1px solid var(--line);box-shadow:var(--hc-highlight),0 10px 30px rgba(var(--hc-shadow-rgb),calc(.18 * var(--hc-shadow-k)));z-index:-1}
+  @media (min-width:901px){ .links.floors{max-width:none} .links.floors .ovh{display:none} }   /* fitFloors() measures the room between the title and the pills */
+  .links .ogs{display:flex;flex-direction:column;gap:2px;max-height:calc(100vh - 170px);overflow-y:auto}
+  .links .og{display:flex;flex-direction:column;gap:2px}
+  .links .og.ovh{display:none}
+  .links .og>small{padding:10px 14px 4px;font-size:12px;font-weight:600;color:var(--fg-3)}
   .links .fl{position:relative;display:flex;align-items:center}
   .links .fl>a{gap:6px}
   .links .fl>a small{font-weight:600;opacity:.6;font-size:.92em}

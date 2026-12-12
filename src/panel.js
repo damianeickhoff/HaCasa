@@ -980,12 +980,14 @@ class HacasaNova extends LitElement {
     /** rooms that don't fit in the bar go under the "+N" pill (#195); the open room always stays in the bar.
       Runs after every render but only measures when the rooms, the open room or the panel width changed */
   fitRooms() {
+    this.fitFloors();
     const rl = this.renderRoot.querySelector(".links:not(.floors) .rl"), ovf = rl?.querySelector(".ovf");
     if (!ovf || matchMedia("(max-width:900px)").matches) return;
     const links = [...rl.children].filter(a => a.tagName === "A");
-    const sig = [this.offsetWidth, sideRoom(this), ...links.map(a => a.textContent + a.classList.contains("active"))].join("|");
+    const bar = rl.parentElement, [L, R] = this.navSpace(bar), side = Math.ceil(Math.max(sideRoom(this), L, bar.parentElement.clientWidth - R));   // centred: the widest side counts for both
+    const sig = [this.offsetWidth, side, ...links.map(a => a.textContent + a.classList.contains("active"))].join("|");
     if (!links.length || rl.dataset.fit === sig) return;
-    rl.dataset.fit = sig;
+    rl.dataset.fit = sig; bar.style.setProperty("--side", side + "px");
     for (const a of links) a.classList.remove("ovh");
     ovf.classList.add("ovh");
     const rowH = links[0].offsetHeight + (parseFloat(getComputedStyle(rl).rowGap) || 0);
@@ -998,6 +1000,37 @@ class HacasaNova extends LitElement {
     const hidden = links.filter(a => a.classList.contains("ovh"));
     ovf.querySelector(".cnt").textContent = "+" + hidden.length;
     ovf.querySelectorAll(".dd>a").forEach((a, i) => a.classList.toggle("ovh", !links[i].classList.contains("ovh")));
+  }
+  /** the room for the links in the top bar, from the title to the first pill: [left, right] in the bar's own px */
+  navSpace(el) {
+    const nav = el.parentElement, logo = nav.querySelector(".logo"), kids = [...nav.children], GAP = 12;
+    // the title, the pills and the clock can change width without a render (the alarm's text, a font, turning a tablet)
+    this._navRo ||= new ResizeObserver(() => requestAnimationFrame(() => { if (this.isConnected) this.fitRooms(); }));
+    if (this._navSeen !== nav) { this._navRo.disconnect(); this._navSeen = nav; this._navKids = new Set(); }
+    for (const x of kids) if (!this._navKids.has(x)) { this._navKids.add(x); this._navRo.observe(x); }
+    const after = kids.slice(kids.indexOf(el) + 1).filter(x => x.offsetWidth);
+    return [logo.offsetLeft + logo.offsetWidth + GAP, (after.length ? Math.min(...after.map(x => x.offsetLeft)) : nav.clientWidth + GAP) - GAP];
+  }
+  /** the floor menu: in the middle of the bar, moved to the side when the title or the pills are in the way; what still
+      doesn't fit goes under "+N", the last one first. The open room's floor always stays in the bar */
+  fitFloors() {
+    const el = this.renderRoot.querySelector(".nav>.links.floors"), ovf = el?.querySelector(".ovf"), nav = el?.parentElement;
+    if (!ovf || !el.offsetWidth || matchMedia("(max-width:900px)").matches) return;
+    const [L, R] = this.navSpace(el), items = [...el.querySelectorAll(":scope>.fl:not(.ovf)")];
+    const sig = () => [nav.clientWidth, L, R, el.offsetWidth, ...items.map(x => x.textContent.trim() + !!x.querySelector(":scope>a.active"))].join("|");
+    if (el.dataset.fit === sig()) return;
+    for (const x of items) x.classList.remove("ovh");
+    ovf.classList.add("ovh");
+    const fits = () => el.offsetWidth <= R - L;
+    if (!fits()) {
+      ovf.classList.remove("ovh");
+      for (let i = items.length - 1; i >= 0 && !fits(); i--) if (!items[i].querySelector(":scope>a.active")) items[i].classList.add("ovh");
+    }
+    ovf.querySelector(".cnt").textContent = "+" + items.filter(x => x.classList.contains("ovh")).length;
+    ovf.querySelectorAll(".og").forEach((g, i) => g.classList.toggle("ovh", !items[i]?.classList.contains("ovh")));
+    const w = el.offsetWidth, mid = (nav.clientWidth - w) / 2, shift = Math.round(Math.max(L, Math.min(mid, R - w)) - mid);
+    el.style.setProperty("--shift", shift + "px");
+    el.dataset.fit = sig();
   }
   /** navigation: one pill per room, or (config.navMode "floors") one per floor with a room dropdown — hover on desktop, tap on touch/mobile */
   /** a library page that is open now (LIB_PAGES), or null; drawn even while its source is still loading (it says so itself) */
@@ -1044,7 +1077,11 @@ class HacasaNova extends LitElement {
         return html`<div class=${classMap({ fl: true, open: all || this.navFloor === g.id })} @mouseleave=${() => { if (!this.drawer && this.navFloor === g.id) this.navFloor = null; }}>
           <a class=${classMap({ active: here })} @click=${() => { if (!all) this.navFloor = this.navFloor === g.id ? null : g.id; }}>${g.name}${here ? html`<small>${room.name}</small>` : nothing}${all ? nothing : html`<ha-icon icon="mdi:chevron-down"></ha-icon>`}</a>
           <div class="dd">${g.rooms.map(r => html`<a class=${classMap({ active: room?.id === r.id })} @click=${() => { this.navFloor = null; this.go(r); }}>${roomLabel(this, r)}</a>`)}</div>
-        </div>`; })}${mvs.map(mv => html`<div class="fl"><a class=${classMap({ active: mv.active })} @click=${mv.go}>${mv.name}</a></div>`)}${more}</div>`;
+        </div>`; })}${mvs.map(mv => html`<div class="fl"><a class=${classMap({ active: mv.active })} @click=${mv.go}>${mv.name}</a></div>`)}
+      ${this.drawer ? nothing : html`<div class=${classMap({ fl: true, ovf: true, open: this.navFloor === "ovf" })} @mouseleave=${() => { if (this.navFloor === "ovf") this.navFloor = null; }}>
+        <a @click=${() => { this.navFloor = this.navFloor === "ovf" ? null : "ovf"; }}><b class="cnt"></b><ha-icon icon="mdi:chevron-down"></ha-icon></a>
+        <div class="dd"><div class="ogs">${groups.map(g => html`<div class="og"><small>${g.name}</small>${g.rooms.map(r => html`<a class=${classMap({ active: room?.id === r.id })} @click=${() => { this.navFloor = null; this.go(r); }}>${roomLabel(this, r)}</a>`)}</div>`)}${mvs.map(mv => html`<div class="og"><a class=${classMap({ active: mv.active })} @click=${mv.go}>${mv.name}</a></div>`)}</div></div>
+      </div>`}${more}</div>`;
   }
 
   /** the title ticker shows its next line by moving the "show" class, without re-rendering the whole panel every 4 s
