@@ -11,6 +11,7 @@ import { t, locale, timeOpts } from "./i18n.js";
 import { cardCfg } from "./cards.js";
 import { labelClick } from "./util.js";
 import { photoField, imageSrc } from "./photopick.js";
+import { isAbstract } from "./abstract.js";
 
 export const FX_KINDS = { glow: "Gloed (apparaat)", screen: "Scherm", waves: "Geluidsgolven", lamp: "Lamp", ring: "Bewegingsring" };
 const OFF = new Set(["off", "idle", "standby", "closed", "not_home", "finished", "ready", "stopped", "inactive", "docked", "unavailable", "unknown", "none", "", "0"]);
@@ -103,6 +104,7 @@ export function bgEditor(p, pop, d, upd, baseUrl, ph, abs = false) {
 export function liveLayer(p, room, baseUrl) {
   const pc = p.pageCfg(room ? room.id : "home") || {};
   if (bgMode(pc) !== "live") return nothing;
+  if (isAbstract(room ? (room.images || [room.image])[0] : p.homeImage)) return nothing;   // a background from HaCasa: the lights-on photo and effects belong to the photo that was here before
   const lit = room ? room.lightsOn > 0 : (p.home?.lightsOn?.length || 0) > 0;
   const fx = (pc.fx || []).map(f => ({ ...f, at: spot(f.at), kind: FX_KINDS[f.kind] ? f.kind : fxDefault(f.entity) })).filter(f => f.at && f.entity);
   if (!pc.imageLit && !fx.length) return nothing;
