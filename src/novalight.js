@@ -22,6 +22,8 @@ export const novaLightStyles = `
   :host(.nlight) :is(img.ico,img[src^="data:image/svg"]){filter:var(--icof)}
   /* the pills, the top bar and the round buttons: white glass too (they were the ink at a low alpha: grey on a light page) */
   :host(.nlight) :is(${SOLID}),:host(.nlight) .nav .links,:host(.nlight) .banner{background:rgb(255 255 255 / .55);border-color:rgb(255 255 255 / .7)}   /* literal: white glass */
+  /* the media pages' Play (Library, Music, the Photos slideshow) keeps the accent: as white glass its white text vanished */
+  :host(.nlight) .mltitle .pills button:is(.mlplay,.mvplay,.phplay).tap{background:var(--hc-accent);color:var(--hc-on-accent);border-color:transparent}
   :host(.nlight) .card{border-color:rgb(255 255 255 / .7)}   /* literal: the glass edge */
   @media (hover:hover){ :host(.nlight) .card:hover{background-color:rgb(255 255 255 / .74)} :host(.nlight) .card.on:hover{background-color:white} }   /* literal: white glass */
   /* popups, menus and the bell: light frosted panes; a highlighted row is white, not the dark ink */

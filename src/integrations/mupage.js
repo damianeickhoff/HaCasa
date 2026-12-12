@@ -156,7 +156,7 @@ function bar(p, s, np) {
   return html`<div class="mltitle mvbar" @click=${stop}><div class="mlfilt">
     <div class="seg pseg">${main.map(([k, l]) => html`<button class=${vk === k ? "on" : ""} @click=${() => pickView(p, k)}>${t(l)}</button>`)}
       ${rest.length ? html`<label class="muovf" title=${rest.map(([, l]) => t(l)).join(", ")}><b>+${rest.length}</b><ha-icon icon="mdi:chevron-down"></ha-icon>
-        <select @change=${e => { if (e.target.value) pickView(p, e.target.value); }}><option value="" selected disabled>${t("Meer")}</option>${rest.map(([k, l]) => html`<option value=${k}>${t(l)}</option>`)}</select></label>` : nothing}</div>
+        <select @change=${e => { const v = e.target.value; e.target.value = ""; if (v) pickView(p, v); }}><option value="" selected disabled>${t("Meer")}</option>${rest.map(([k, l]) => html`<option value=${k}>${t(l)}</option>`)}</select></label>` : nothing}</div>
     <label class="mvsrch"><ha-icon icon="mdi:magnify"></ha-icon>
       <input type="search" placeholder=${t("Nummers, artiesten, albums, radio")} .value=${s.q || ""} @keydown=${ev => { ev.stopPropagation(); if (ev.key === "Enter") runQ(ev.target.value); if (ev.key === "Escape") { ev.target.value = ""; runQ(""); } }} @change=${ev => runQ(ev.target.value)}>
       ${s.q ? html`<button class="x" title=${t("Wissen")} @click=${() => runQ("")}><ha-icon icon="mdi:close"></ha-icon></button>` : nothing}</label>

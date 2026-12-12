@@ -133,7 +133,7 @@ function filterBar(p, sel) {
       <button class="x" title=${t("Sluiten")} @click=${closeS}><ha-icon icon="mdi:close"></ha-icon></button></div>`
     : html`<div class="seg pseg mlseg">${main.map(([k, l]) => html`<button class=${view === k ? "on" : ""} @click=${() => pickV(k)}>${l}</button>`)}
       ${rest.length ? html`<label class="muovf" title=${rest.map(([, l]) => l).join(", ")}><b>+${rest.length}</b><ha-icon icon="mdi:chevron-down"></ha-icon>
-        <select @change=${e => { if (e.target.value) pickV(e.target.value); }}><option value="" selected disabled>${t("Meer")}</option>${rest.map(([k, l]) => html`<option value=${k}>${l}</option>`)}</select></label>` : nothing}
+        <select @change=${e => { const v = e.target.value; e.target.value = ""; if (v) pickV(v); }}><option value="" selected disabled>${t("Meer")}</option>${rest.map(([k, l]) => html`<option value=${k}>${l}</option>`)}</select></label>` : nothing}
       <span class="sep"></span><button class="mulupe" title=${t("Zoeken")} @click=${openS}><ha-icon icon="mdi:magnify"></ha-icon></button></div>`}
     ${!genres.length && all.some(e => !e.x.arr) ? html`<label class="mlgen"><ha-icon icon="mdi:tag-outline"></ha-icon><span>${t("Genre")}</span><ha-icon class="dd" icon="mdi:chevron-down"></ha-icon>
       <select><option selected disabled>${tmdbKey(p) ? t("Genres worden opgehaald…") : t("Deze bron geeft geen genres door: voeg een TMDB-sleutel toe in Instellingen → Media")}</option></select></label>` : nothing}
