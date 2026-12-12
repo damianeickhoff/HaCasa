@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.2.0-beta.12 (beta)
 
 - **The top bar fits on a tablet again (#290).** With the navigation per floor, the menu ran on underneath the pills on the right when it didn't fit, on an iPad for example. It now moves to the left when there is room there, and what still doesn't fit goes under "+n", like rooms already did. With the navigation per room, a long alarm text no longer overlaps the menu.
 
