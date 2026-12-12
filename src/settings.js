@@ -476,7 +476,7 @@ export function renderSettings(p) {
         ${sp || (p.thEd && tab === "look") ? nothing : html`<button class="sback" @click=${() => { p.sopen = false; toTop(p); }}><ha-icon icon="mdi:chevron-left"></ha-icon>${t("Instellingen")}</button>`}
         ${p.thEd && tab === "look" && !results ? html`<button class="sback pgback" @click=${() => { p.thEd = null; toTop(p); }}><ha-icon icon="mdi:chevron-left"></ha-icon>${cat.label}</button>
         <div class="shead"><ha-icon icon="mdi:palette-outline"></ha-icon><div><h2>${t("Eigen thema")}</h2><p>${t("Eén CSS-bestand dat HaCasa restylet. Wat je kiest zie je meteen in het voorbeeld.")}</p></div></div>
-        ${themeEditor(p)}` : sp ? html`<button class="sback pgback" @click=${() => { p.spage = null; p.sgrpOpen = null; toTop(p); }}><ha-icon icon="mdi:chevron-left"></ha-icon>${cat.label}</button>
+        <div class="scols one">${themeEditor(p)}</div>` : sp ? html`<button class="sback pgback" @click=${() => { p.spage = null; p.sgrpOpen = null; toTop(p); }}><ha-icon icon="mdi:chevron-left"></ha-icon>${cat.label}</button>
         <div class="shead"><ha-icon icon=${sp.key === "home" ? "mdi:home-outline" : hass.areas?.[sp.key]?.icon || "mdi:door-open"}></ha-icon><div><h2>${pageName(sp.key)}</h2><p>${t("Instellingen van deze pagina: kop, achtergrond, kaarten en de meldingenregel")}</p></div></div>
         <div class="scols">${pagePanel(p, sp, true)}</div>` : html`<div class="shead"><ha-icon icon=${cat.icon}></ha-icon><div><h2>${cat.label}</h2><p>${cat.note || cat.sub}${split && HOUSE_TABS.has(cat.id) ? html` <b class="shouse-n">${t("Deze instellingen gelden voor iedereen in huis.")}</b>` : nothing}</p></div></div>
         <div class="scols">${content[tab]()}</div>`}
@@ -549,6 +549,7 @@ export const settingsStyles = `
   .settings .shead h2{font-size:28px;font-weight:600;letter-spacing:-.6px;line-height:1.1;margin:0}
   .settings .shead p{font-size:13.5px;color:var(--fg-2);margin-top:4px;line-height:1.4}
   .settings .scols{columns:2 400px;column-gap:22px}
+  .settings .scols.one{columns:auto}   /* the theme editor: one column, scrolling like the other sections next to the page */
   .settings .scols>*{break-inside:avoid}
   .settings .scols>.sbanner,.settings .scols>.sgrp.wide{column-span:all}
   .settings .sbanner{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:12px 14px;margin-bottom:22px;border-radius:var(--hc-radius-lg);background:color-mix(in srgb, var(--hc-ui-accent) 16%, transparent);border:1px solid color-mix(in srgb, var(--hc-ui-accent) 28%, transparent);font-size:13.5px;line-height:1.45}
