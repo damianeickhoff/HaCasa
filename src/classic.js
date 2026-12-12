@@ -80,7 +80,7 @@ export const classicStyles = `
   /* a soft reflection of the cards below them, like on a tabletop (Settings → Appearance → Reflection) */
   @media (min-width:901px){ :host(.reflect) .strip .card{-webkit-box-reflect:below 6px linear-gradient(transparent calc(100% - var(--rf,34px)),rgba(0,0,0,.1) calc(100% - var(--rf,34px) * .55),rgba(0,0,0,.46))}   /* fades out before the card row ends: no hard edge */
   }
-  @media (min-width:901px) and (min-height:860px){ :host(.reflect) .strip{bottom:calc(85px - 42px - 28px);padding-bottom:76px} :host(.reflect){--rf:60px} }   /* a longer reflection on a tall screen: the row reaches further down, the cards stay where they are */
+  @media (min-width:901px) and (min-height:860px){ :host(.reflect) .strip{bottom:calc(85px - 42px - 28px - 64px);padding-bottom:140px} :host(.reflect){--rf:60px} }   /* a longer reflection on a tall screen: the row reaches further down, the cards stay where they are */
 
   /* Classic: no dark shadow at the end of the card row; the cards themselves fade out to see-through there */
   @media (min-width:901px){
