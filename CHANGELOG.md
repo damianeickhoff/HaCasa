@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.2.0-beta.11 (beta)
 
 - **The live landscapes are drawn all over again.** The mountains, the lake, the dunes and the city are all new: snow lies where it can lie, the low sun colours the peaks, forests run up the slopes, and the lake and the river mirror what stands above them, with a sailing boat or a ferry now and then. The weather got the same treatment: clouds that drift with the wind, rain in gusts with rings on the water, snow that settles on the trees, fog between the hills, hail, a rainbow, and lightning that lights up the land.
 - **Two styles: drawn and realistic.** *Drawn* is the default: calm, flat illustrations that sit quietly behind your cards. *Realistic* shows the same four landscapes with relief, light and shade. The sun, moon, weather and animals are the same in both. Settings → Screensaver → Landscape → *Style*.
@@ -20,7 +20,7 @@
 - **Community themes, next to Nova and Classic (#298).** Settings → Appearance → *Theme* has a third button, *Community*, that opens the gallery straight away. Switching to Nova or Classic keeps your own theme, and *Put it back* brings it back.
 - **Many more options in the theme editor (#299).** Corners, borders and sizes of cards, the size of text and icons, a plate behind the icons, a colour per state (off, open, heating, cooling), and separate looks for pills, the top bar and popups. They sit in folded groups with their own reset, and everything you leave alone stays as it was.
 - **Cards fade out at the edges of the row for real,** so the photo stays clean behind them, also with two rows (#304). Thanks coasting24!
-- **Small fixes by coasting24:** long code in the template card editor scrolls inside its box again (#301), the rain chance in Nova light is readable and lost its white box (#302), no scrollbar over the cards on a Mac (#303), and on the media pages the *More* menu resets after a pick and Play is readable in Nova light (#305). Thank you!
+- **Small fixes by coasting24:** the theme editor scrolls again when it sits next to the page (#301), the rain chance in Nova light is readable and lost its white box (#302), no scrollbar under the cards on a Mac (#303), and on the media pages the *More* menu resets after a pick and Play is readable in Nova light (#305). Thank you!
 - **A save no longer undoes changes from another screen (#306).** A tablet that had been open for a while, or a draft kept across a reload, used to put its whole copy of the settings back. Now only what you changed on that screen is saved, on top of the newest settings. Thanks coasting24!
 - **More fixes by coasting24:** no lights-on photo over a background from HaCasa (#307), readable titles on posters in Nova light and no dark shadow behind the page titles there (#308), and the "+n" room menu in the top bar is solid, so the page no longer shows through it (#309).
 - **Your own icon packs in the icon picker (#267).** Icon packs you installed, like Custom Brand Icons or Font Awesome, now have their own tab in the icon picker, and the search looks through them too. Nothing to set up in HaCasa, and nothing changes if you don't use any; [how to load a pack](https://damianeickhoff.github.io/HaCasa/card-settings/#icons) is in the docs. Based on the work of MartijnThomas, thanks!
