@@ -243,10 +243,12 @@ const nova = css`
   /* room above and below the cards for their drop shadow (0 12px 32px, plus the 3px hover lift): a scroll container clips
      both axes, so 6px cut the shadow off (#187, coasting24). The extra padding is taken off "bottom", so the cards stay
      where they were; the strip lets clicks through, only the cards catch them */
-  .strip{position:absolute;left:var(--pad);right:0;bottom:calc(85px - 42px);display:flex;gap:var(--card-gap);overflow-x:auto;scroll-snap-type:none;scrollbar-width:none;padding:26px 0 48px;pointer-events:none}
+  .strip{position:absolute;left:var(--pad);right:0;bottom:calc(85px - 42px - 64px);display:flex;gap:var(--card-gap);overflow-x:auto;scroll-snap-type:none;scrollbar-width:none;padding:26px 0 112px;pointer-events:none}
   .strip>*{pointer-events:auto}
   @media (pointer:coarse){ .strip{scroll-snap-type:x proximity} }
   .strip::-webkit-scrollbar{display:none}
+  /* some browsers on macOS draw the scrollbar all the same: the strip reaches 64px further down than the shadows need, past the
+     panel's bottom edge, so a bar drawn there is cut off by the panel (overflow:hidden) instead of running under the cards */
   /* soft shadows on the row's edges: right always, left once scrolled */
   .sfade{position:absolute;bottom:85px;height:calc(var(--card-h) + 12px);width:64px;pointer-events:none;z-index:2;opacity:0;transition:opacity .25s}
   .sfade.r{right:0;background:linear-gradient(to left,rgba(0,0,0,.38),transparent);opacity:1}
