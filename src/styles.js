@@ -255,6 +255,11 @@ const nova = css`
   .sfade.l{left:var(--pad);background:linear-gradient(to right,rgba(0,0,0,.38),transparent)}
   .sfade.l.on{opacity:1}
   .sfade.r.off{opacity:0}
+  /* Nova: the cards themselves fade out at the ends of the row (_fadeCards in panel.js sets --fm), no shadow over them. The row starts
+     32px further left, as in Classic: room for the first card's shadow and for a card to fade out in */
+  :host(.cardfade) .sfade{display:none}
+  @media (min-width:901px){ :host(.cardfade) .strip{left:calc(var(--pad) - 32px);padding-left:32px;scroll-padding-left:32px} }
+  .strip .card.fm{--fo:64px;-webkit-mask:var(--fm) calc(-1 * var(--fo)) calc(-1 * var(--fo)) / calc(100% + 2 * var(--fo)) calc(100% + 2 * var(--fo)) no-repeat;mask:var(--fm) calc(-1 * var(--fo)) calc(-1 * var(--fo)) / calc(100% + 2 * var(--fo)) calc(100% + 2 * var(--fo)) no-repeat;-webkit-mask-clip:no-clip;mask-clip:no-clip}
   .strip::after{content:"";flex:none;width:calc(var(--pad) - var(--card-gap))}
   /* desktop: a card in the row is laid out at its base size (320 × 200) and zoomed as a whole to the size the panel picked
      (--cz, from cardScale()), so text, icons and controls keep their proportions on a smaller or bigger card */

@@ -365,7 +365,7 @@ class HacasaNova extends LitElement {
     { const c = this.config; this.classList.toggle("reflect", !c.perfMode && (c.reflect ?? (c.theme === "classic" && !c.noReflect))); }   // Settings → Appearance → Reflection; on by default in Classic
     if (!this.preview && !viewing()) keepDraft(this, d => diffConfig(d, mergeConfig(DEFAULT_CONFIG, this.cardConfig)));   // unsaved settings survive a reload (unsaved.js)
     offerUpdate(this);   // a new HaCasa Nova: the what's-new popup, once per load
-    this.fitRooms(); this.stripEnd();
+    this.fitRooms(); { const st = this.renderRoot.querySelector(".strip"); if (st) st.__geo = null; } this.stripEnd();   // the cards may have changed: measure the row again
     this._perf();
     if (this._booted && !this._preloadT && !this.preview) this._preloadT = setTimeout(() => this.preloadBgs(), 2500);
   }
@@ -706,9 +706,45 @@ class HacasaNova extends LitElement {
 
   /* ---------- strip: wheel + mouse drag ---------- */
   _stripScroll(e) { const on = e.currentTarget.scrollLeft > 4; if (on !== !!this.stripScrolled) this.stripScrolled = on; if (!this._seRaf) this._seRaf = requestAnimationFrame(() => { this._seRaf = 0; this.stripEnd(); }); }   // measuring the cards once per frame, not per scroll event
+  /** Nova: cards crossing an end of the row turn see-through there, instead of a dark shadow over them. The mask sits on each
+      card: on the row it would make the row a backdrop root, and the glass of the cards would have nothing left to blur.
+      Classic fades the row itself (classic.js); phones have a grid; performance mode (a new mask per scroll frame is the work
+      it avoids) and the scaled preview keep the shadows. */
+  _fadeCards(st) {
+    const on = !this.preview && !this.config.perfMode && vpW() > 900 && !["classic", "in-card"].some(c => this.classList.contains(c));
+    if (on !== this.classList.contains("cardfade")) { this.classList.toggle("cardfade", on); st.__geo = null; }
+    if (!on) { for (const c of st.querySelectorAll(".card.fm")) { c.classList.remove("fm"); c.__fm = ""; } return; }
+    // measured once per render, not while scrolling: a scroll frame only writes
+    const g = st.__geo ||= (l0 => ({ W: st.clientWidth, max: st.scrollWidth - st.clientWidth, P: parseFloat(getComputedStyle(st).paddingLeft) || 0,
+      cards: [...st.querySelectorAll(".card")].filter(c => !c.parentElement.closest(".card")).map(c => { const r = c.getBoundingClientRect(); return { c, l: r.left - l0, w: r.width, z: parseFloat(getComputedStyle(c).zoom) || 1 }; }) }))(st.getBoundingClientRect().left - st.scrollLeft);
+    // 64px wide and as strong as the shadows were (.38). P is the title line: from there a card leaving on the left also fades as
+    // a whole, in step with how much of it has left, so it is gone when its right edge reaches the line
+    const F = 64, O = 64, S = .38, { P, W } = g, x = st.scrollLeft, kl = st.__fk ??= x > 4 ? 1 : 0, kr = Math.min(1, Math.max(0, (g.max - x) / F));
+    const SR = this.classList.contains("rows2") ? 1 : S;   // two rows end at the page margin, not at the edge of the screen: there the cards fade out completely
+    const lerp = (p, q, t) => p + (q - p) * Math.min(1, Math.max(0, t));
+    for (const { c, l, w, z } of g.cards) {
+      const a = l - x, b = a + w, left = kl > 0 && a < P + F, right = kr > 0 && b > W - F;
+      let m = "";
+      if (left || right) {
+        const whole = a >= P ? 1 : 1 - kl * (1 - Math.min(1, Math.max(0, (b - P) / w)));
+        const at = v => whole * (!left ? 1 : v <= P ? lerp(1 - kl, 1 - S * kl, v / P) : lerp(1 - S * kl, 1, (v - P) / F)) * (right ? lerp(1, 1 - SR * kr, (v - W + F) / F) : 1);
+        // stops in the card's own, unzoomed px, and only inside the mask (O px past each side, for the card's shadow): Firefox draws a gradient with stops far outside as one flat colour
+        const lo = a - O * z, hi = b + O * z, xs = [lo, ...[0, P, P + F, W - F, W].filter(v => v > lo && v < hi).sort((p, q) => p - q), hi];
+        m = `linear-gradient(to right,${xs.map(v => `rgba(0,0,0,${at(v).toFixed(3)}) ${((v - a) / z + O).toFixed(1)}px`).join(",")})`;
+      }
+      if (g.done && m === (c.__fm || "")) continue;   // unchanged: no repaint; after a render every mask is written once more (it may have reset the card's class or style)
+      c.__fm = m; c.classList.toggle("fm", !!m); if (m) c.style.setProperty("--fm", m);
+    }
+    g.done = true;
+    // the left fade eases in and out over .25s, as the shadow did
+    const to = x > 4 ? 1 : 0; if (kl === to || st.__fkRaf) return;
+    const t0 = performance.now();
+    st.__fkRaf = requestAnimationFrame(t => { st.__fkRaf = 0; const d = Math.max(8, t - t0) / 250; st.__fk = to ? Math.min(1, kl + d) : Math.max(0, kl - d); this._fadeCards(st); });
+  }
   /** the right-hand fade only while there are cards further along */
   stripEnd() { const st = this.renderRoot.querySelector(".strip"), f = this.renderRoot.querySelector(".sfade.r"); if (!st) return; const end = st.scrollLeft >= st.scrollWidth - st.clientWidth - 4;
     if (f) f.classList.toggle("off", end); st.classList.toggle("atend", end); st.classList.toggle("scrolled", st.scrollLeft > 4);
+    this._fadeCards(st);
     // the blur over the reflection covers only the cards, not the whole width of the screen
     const rb = this.renderRoot.querySelector(".rblur"); if (!rb || !this.classList.contains("reflect")) return;
     const hr = this.getBoundingClientRect(), sr = st.getBoundingClientRect(); let l = Infinity, r = -Infinity;
