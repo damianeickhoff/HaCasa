@@ -56,7 +56,8 @@ function rainSoon(p, hourly) {
   const pts = raw.map((v, i) => (raw[i - 1] ?? v) * .25 + v * .5 + (raw[i + 1] ?? v) * .25);
   return { pts, minutes, minute, unit };
 }
-const rainLine = r => { if (!r) return ""; const step = r.minutes / r.pts.length, wet = r.pts.map((v, i) => v >= (r.unit === "in" ? 0.004 : 0.1) ? i : -1).filter(i => i >= 0); if (!wet.length) return r.minute ? t("Droog de komende 2 uur") : t("Droog de komende uren");
+const isWet = (v, r) => v >= (r.unit === "in" ? 0.004 : 0.1);
+const rainLine = r => { if (!r) return ""; const step = r.minutes / r.pts.length, wet = r.pts.map((v, i) => isWet(v, r) ? i : -1).filter(i => i >= 0); if (!wet.length) return r.minute ? t("Droog de komende 2 uur") : t("Droog de komende uren");
   let end = wet[0]; while (wet.includes(end + 1)) end++;
   const from = wet[0] * step, len = Math.round((end + 1 - wet[0]) * step);
   return from < (r.minute ? 10 : 30) ? t("Regen nu, nog ongeveer {m} min", { m: len }) : t("Regen vanaf {t}, ongeveer {m} min", { t: hm(Date.now() + from * 60000), m: len }); };
@@ -89,7 +90,7 @@ export function weatherPopup(p, pop, ui) {
   if (pop.focus && !SCROLLED.has(pop)) { SCROLLED.add(pop); setTimeout(() => { const el = p.renderRoot.querySelector(`.popup [data-sec="${pop.focus}"]`); if (!el) return; el.scrollIntoView({ block: "center", behavior: "smooth" }); el.classList.add("secflash"); setTimeout(() => el.classList.remove("secflash"), 1600); }, 350); }
   return ui.wrap(t("Weer"), html`${pop.form ? nothing : html`<div class="skybg">${sky(p, w.state, "popup")}</div>`}${head}`, "", html`
     ${warnBlock(p, src)}
-    ${rain ? html`<div class="prow" style="margin-top:4px"><span>${rain.minute ? t("Komende 2 uur") : t("Komende uren")}</span><b>${rain.unit}/h</b></div>
+    ${rain?.pts.some(v => isWet(v, rain)) ? html`<div class="prow" style="margin-top:4px"><span>${rain.minute ? t("Komende 2 uur") : t("Komende uren")}</span><b>${rain.unit}/h</b></div>
       <div class="rain">${rain.pts.map((v, i) => { const at = hm(Date.now() + (i + .5) * rain.minutes / rain.pts.length * 60000); return html`<i class=${pop.rainSel === i ? "sel" : ""} style=${`height:${Math.max(4, v / rmax * 100)}%`} data-tip=${`${at} · ${fmt(v, rain.unit === "in" ? 2 : 1)} ${rain.unit}/h`} @click=${() => p.openPopup({ ...pop, rainSel: pop.rainSel === i ? undefined : i })}></i>`; })}</div>
       <div class="bars-x">${[0, .25, .5, .75, 1].map(f => html`<span>${f ? hm(Date.now() + f * rain.minutes * 60000) : t("nu")}</span>`)}</div>` : nothing}
     ${hourly.length ? html`<div class="prow"><span>${t("Per uur")}</span><b>${hourly.some(f => f.precipitation_probability != null) ? t("kans op neerslag") : ""}</b></div>
