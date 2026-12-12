@@ -149,7 +149,8 @@ const nova = css`
   .links .fl>a small{font-weight:600;opacity:.6;font-size:.92em}
   .links .fl>a ha-icon{--mdc-icon-size:16px;width:16px;height:16px;opacity:.7;transition:transform .2s;margin-right:-4px}
   .links .fl.open>a ha-icon{transform:rotate(180deg)}
-  .links .dd{display:none;position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);min-width:190px;flex-direction:column;gap:2px;padding:6px;border-radius:var(--r);background:var(--hc-fill-5);backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.2);-webkit-backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.2);border:1px solid var(--line);box-shadow:0 14px 34px rgba(var(--hc-shadow-rgb),calc(.25 * var(--hc-shadow-k)));z-index:20;animation:fadeIn .15s ease-out both}
+  /* solid, no glass: the bar around it has a backdrop-filter of its own, so a blur in here never reaches the page and its text showed through */
+  .links .dd{display:none;position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);min-width:190px;flex-direction:column;gap:2px;padding:6px;border-radius:var(--r);background:var(--hc-pane-solid);border:1px solid var(--line);box-shadow:0 14px 34px rgba(var(--hc-shadow-rgb),calc(.25 * var(--hc-shadow-k)));z-index:20;animation:fadeIn .15s ease-out both}
   .links .dd::before{content:"";position:absolute;left:0;right:0;top:-10px;height:10px}
   .links .dd a{height:40px;border-radius:var(--r-sm);padding:0 14px;font-size:14px}
   .links .dd a:hover{background:var(--hc-fill-3)}
