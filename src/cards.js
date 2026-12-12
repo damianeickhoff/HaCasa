@@ -14,6 +14,7 @@ import { phoReady, phoCard } from "./integrations/photolib.js";
 import { applianceState, applianceEnd, eventDate, eventWhen, nextEvent } from "./extras2.js";
 import { spark } from "./extras3.js";
 import { tw } from "./motion.js";
+import { ua, napLine } from "./naps.js";
 import { sky, feelsLike, precipUnit, precipText } from "./sky.js";
 import { graphCard, stepGraph } from "./graph.js";
 import { peopleCard, securityCard, todoCard, todoEntity, evCard, evReady, timersCard, timerList, solarCard, solarReady, gardenCard, gardenReady } from "./cards2.js";
@@ -155,7 +156,6 @@ const toggleOrPopup = (p, id, toggle, popup) => pressFor(p, id, toggle, popup);
 /** small centred dot between two parts of a line */
 export const dot = () => html`<i class="dt"></i>`;
 const Cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-export const ua = () => html`<span class="ua" title=${t("Onbereikbaar")}><ha-icon icon="mdi:alert-circle-outline"></ha-icon></span>`;
 /** the bulb's colour for a lit card (rgb or colour temperature), as "r,g,b": styles.js mixes it into the card from the
  *  theme tokens (--hc-lit-follow of the bulb over --hc-lit-tinted; a theme with one fixed lit colour sets the follow to 0%) */
 function lightTint(s) {
@@ -231,11 +231,11 @@ export function lightCard(p, e) {
   const tint = on && !cardCfg(p, e.id).noColor ? lightTint(s) : null;
   return html`<div class=${classMap({ card: true, light: true, vs: !!dim, on, unavailable: un, tinted: !!tint, acts: hasActs(p, e.id), ...infoCls(cardCfg(p, e.id)) })} style=${tint ? `--bulb:${tint.bulb}` : ""}
       ${pressDir(p, toggleOrPopup(p, e.id, () => p.call("light", "toggle", { entity_id: e.id }), () => p.openPopup({ type: "light", e })))}>
-    ${un ? ua() : nothing}
+    ${un ? ua("light") : nothing}
     <div class="i">${icoFor(p, e.id, "mdi:lightbulb-outline", lightIcon(s))}</div>
     <div class="c">${ovr(p, e.id, "state") ?? (un ? t("Onbereikbaar") : on ? (dim ? `${pct}%` : t("Aan")) : t("Uit"))}</div>
     <div class="n">${label(p, e)}</div>
-    <div class="s">${ovr(p, e.id, "label") ?? (un ? t("Onbereikbaar") : html`${Cap(sinceText(s?.last_changed))}${on && ctWord(s) ? html`${dot()}${ctWord(s)}` : nothing}`)}</div>
+    <div class="s">${ovr(p, e.id, "label") ?? (un ? napLine(e.id, "light") : html`${Cap(sinceText(s?.last_changed))}${on && ctWord(s) ? html`${dot()}${ctWord(s)}` : nothing}`)}</div>
     ${ovr(p, e.id, "foot") != null ? html`<div class="lbl"><span>${ovr(p, e.id, "foot")}</span></div>` : lightBottom(p, e, s, on, pct)}${batteryCorner(p, e)}${customActions(p, e.id)}
     ${dim ? html`<div class="vslider" style="--v:${pct}%" @pointerdown=${ev => vsliderDrag(ev, v => v ? p.call("light", "turn_on", { entity_id: e.id, brightness_pct: v }) : p.call("light", "turn_off", { entity_id: e.id }))}><i></i></div>` : nothing}
   </div>`;
@@ -246,11 +246,11 @@ export function switchCard(p, e) {
   const svc = d === "input_boolean" ? "input_boolean" : "switch";
   return html`<div class=${classMap({ card: true, on, unavailable: un, acts: hasActs(p, e.id), ...infoCls(cardCfg(p, e.id)) })}
       ${pressDir(p, toggleOrPopup(p, e.id, measureOnly(p, e.id) ? null : () => p.call(svc, "toggle", { entity_id: e.id }), () => p.openPopup({ type: "switch", e })))}>
-    ${un ? ua() : nothing}
+    ${un ? ua("plug") : nothing}
     <div class="i">${icoFor(p, e.id, "mdi:power-socket-eu", "plug")}</div>
     <div class="c">${ovr(p, e.id, "state") ?? (un ? t("Onbereikbaar") : on ? t("Aan") : t("Uit"))}</div>
     <div class="n">${label(p, e)}</div>
-    <div class="s">${ovr(p, e.id, "label") ?? (un ? t("Onbereikbaar") : html`${on ? t("Aan") : t("Uit")}${dot()}${sinceText(s?.last_changed)}`)}</div>
+    <div class="s">${ovr(p, e.id, "label") ?? (un ? napLine(e.id, "plug") : html`${on ? t("Aan") : t("Uit")}${dot()}${sinceText(s?.last_changed)}`)}</div>
     ${ovr(p, e.id, "foot") != null ? html`<div class="lbl"><span>${ovr(p, e.id, "foot")}</span></div>` : nothing}${batteryCorner(p, e)}${customActions(p, e.id)}
   </div>`;
 }
@@ -301,15 +301,16 @@ export function mediaCard(p, e) {
   const a = v.info?.attributes || {}, dur = num(a.media_duration), pos = num(a.media_position);
   const prog = on && dur ? Math.min(100, Math.max(0, ((pos ?? 0) + (a.media_position_updated_at ? (Date.now() - new Date(a.media_position_updated_at)) / 1000 : 0)) / dur * 100)) : v.paused && dur && pos != null ? pos / dur * 100 : null;
   const kind = a.media_content_type === "music" || a.media_artist ? "music" : "tv";
+  const nap = s?.attributes?.device_class === "speaker" || /speaker|sonos|homepod|echo|nest|muziek|music/i.test(label(p, e)) ? "speaker" : "media";
   const corner = un ? t("Onbereikbaar") : v.app && !off && v.title ? `${st} · ${v.app.name}` : st;
   return html`<div class=${classMap({ card: true, media: true, actions: true, on, unavailable: un, art: !!art, appart: !!brand, ...infoCls(cfg) })} style=${art ? `background-image:url("${art}")` : brand?.color ? `--app:${brand.color}` : ""}
       ${pressDir(p, pressFor(p, e.id, null, () => p.openPopup({ type: "media", e })))}>
-    ${un ? ua() : nothing}
+    ${un ? ua(nap) : nothing}
     ${brand ? html`<ha-icon class="appi" icon=${brand.icon}></ha-icon>` : nothing}
     <div class="i">${icoFor(p, e.id, kind === "music" ? "mdi:music-note-outline" : "mdi:television-play", kind === "music" ? "music" : "tv")}</div>
     <div class="c">${corner}</div>
     <div class="n">${v.title && !off ? v.title : label(p, e)}</div>
-    <div class="s">${v.title && !off ? [v.artist, label(p, e)].filter(Boolean).join(" · ") : un ? t("Onbereikbaar") : v.app && !off ? v.app.name : st}</div>
+    <div class="s">${v.title && !off ? [v.artist, label(p, e)].filter(Boolean).join(" · ") : un ? napLine(e.id, nap) : v.app && !off ? v.app.name : st}</div>
     ${prog != null ? html`<div class="prog"><i style="width:${prog.toFixed(1)}%"></i></div>` : nothing}
     <div class="ctl">
       <button @click=${act("media_previous_track")} title=${t("Vorige")}><ha-icon icon="mdi:skip-previous"></ha-icon></button>
@@ -331,11 +332,11 @@ export function coverCard(p, e) {
   const mode = !hasPos ? "buttons" : cfg.coverCtl || "both", slider = mode !== "buttons", btns = mode !== "slider", canStop = !!(feat & 8);
   return html`<div class=${classMap({ card: true, cover: true, cvb: btns, vs: slider, on, unavailable: un, ...infoCls(cfg) })}
       ${pressDir(p, pressFor(p, e.id, null, () => p.openPopup({ type: "cover", e })))}>
-    ${un ? ua() : nothing}
+    ${un ? ua("cover") : nothing}
     <div class="i">${icoFor(p, e.id, "mdi:window-shutter", "window")}</div>
     <div class="c">${un ? t("Onbereikbaar") : hasPos ? `${pos}%` : st}</div>
     <div class="n">${label(p, e)}</div>
-    <div class="s">${un ? t("Onbereikbaar") : hasPos ? html`${st}${dot()}${sinceText(s?.last_changed)}` : Cap(sinceText(s?.last_changed))}</div>
+    <div class="s">${un ? napLine(e.id, "cover") : hasPos ? html`${st}${dot()}${sinceText(s?.last_changed)}` : Cap(sinceText(s?.last_changed))}</div>
     ${slider ? html`<div class="vslider" style="--v:${pos}%" @pointerdown=${ev => vsliderDrag(ev, v => p.call("cover", "set_cover_position", { entity_id: e.id, position: v }))}><i></i></div>` : nothing}
     ${!btns ? nothing : html`<div class="ctl cvctl">
       <button @click=${act("open_cover")} title=${t("Omhoog")} aria-label=${t("Omhoog")}><ha-icon icon="mdi:chevron-up"></ha-icon></button>
@@ -389,10 +390,10 @@ export function climateCard(p, s, title = t("Verwarming"), detail = false) {
     </div>` : nothing;
   return html`<div class=${classMap({ card: true, climate: true, "climate-detail": detail, "has-climate-rail": hasRail, "has-climate-modes": !detail && hasModes, on, unavailable: un, heating: s.attributes.hvac_action === "heating", cooling: s.attributes.hvac_action === "cooling", noname: !!cfg.hideName, nostate: !!cfg.hideState })}
       ${detail ? nothing : pressDir(p, pressFor(p, s.entity_id, null, () => p.openPopup({ type: "climate", s })))}>
-    ${un ? ua() : nothing}<i class="hglow"></i>
+    ${un ? ua("climate") : nothing}<i class="hglow"></i>
     <div class="i">${icoFor(p, s.entity_id, "mdi:radiator", "heating")}</div>
     <div class="c">${un ? t("Onbereikbaar") : action}</div>
-    <div class="s big">${un ? t("Onbereikbaar") : cur != null ? tw(`${cur.toFixed(1)}${unit}`) : target != null ? tw(`${target.toFixed(1)}°`) : s.state}</div>
+    <div class=${un ? "s" : "s big"}>${un ? napLine(s.entity_id, "climate") : cur != null ? tw(`${cur.toFixed(1)}${unit}`) : target != null ? tw(`${target.toFixed(1)}°`) : s.state}</div>
     <div class="n">${title}</div>
     ${detail ? nothing : modeButtons}
     ${hasRail ? html`<div class="rail" style="--v:${v.toFixed(1)}" @pointerdown=${ev => railDrag(ev, lo, hi, step, target, setTo)}>
@@ -408,10 +409,10 @@ export function sensorCard(p, e, kind) {
     : kind === "motion" ? (on ? t("Nu") : relTime(s?.last_changed)) : (on ? t("Aan") : t("Uit"));
   const mdi = kind === "door" ? "mdi:door" : kind === "window" ? "mdi:window-closed-variant" : kind === "motion" ? "mdi:motion-sensor"
     : dc === "smoke" ? "mdi:smoke-detector-outline" : dc === "moisture" ? "mdi:water-alert-outline" : "mdi:checkbox-blank-circle-outline";
-  const line = un ? t("Onbereikbaar") : kind === "motion" ? html`${t("Laatste beweging")}${dot()}${on ? t("nu") : relTime(s?.last_changed)}` : html`${txt}${dot()}${sinceText(s?.last_changed)}`;
-  const graph = cardCfg(p, e.id).bottom === "graph";
+  const nap = kind === "motion" ? "motion" : "ghost", line = un ? napLine(e.id, nap, dc) : kind === "motion" ? html`${t("Laatste beweging")}${dot()}${on ? t("nu") : relTime(s?.last_changed)}` : html`${txt}${dot()}${sinceText(s?.last_changed)}`;
+  const graph = cardCfg(p, e.id).bottom === "graph" && !un;
   return html`<div class=${classMap({ card: true, on, unavailable: un, graph, acts: hasActs(p, e.id), ...infoCls(cardCfg(p, e.id)) })} ${pressDir(p, pressFor(p, e.id, null, () => p.openPopup({ type: "sensor", e, kind })))}>
-    ${un ? ua() : nothing}${graph ? stepGraph(p, e.id) : nothing}
+    ${un ? ua(nap) : nothing}${graph ? stepGraph(p, e.id) : nothing}
     <div class="i">${icoFor(p, e.id, mdi, kind === "door" ? "door" : kind === "window" ? "window" : kind === "motion" ? "motion" : null)}</div>
     <div class="c">${ovr(p, e.id, "state") ?? (un ? t("Onbereikbaar") : kind === "motion" ? (on ? t("Nu") : t("Rustig")) : txt)}</div>
     <div class="n">${label(p, e)}</div>
@@ -425,11 +426,11 @@ export function fanCard(p, e) {
   const s = e.state, on = isOn(s), un = unavailable(s), pct = num(s?.attributes?.percentage);
   return html`<div class=${classMap({ card: true, fan: true, vs: pct != null, on, unavailable: un, acts: hasActs(p, e.id), ...infoCls(cardCfg(p, e.id)) })}
       ${pressDir(p, toggleOrPopup(p, e.id, () => p.call("fan", "toggle", { entity_id: e.id }), () => p.openPopup({ type: "fan", e })))}>
-    ${un ? ua() : nothing}
+    ${un ? ua("fan") : nothing}
     <div class="i">${icoFor(p, e.id, "mdi:fan", "fan")}</div>
     <div class="c">${ovr(p, e.id, "state") ?? (un ? t("Onbereikbaar") : on ? (pct != null ? `${pct}%` : t("Aan")) : t("Uit"))}</div>
     <div class="n">${label(p, e)}</div>
-    <div class="s">${ovr(p, e.id, "label") ?? (un ? t("Onbereikbaar") : Cap(sinceText(s?.last_changed)))}</div>
+    <div class="s">${ovr(p, e.id, "label") ?? (un ? napLine(e.id, "fan") : Cap(sinceText(s?.last_changed)))}</div>
     ${ovr(p, e.id, "foot") != null ? html`<div class="lbl"><span>${ovr(p, e.id, "foot")}</span></div>` : nothing}
     ${customActions(p, e.id)}
     ${pct != null ? html`<div class="vslider" style="--v:${on ? pct : 0}%" @pointerdown=${ev => vsliderDrag(ev, v => v ? p.call("fan", "set_percentage", { entity_id: e.id, percentage: v }) : p.call("fan", "turn_off", { entity_id: e.id }))}><i></i></div>` : nothing}
@@ -440,11 +441,11 @@ export function lockCard(p, e) {
   const st = { locked: t("Vergrendeld"), unlocked: t("Ontgrendeld"), locking: t("Vergrendelt…"), unlocking: t("Ontgrendelt…"), jammed: t("Geblokkeerd"), open: t("Open") }[s?.state] || s?.state;
   return html`<div class=${classMap({ card: true, on: !locked && !un, unavailable: un, acts: hasActs(p, e.id), ...infoCls(cardCfg(p, e.id)) })}
       ${pressDir(p, toggleOrPopup(p, e.id, () => p.call("lock", locked ? "unlock" : "lock", { entity_id: e.id }), () => p.openPopup({ type: "lock", e })))}>
-    ${un ? ua() : nothing}
+    ${un ? ua("lock") : nothing}
     <div class="i">${icoFor(p, e.id, locked ? "mdi:lock" : busy ? "mdi:lock-clock" : "mdi:lock-open-variant", busy ? null : locked ? "lock" : "lock_open")}</div>
     <div class="c">${ovr(p, e.id, "state") ?? (un ? t("Onbereikbaar") : st)}</div>
     <div class="n">${label(p, e)}</div>
-    <div class="s">${ovr(p, e.id, "label") ?? (un ? t("Onbereikbaar") : html`${st}${dot()}${sinceText(s?.last_changed)}`)}</div>
+    <div class="s">${ovr(p, e.id, "label") ?? (un ? napLine(e.id, "lock") : html`${st}${dot()}${sinceText(s?.last_changed)}`)}</div>
     ${ovr(p, e.id, "foot") != null ? html`<div class="lbl"><span>${ovr(p, e.id, "foot")}</span></div>` : nothing}${batteryCorner(p, e)}${customActions(p, e.id)}
   </div>`;
 }
@@ -453,9 +454,9 @@ export function vacuumCard(p, e) {
   const st = { cleaning: t("Aan het stofzuigen"), docked: t("In het dock"), idle: t("Klaar"), paused: t("Gepauzeerd"), returning: t("Keert terug"), error: t("Fout") }[s?.state] || s?.state;
   const act = svc => ev => { ev.stopPropagation(); p.call("vacuum", svc, { entity_id: e.id }); };
   return html`<div class=${classMap({ card: true, actions: true, on: cleaning, unavailable: un })} ${pressDir(p, { tap: () => p.openPopup({ type: "vacuum", e }) })}>
-    ${un ? ua() : nothing}
+    ${un ? ua("vacuum") : nothing}
     <div class="n">${label(p, e)}</div>
-    <div class="s">${un ? t("Onbereikbaar") : st}</div>
+    <div class="s">${un ? napLine(e.id, "vacuum") : st}</div>
     <div class="lbl">${batt != null ? t("Batterij {n}%", { n: batt }) : ""}</div>
     <div class="ctl">
       <button @click=${act(cleaning ? "pause" : "start")} title=${cleaning ? t("Pauze") : t("Start")}><ha-icon icon=${cleaning ? "mdi:pause" : "mdi:play"}></ha-icon></button>
@@ -467,9 +468,9 @@ export function humidifierCard(p, e) {
   const s = e.state, un = unavailable(s), on = isOn(s), target = num(s?.attributes?.humidity), cur = num(s?.attributes?.current_humidity);
   const set = d => ev => { ev.stopPropagation(); if (target != null) p.call("humidifier", "set_humidity", { entity_id: e.id, humidity: Math.max(0, Math.min(100, target + d)) }); };
   return html`<div class=${classMap({ card: true, actions: true, on, unavailable: un })} ${pressDir(p, { tap: () => p.openPopup({ type: "humidifier", e }) })}>
-    ${un ? ua() : nothing}
+    ${un ? ua("drop") : nothing}
     <div class="n">${label(p, e)}</div>
-    <div class="s">${un ? t("Onbereikbaar") : on ? (target != null ? t("Doel {n}%", { n: target }) : t("Aan")) : t("Uit")}</div>
+    <div class="s">${un ? napLine(e.id, "drop") : on ? (target != null ? t("Doel {n}%", { n: target }) : t("Aan")) : t("Uit")}</div>
     <div class="lbl">${cur != null ? t("Nu {v}", { v: cur + "%" }) : ""}${s?.attributes?.action ? ` · ${{ humidifying: t("bevochtigen"), drying: t("drogen"), idle: t("rust"), off: t("uit") }[s.attributes.action] || s.attributes.action}` : ""}</div>
     <div class="ctl">
       <button @click=${set(5)} title=${t("Hoger")}><img src=${icon("increase")} alt=""></button>
@@ -505,22 +506,23 @@ function plugCard(p, a, st, title, cfg, acts) {
   const mode = cfg.bottom || "spark", price = num(p.config.home?.energy?.price);
   const since = sw?.state?.last_changed ? sinceText(sw.state.last_changed) : "";
   const tmr = timerLeft(p, a), left = tmr ? tmr.left : null, plain = !!a.plain;
+  const gone = st.st === "unknown";
   let bottom = nothing;
   const locked = measureOnly(p, a.id, sw?.id);
   if (mode === "timer" && !locked) bottom = html`<div class="lbl chips" @click=${ev => ev.stopPropagation()}>${[15, 30, 60].map(m => html`<button class=${classMap({ on: tmr?.min === m })} @click=${() => p.setPlugTimer(a, m)}>${m}</button>`)}</div>`;
   else if (mode === "cost") bottom = price ? html`<div class="lbl cost"><span>${h?.today != null ? html`${t("Vandaag")} <b>${eur(h.today * price)}</b>` : ""}${!on && W > 0.5 ? html`${h?.today != null ? dot() : nothing}${t("Sluipverbruik")} <b>${eur(W * 24 * 30 / 1000 * price)}</b> / ${t("maand")}` : nothing}</span></div>` : html`<div class="lbl"><span>${t("Stel een kWh-prijs in bij Energie")}</span></div>`;
   else if (mode === "bars") bottom = h?.rows ? html`<div class="lbl bars">${h.rows.map(r => html`<i class=${classMap({ on: r.v > 0.01 })} style="height:${Math.max(9, r.v / (h.maxH || 1) * 100)}%"></i>`)}</div>` : html`<div class="lbl"><span>…</span></div>`;
   else if (mode === "spark" && h?.peak) bottom = html`<div class="lbl"><span>${t("piek {w} W om {t}", { w: h.peak.v, t: new Date(h.peak.t).toLocaleTimeString(locale(), timeOpts()) })}</span></div>`;
-  return html`<div class=${classMap({ card: true, plug: true, appl: acts.length > 0, hasspk: mode === "spark" && !!h?.spark?.length, on, unavailable: st.st === "unknown", ...infoCls(cfg) })}
+  return html`<div class=${classMap({ card: true, plug: true, appl: acts.length > 0, hasspk: !gone && mode === "spark" && !!h?.spark?.length, on, unavailable: st.st === "unknown", ...infoCls(cfg) })}
       ${pressDir(p, pressFor(p, a.id, sw && !locked ? () => p.call("switch", "toggle", { entity_id: sw.id }) : null, () => p.openPopup({ type: "appliance", a }), title))}>
-    ${st.st === "unknown" ? ua() : nothing}
+    ${gone ? ua("plug", sw && !unavailable(sw.state) ? t("Geen meting") : "") : nothing}
     <div class="i">${uico(cfg.icon, "mdi:power-plug-outline", "plug")}</div>
     <div class="c">${ovr(p, a.id, "state") ?? (left != null ? html`<i></i>${t("uit over {n} min", { n: left })}` : st.st === "unknown" ? t("Geen meting") : plain ? (on ? t("Aan") : t("Uit")) : st.st === "running" ? t("Bezig") : st.st === "done" ? t("Klaar") : on ? (W > 0.5 ? t("Standby") : t("Aan")) : t("Uit"))}</div>
-    <div class="s big">${W ?? "–"}<small>W</small></div>
+    ${gone ? html`<div class="s">${napLine(a.id, "plug")}</div>` : html`<div class="s big">${W ?? "–"}<small>W</small></div>`}
     <div class="n">${title}</div>
-    <div class="meta">${ovr(p, a.id, "label") ?? html`${h?.today != null ? html`${t("Vandaag")} <b>${h.today.toFixed(1)} kWh</b>${since ? dot() : nothing}` : nothing}${since}`}</div>
+    ${gone ? nothing : html`<div class="meta">${ovr(p, a.id, "label") ?? html`${h?.today != null ? html`${t("Vandaag")} <b>${h.today.toFixed(1)} kWh</b>${since ? dot() : nothing}` : nothing}${since}`}</div>`}
     ${ovr(p, a.id, "foot") != null ? html`<div class="lbl"><span>${ovr(p, a.id, "foot")}</span></div>` : bottom}
-    ${mode === "spark" && h?.spark?.length > 1 ? html`<div class="spk">${spark(h.spark, 110, 34)}</div>` : nothing}
+    ${!gone && mode === "spark" && h?.spark?.length > 1 ? html`<div class="spk">${spark(h.spark, 110, 34)}</div>` : nothing}
     ${acts.length ? html`<div class="ctl row" @click=${ev => ev.stopPropagation()}>${acts.map(x => html`<button class=${classMap({ on: !!x.on })} @click=${x.run}><ha-icon icon=${x.icon}></ha-icon>${x.label}</button>`)}</div>` : nothing}
   </div>`;
 }
@@ -544,10 +546,10 @@ export function applianceCard(p, a) {
   if (!a.op && a.power) return plugCard(p, a, st, title, cfg, acts);
   return html`<div class=${classMap({ card: true, appl: acts.length > 0, on: APPLIANCE_ACTIVE.includes(st.st), running: st.st === "running", unavailable: st.st === "unknown", ...infoCls(cfg) })}
       ${pressDir(p, pressFor(p, a.id, cfg.tap === "toggle" ? pw : null, () => p.openPopup({ type: "appliance", a })))}>
-    ${st.st === "unknown" ? ua() : nothing}
+    ${st.st === "unknown" ? ua("plug") : nothing}
     <div class="i">${uico(cfg.icon, a.wd && opS?.attributes?.icon || applianceIcon(title))}</div>
     <div class="c">${ovr(p, a.id, "state") ?? st.label}</div>
-    <div class="n">${title}</div><div class="s">${ovr(p, a.id, "label") ?? (line || st.label)}</div>
+    <div class="n">${title}</div><div class="s">${ovr(p, a.id, "label") ?? (st.st === "unknown" ? napLine(a.id, "plug") : line || st.label)}</div>
     ${ovr(p, a.id, "foot") != null ? html`<div class="lbl"><span>${ovr(p, a.id, "foot")}</span></div>` : foot.length ? html`<div class="lbl">${foot.map((x, i) => html`${i ? dot() : nothing}${x}`)}</div>` : nothing}
     ${bar != null ? html`<div class="apbar"><i style="width:${bar.toFixed(1)}%"></i></div>` : nothing}
     ${acts.length ? html`<div class="ctl row" @click=${ev => ev.stopPropagation()}>${acts.map(x => html`<button class=${classMap({ on: !!x.on })} @click=${x.run}><ha-icon icon=${x.icon}></ha-icon>${x.label}</button>`)}</div>` : nothing}
@@ -585,12 +587,12 @@ export function camStream(s) {
 /** camera assigned to this room */
 export function roomCameraCard(p, e) {
   const s = e.state, un = unavailable(s), pic = s?.attributes?.entity_picture || null;
-  return html`<div class=${classMap({ card: true, cam: true, unavailable: un })}
+  return html`<div class=${classMap({ card: true, cam: !un, unavailable: un })}
       ${pressDir(p, { tap: () => p.openPopup({ type: "camera", s }), hold: () => p.moreInfo(e.id) })}>
-    ${pic ? html`<hcn-cam-snap .src=${pic} .stream=${camStream(s)} .live=${!!cardCfg(p, e.id).live}></hcn-cam-snap>` : nothing}
-    ${un ? ua() : nothing}
+    ${pic && !un ? html`<hcn-cam-snap .src=${pic} .stream=${camStream(s)} .live=${!!cardCfg(p, e.id).live}></hcn-cam-snap>` : nothing}
+    ${un ? ua("camera") : nothing}
     <div class="n">${label(p, e)}</div>
-    <div class="s">${un ? t("Onbereikbaar") : s.state === "recording" ? t("Neemt op") : s.state === "streaming" ? t("Live") : t("Camera")}</div>
+    <div class="s">${un ? napLine(e.id, "camera") : s.state === "recording" ? t("Neemt op") : s.state === "streaming" ? t("Live") : t("Camera")}</div>
     ${!pic ? html`<div class="i">${ico("mdi:cctv", "camera")}</div>` : nothing}
   </div>`;
 }
@@ -600,9 +602,9 @@ export function stripCard(p, st) {
   const on = st.switches.filter(e => isOn(e.state)).length, un = st.switches.every(e => unavailable(e.state));
   const title = cardCfg(p, st.id).name || deviceName(p.hass, st.device);
   return html`<div class=${classMap({ card: true, pstrip: true, on: on > 0, unavailable: un })} ${pressDir(p, { tap: () => p.openPopup({ type: "strip", st }), hold: () => p.openPopup({ type: "strip", st }) })}>
-    ${un ? ua() : nothing}
+    ${un ? ua("plug") : nothing}
     <div class="n">${title}</div>
-    <div class="s">${un ? t("Onbereikbaar") : on ? t("{n} van {m} aan", { n: on, m: st.switches.length }) : t("Alles uit")}</div>
+    <div class="s">${un ? napLine(st.id, "plug") : on ? t("{n} van {m} aan", { n: on, m: st.switches.length }) : t("Alles uit")}</div>
     <div class="socks">${st.switches.map((e, i) => html`<button class=${classMap({ on: isOn(e.state), unavailable: unavailable(e.state) })} title=${label(p, e)}
         ${pressDir(p, { tap: guardSwitch(p, [e.id], label(p, e), () => p.call("switch", "toggle", { entity_id: e.id })) || (() => p.openPopup({ type: "switch", e })), hold: () => p.openPopup({ type: "switch", e }) })}>
         ${anyIco(cardCfg(p, e.id).icon || "mdi:power-socket-eu")}<small>${cardCfg(p, e.id).name || (i + 1)}</small></button>`)}</div>
@@ -642,10 +644,10 @@ export function valueCard(p, e) {
   const mdi = s?.attributes?.icon || (dc === "temperature" ? "mdi:thermometer" : dc === "humidity" ? "mdi:water-percent" : ["power", "energy"].includes(dc) ? "mdi:flash-outline" : dc === "battery" ? "mdi:battery" : dc === "illuminance" ? "mdi:brightness-6" : "mdi:gauge");
   const corner = ovr(p, e.id, "state") ?? (DC_LABEL[dc] ? t(DC_LABEL[dc]) : "");
   return html`<div class=${classMap({ card: true, value: true, unavailable: un, acts: hasActs(p, e.id), ...infoCls(cardCfg(p, e.id)) })} ${pressDir(p, pressFor(p, e.id, null, () => p.openPopup({ type: "value", e })))}>
-    ${un ? ua() : nothing}
+    ${un ? ua("ghost") : nothing}
     <div class="i">${icoFor(p, e.id, mdi)}</div>
     ${corner ? html`<div class="c">${corner}</div>` : nothing}
-    ${un ? html`<div class="n">${label(p, e)}</div><div class="s">${t("Onbereikbaar")}</div>`
+    ${un ? html`<div class="n">${label(p, e)}</div><div class="s">${napLine(e.id, "ghost", dc)}</div>`
       : v != null ? html`<div class="s big">${tw(fmtVal(v))}<small>${unit}</small></div><div class="nm">${label(p, e)}</div>`
       : html`<div class="n">${label(p, e)}</div><div class="s">${ovr(p, e.id, "label") ?? s?.state ?? ""}</div>`}
     <div class="lbl"><span>${ovr(p, e.id, "foot") ?? sinceText(s?.last_changed)}</span></div>

@@ -3,7 +3,7 @@
 //   after (minutes without touch; was idleMinutes), where [kinds | device ids] (empty = everywhere), busy (not over a camera or slideshow),
 //   modes [summary | clock | weather | landscape | photos | agenda | music | library], how one | rotate | time, mode (for one),
 //   every (minutes, rotate), shuffle, schedule [{ from: "07:00", mode }] (time: the latest start before now wins),
-//   summary { blocks, important, bg }, clock { style, info, drift, alarm }, weather { show, anim }, landscape { scene, weather },
+//   summary { blocks, important, bg }, clock { style, info, drift, alarm }, weather { show, anim }, landscape { scene, look ("real"; otherwise drawn), weather, life ("off", "often") },
 //   photos { order, caption, zoom } (folders, interval, stars and keyword stay in config.photos, shared with the photo card),
 //   agenda { calendars, days, waste }, music { player, next }, overlay { clock, badge },
 //   wake { motion, sensors, arrive, notif, after: where | home | room, sleep }, night { on, from, to, look: dim | clock | blank | off, dim, screen } }
@@ -19,7 +19,7 @@ import { motionOn } from "./motion.js";
 import { chosen, photoMeta, dateOf, metaLine } from "./integrations/photolib.js";
 import { eventDay, eventTime } from "./extras2.js";
 import { plexContinue, mediaSources } from "./integrations/medialib.js";
-import { landScene, landStyles } from "./saver-land.js";
+import { landScene, SCENES } from "./saver-land.js";
 
 export const SAVER_MODES = ["summary", "clock", "weather", "landscape", "photos", "agenda", "music", "library"];
 export const MODE_INFO = () => ({
@@ -32,7 +32,7 @@ export const MODE_INFO = () => ({
   music: { l: t("Muziek"), s: t("wat er speelt, alleen als er iets speelt"), i: "mdi:music-note-outline" },
   library: { l: t("Mediatheek"), s: t("verder kijken, nieuwe films"), i: "mdi:movie-open-outline" },
 });
-export const SCENES = () => ({ mountains: t("Bergen"), lake: t("Aan het meer"), dunes: t("Duinen"), city: t("Stad") });
+export { SCENES };
 export const SUMMARY_BLOCKS = () => [["status", t("Status")], ["weather", t("Weer")], ["people", t("Wie er thuis is")], ["notifications", t("Meldingen")], ["agenda", t("Agenda")], ["media", t("Wat er speelt")]];
 
 /** the screensaver settings with their defaults; the 3.1 settings (idleMinutes, photos on the idle screen) still count */
@@ -256,10 +256,10 @@ function weatherMode(p, c) {
 
 /* landscape: the drawn scene under the real sky (saver-land.js); in the settings preview at the time and weather being tried */
 function landscape(p, c) {
-  const pv = p.preview, at = pv?._svTime != null ? (() => { const d = new Date(); d.setHours(0, pv._svTime, 0, 0); return d; })() : new Date(), cond = pv?._svWx || undefined;
+  const pv = p.preview, at = pv?._svTime != null ? (() => { const d = new Date(); d.setHours(0, pv._svTime, 0, 0); return d; })() : undefined, cond = pv?._svWx || undefined, l = c.landscape;
   const w = p.home?.weather, shown = cond || w?.state;
-  return html`<div class="svlandw">${landScene(p, c.landscape.scene, { at, cond, weather: c.landscape.weather !== false })}
-    <div class="svlt"><b>${bigTime(at)}</b><span>${[dateLine(at), shown ? (cond ? '' : temp(num(w.attributes.temperature)) + ' ') + condText(shown).toLowerCase() : ''].filter(Boolean).join(' · ')}</span></div></div>`;
+  return html`<div class="svlandw">${landScene(p, l.scene, { at, cond, weather: l.weather !== false, look: l.look, life: l.life, show: pv?._svShow })}
+    <div class="svlt"><b>${bigTime(at || new Date())}</b><span>${[dateLine(at || new Date()), shown ? (cond ? '' : temp(num(w.attributes.temperature)) + ' ') + condText(shown).toLowerCase() : ''].filter(Boolean).join(' · ')}</span></div></div>`;
 }
 function photosMode(p, c) {
   let list = chosen(p, 400); if (!list.length) return emptyMode(t("Geen foto's gevonden"), t("kies mappen bij Foto's, of open eerst de fotopagina"));
@@ -328,8 +328,9 @@ export function saverScreen(p) {
   </div>`;
 }
 
-export const saverStyles = `${landStyles}
+export const saverStyles = `
   .svlandw{position:absolute;inset:0}
+  .svlandw::after{content:"";position:absolute;left:0;bottom:0;width:min(680px,100%);height:min(380px,60%);pointer-events:none;background:radial-gradient(100% 100% at 0% 100%,rgba(var(--hc-shadow-rgb),.5),rgba(var(--hc-shadow-rgb),.3) 45%,transparent)}   /* the clock stays readable on snow and sand */
   .saver{--sv:255,255,255;--svk:0,0,0;position:absolute;inset:0;z-index:60;overflow:hidden;background:rgb(var(--svk));color:rgb(var(--sv));cursor:pointer;user-select:none;-webkit-user-select:none;animation:fadeIn 1.2s ease-out both;container-type:size}
   .saver.blank{animation:none}
   .saver .svin{position:absolute;inset:0;transform:translate(var(--dx,0),var(--dy,0));transition:transform 2s ease}
@@ -409,7 +410,7 @@ export const saverStyles = `${landStyles}
   .svwxm .svrow>div{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:15px;font-weight:600}
   .svwxm .svrow b{font-size:20px}
   .svwxm .svrow small{font-size:12.5px;color:rgba(var(--sv),.65)}
-  .svlandw .svlt{position:absolute;left:clamp(28px,5cqw,72px);bottom:clamp(28px,7cqh,60px);text-shadow:0 2px 20px rgba(var(--hc-shadow-rgb),.35)}
+  .svlandw .svlt{position:absolute;z-index:1;left:clamp(28px,5cqw,72px);bottom:clamp(28px,7cqh,60px);text-shadow:0 2px 20px rgba(var(--hc-shadow-rgb),.35)}
   .svlandw .svlt b{display:block;font-size:clamp(56px,11cqh,96px);font-weight:600;letter-spacing:-.035em;line-height:1}
   .svlandw .svlt span{display:block;font-size:17px;font-weight:500;margin-top:8px;color:rgba(var(--sv),.88)}
   .saver hcn-slides.svslides{position:absolute;inset:0;z-index:0}

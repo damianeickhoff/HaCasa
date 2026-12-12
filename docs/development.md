@@ -24,6 +24,7 @@ then open `http://localhost:8097/HaCasa/dev/index.html` (adjust the folder name)
 | page | what it is |
 |---|---|
 | `dev/index.html` | the panel with the mock home (`dev/mock-hass.js`); `?lang=nl` for Dutch, `#/kitchen` for a room |
+| `dev/index.html?packs` | with icon packs installed: the real Custom Brand Icons (from a CDN) and small made-up ones, also a slow and a broken one |
 | `dev/index.html?shot&popup=light:light.floor_lamp` | screenshot mode: no hints, animations off, a popup opened |
 | `dev/card.html?fresh` | the dashboard card with empty settings, so the setup wizard shows |
 | `dev/phones.html` | three phones side by side (the README image) |
@@ -76,6 +77,8 @@ src/
   lang/         one file per language (en.js, de.js, …), found by build.mjs
   styles.js     all CSS; the theme tokens (--hc-*) at the top
   tokens.js     the tokens computed from the ink colour, and the list of surfaces that re-declare them
+  themes.js     user themes: reading, checking and applying a theme file, and the theme editor
+  theme-look.js the finer theme inputs (corners, borders, state colours, pills, top bar, popups, icons) as CSS
   parts.js      the stable part names for themes (class → part, applied after every render)
 icons/          SVG icons, drawn by dev/make-icons.mjs, inlined by build.mjs
 dist/           the built file Home Assistant loads (committed with each release, for the Marketplace and HACS)
@@ -136,6 +139,8 @@ The names come from one table, `src/parts.js`, which maps Nova's classes to part
 A user theme is one `.css` file ([Themes](themes.md)), kept in the config as `themeCss`. `src/themes.js` parses it, checks it (`themeCheck`: no `@import`, no `url()` other than `data:`, nothing script-like), and turns it into a constructable stylesheet. Every selector in it gets `:host(:not(#hc-theme))`, which has the weight of an id, so a theme beats Nova and Classic without `!important`. `applyTheme` runs after every render and keeps that sheet last in the adopted stylesheets. The studio preview swaps those sheets per device, so it has to come last again each time. The settings draft carries `themeCss`, so the preview shows a theme while it is being edited.
 
 A theme sets inputs, not the computed tokens: `--hc-accent-color`, `--hc-lit-color`, `--hc-lit-ink-rgb`, `--hc-surface`, `--hc-radius`, … (the list is `INPUTS` in `src/themes.js`). Nova and Classic read an input with their own value as the fallback, as in `--hc-accent: var(--hc-accent-color, …)`. With no theme, nothing changes. A new themeable value follows the same pattern: add the input with the current value as its fallback, put it in `INPUTS`, and add it to the table in `docs/themes.md`.
+
+Some inputs style parts that Nova and Classic each draw in their own way. Those live in `src/theme-look.js` instead: `lookCss()` writes a rule only for an input the theme sets, so without a theme there is no extra CSS. Its selectors sit in `:where()`, so a theme's own CSS on the same part wins.
 
 ## Translations
 

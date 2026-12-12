@@ -33,7 +33,8 @@ export async function blurredBg(bg) {
   const m = cs.backgroundImage.match(/url\(["']?(.*?)["']?\)/);
   if (!m) return wash + cs.backgroundImage;   // a smooth gradient (no photo): blurring it changes nothing
   const img = await loadImg(m[1]);
-  const W = Math.max(1, Math.round(w * S)), H = Math.max(1, Math.round(h * S)), r = blur * S, p = 2 * r;
+  const W = Math.max(1, Math.round(w * S)), H = Math.max(1, Math.round(h * S)), look = cs.getPropertyValue("--bgf"), lit = look.match(/brightness\([^)]*\)/)?.[0] || "", own = parseFloat(look.match(/blur\(([\d.]+)px/)?.[1]) || 0;   // the photo's own brightness and blur (page settings)
+  const r = Math.hypot(blur, own) * S, p = 2 * r, filter = `blur(${r}px) saturate(1.2)${lit ? " " + lit : ""}`;
   // source with a margin: the photo stretched under the margin, then exactly in place, so the blur has no dark rim
   const src = document.createElement("canvas"); src.width = W + 2 * p; src.height = H + 2 * p;
   const sx = src.getContext("2d"), k = Math.max(W / img.naturalWidth, H / img.naturalHeight);   // background-size: cover
@@ -42,8 +43,8 @@ export async function blurredBg(bg) {
   sx.drawImage(img, p + (W - dw) / 2, p + (H - dh) / 2, dw, dh);   // background-position: center
   const out = document.createElement("canvas"); out.width = W; out.height = H;
   const ox = out.getContext("2d");
-  ox.filter = `blur(${r}px) saturate(1.2)`;
-  if (ox.filter !== `blur(${r}px) saturate(1.2)`) return null;   // no canvas filters (older Safari)
+  ox.filter = filter;
+  if (ox.filter !== filter) return null;   // no canvas filters (older Safari)
   ox.drawImage(src, -p, -p);
   const blob = await new Promise(ok => out.toBlob(ok, "image/jpeg", .85));
   return blob ? `${wash}url("${URL.createObjectURL(blob)}")` : null;

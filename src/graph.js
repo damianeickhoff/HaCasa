@@ -4,7 +4,8 @@ import { classMap } from "lit/directives/class-map.js";
 import { t, locale } from "./i18n.js";
 import { num, unavailable } from "./util.js";
 import { fetchNumeric } from "./extras3.js";
-import { pressDir, pressFor, cardCfg, icoFor, infoCls, ovr, dot, ua } from "./cards.js";
+import { pressDir, pressFor, cardCfg, icoFor, infoCls, ovr, dot } from "./cards.js";
+import { ua } from "./naps.js";
 
 export const GRAPH_HOURS = [3, 6, 12, 24, 48, 168];
 const DC_ICON = { temperature: "mdi:thermometer", humidity: "mdi:water-percent", power: "mdi:lightning-bolt-outline", energy: "mdi:lightning-bolt-outline", illuminance: "mdi:brightness-6", pressure: "mdi:gauge", battery: "mdi:battery", carbon_dioxide: "mdi:molecule-co2", pm25: "mdi:blur", signal_strength: "mdi:wifi" };

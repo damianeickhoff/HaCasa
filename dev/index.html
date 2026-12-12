@@ -17,10 +17,22 @@
       constructor() { super(); this.attachShadow({ mode: "open" }); }
       connectedCallback() { this.style.display = "inline-flex"; this.render(); }
       attributeChangedCallback() { if (this.shadowRoot) this.render(); }
-      render() { this.shadowRoot.innerHTML = `<iconify-icon icon="${this.getAttribute("icon") || ""}" style="font-size:var(--mdc-icon-size,24px)"></iconify-icon>`; }
+      async render() {
+        const icon = this.getAttribute("icon") || "", [pre, name] = icon.split(":"), pack = window.customIcons?.[pre];   // an installed pack (?packs) draws its own, as in Home Assistant
+        if (pack && pre !== "hacasa") { const x = await pack.getIcon(name); if (icon === this.getAttribute("icon")) this.shadowRoot.innerHTML = x?.path ? `<svg viewBox="${x.viewBox || "0 0 24 24"}" style="display:block;width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px);fill:currentColor"><path d="${x.path}"/></svg>` : ""; return; }
+        this.shadowRoot.innerHTML = `<iconify-icon icon="${this.getAttribute("icon") || ""}" style="font-size:var(--mdc-icon-size,24px)"></iconify-icon>`;
+      }
     });
   }
   import { makeHass } from "./mock-hass.js";
+  if (new URLSearchParams(location.search).has("packs")) {   // icon packs for the icon picker: a real one, and made-up ones that are slow, broken, empty or without a list
+    const getIcon = async () => ({ path: "M4 4h16v16H4z" }), packs = window.customIcons = window.customIcons || {};
+    packs.slow = { getIcon, getIconList: () => new Promise(ok => setTimeout(() => ok([{ name: "late-lamp", keywords: ["light"] }, { name: "late-sofa" }]), 3000)) };
+    packs.broken = { getIcon, getIconList: async () => { throw new Error("made to fail"); } };
+    packs.empty = { getIcon, getIconList: async () => [] };
+    packs.nolist = { getIcon };
+    await import("https://cdn.jsdelivr.net/gh/elax46/custom-brand-icons@main/dist/custom-brand-icons.js").catch(e => console.warn("Custom Brand Icons did not load", e));
+  }
   await import("./build/hacasa-nova.js?v=" + Date.now()); // npm run dev, watch or build
 
   const el = document.createElement("hacasa-nova");

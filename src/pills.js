@@ -179,7 +179,7 @@ export function pillEditor(p, pop, key, d, upd) {
         <span class="btns"><button title=${x.hidden ? t("Tonen") : t("Verbergen")} @click=${() => patch(x.id, { hidden: x.hidden ? undefined : true })}><ha-icon icon=${x.hidden ? "mdi:eye-off-outline" : "mdi:eye-outline"}></ha-icon></button>
           <button title=${t("Bewerken")} @click=${() => p.openPopup({ ...pop, pill: open === x ? undefined : x.id, pillVis: undefined, draft: d })}><ha-icon icon="mdi:pencil-outline"></ha-icon></button></span>
       </li>${open === x ? editor(x) : nothing}`)}
-      ${!list.length ? html`<li><div>${t("Nog geen pillen op deze pagina")}</div></li>` : nothing}</ul>
+      ${!list.length ? html`<li class="pempty"><div>${t("Nog geen pillen op deze pagina")}</div></li>` : nothing}</ul>
     <button class="addbtn" @click=${add}>+ ${t("Pil toevoegen")}</button>
     <datalist id="hcn-pill-entities">${options(entityIds(p.hass))}</datalist>`;
 }

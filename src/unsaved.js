@@ -24,14 +24,14 @@ export function diffList(a, b, path = [], out = []) {
 
 /* ---------- labels: the settings' own words where there is one, else the key in words ("lowBattery" → "low battery") ---------- */
 const LABELS = () => ({
-  theme: t("Thema"), themeMode: t("Kleurmodus"), language: t("Taal"), font: t("Lettertype"), title: t("Titel"), rooms: t("Kamers"),
+  theme: t("Thema"), themeCss: t("Eigen thema"), themeKeep: t("Bewaard thema"), themeMode: t("Kleurmodus"), language: t("Taal"), font: t("Lettertype"), title: t("Titel"), rooms: t("Kamers"),
   pages: t("Pagina's"), cards: t("Kaarten"), home: t("Startpagina"), topbar: t("Bovenbalk"), wxStyle: t("Weerstijl"), wxSky: t("Weerlucht"), timeFormat: t("Tijdnotatie"),
   modes: t("Modi"), photos: t("Foto's"), music: t("Muziek"), media: t("Media"), perfMode: t("Prestatiemodus"), dyn: t("Dynamisch"),
-  groups: t("Groepen"), graphs: t("Grafieken"), attention: t("Aandacht"), roomImage: t("Kamerfoto"), noMotion: t("Beweging"),
+  groups: t("Groepen"), graphs: t("Grafieken"), attention: t("Aandacht"), roomImage: t("Standaardachtergrond"), pageBg: t("Standaardachtergrond"), homeImage: t("Foto startpagina"), imageNight: t("Nachtfoto"), nightBy: t("Wisselen bij"), times: t("Per tijdstip"), bgMode: t("Soort achtergrond"), bgBlur: t("Foto vervagen"), noMotion: t("Beweging"),
   devices: t("Apparaten"), pills: t("Statuspillen"), more: t("Meer-menu"), pageModes: t("Extra pagina's"), navMode: t("Navigatie"), phoneNav: t("Telefoon"),
   image: t("Achtergrond"), greeting: t("Begroeting"), lowBattery: t("Batterij bijna leeg"), weather: t("Weer"), situations: t("Situaties"), reflect: t("Reflectie"), cardRows: t("Kaartrijen"),
   templates: t("Templatekaarten"), idleMinutes: t("Schermbeveiliging"), saver: t("Schermbeveiliging"), after: t("Starten na"), wake: t("Wakker worden"), night: t("Nacht"), overlay: t("Over elke modus"), schedule: t("Schema"), hidden: t("Verborgen kaarten"), order: t("Volgorde"), dim: t("Helderheid"),
-  bgPos: t("Uitsnede"), lines: t("Eigen regels"), add: t("Toegevoegde kaarten"), keep: t("Toegevoegde kaarten"), ticker: t("Meldingenregel"),
+  bgPos: t("Uitsnede"), bgMove: t("Bewegende achtergrond"), lines: t("Eigen regels"), add: t("Toegevoegde kaarten"), keep: t("Toegevoegde kaarten"), ticker: t("Meldingenregel"),
   energy: t("Energie"), calendars: t("Agenda's"), waste: t("Afval"), quick: t("Snelle acties"), doorbell: t("Deurbel / camera-popup"),
 });
 const words = k => { const s = String(k).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); };
@@ -40,7 +40,7 @@ const pageLabel = (p, k) => k === "home" ? t("Startpagina") : PAGES[k]?.label ||
 const entName = (p, id) => p.hass?.states?.[id]?.attributes?.friendly_name || id;
 
 /** where a setting lives in Settings: its section (tab), the group in it (to open and flash) and, for a page, the page */
-const LOOK = { theme: "Uiterlijk", themeMode: "Uiterlijk", font: "Uiterlijk", wxStyle: "Uiterlijk", wxSky: "Uiterlijk", reflect: "Uiterlijk", perfMode: "Uiterlijk", noMotion: "Uiterlijk", pageWeather: "Uiterlijk", cardRows: "Uiterlijk", title: "Uiterlijk",
+const LOOK = { theme: "Uiterlijk", themeCss: "Uiterlijk", themeKeep: "Uiterlijk", themeMode: "Uiterlijk", font: "Uiterlijk", wxStyle: "Uiterlijk", wxSky: "Uiterlijk", reflect: "Uiterlijk", perfMode: "Uiterlijk", noMotion: "Uiterlijk", pageWeather: "Uiterlijk", cardRows: "Uiterlijk", title: "Uiterlijk",
   language: "Taal en tijd", timeFormat: "Taal en tijd", topbar: "Bovenbalk", navMode: "Bovenbalk", navExpand: "Bovenbalk", maxRooms: "Bovenbalk", rooms: "Bovenbalk",
   phoneNav: "Op telefoon", bottomTabs: "Op telefoon" };
 const SAVER = { after: "Wanneer", where: "Wanneer", busy: "Wanneer", modes: "Wat er te zien is", how: "Wat er te zien is", mode: "Wat er te zien is", every: "Wat er te zien is", shuffle: "Wat er te zien is", schedule: "Wat er te zien is", overlay: "Over elke modus", wake: "Wakker worden", night: "Nacht" };
@@ -54,7 +54,8 @@ function whereOf(path) {
   if (a in LOOK) return { tab: "look", grp: LOOK[a] };
   if (a === "more") return { tab: "rooms", grp: "Meer-menu" };
   if (a === "pageModes" || a === "media" && b === "off") return { tab: "rooms", grp: "Extra pagina's" };
-  if (a === "roomImage") return { tab: "rooms", grp: "Pagina's" };
+  if (a === "roomImage" || a === "pageBg") return { tab: "rooms", grp: "Standaardachtergrond" };
+  if (a === "homeImage") return { tab: "rooms", page: "home" };
   if (["situations", "situationEntity", "nightDim", "leavingArm", "leavingDoor"].includes(a)) return { tab: "home", grp: "Situatie" };
   if (a === "home") { const h = HOME[b]; return Array.isArray(h) ? { tab: h[0], grp: h[1] } : { tab: "home", grp: h || "Kop, titel en foto" }; }
   if (a === "dyn" || a === "devices") return { tab: "dyn" };
@@ -77,10 +78,11 @@ function whatOf(p, path) {
 /** a value in a few words: on/off, the text, entity names, "3 items", "default" for nothing */
 function shown(p, v) {
   if (v === undefined || v === null || v === "") return t("standaard");
-  if (v === true) return t("aan");
-  if (v === false) return t("uit");
+  if (v === true || v === "on") return t("aan");
+  if (v === false || v === "off") return t("uit");
   if (typeof v === "number") return v.toLocaleString(locale());
   const short = s => s.length > 34 ? s.slice(0, 32) + "…" : s;
+  if (typeof v === "string" && /^\s*\/\*\s*HaCasa theme/i.test(v)) return short(v.match(/^\s*name:\s*(.+?)\s*$/im)?.[1] || t("Mijn thema"));   // a theme file: its name
   if (typeof v === "string") { if (p.hass?.states?.[v]) return short(entName(p, v)); if (v.startsWith("hacasa:")) return short(v.slice(7)); return short(v.startsWith("media-source://") || v.startsWith("/") ? decodeURIComponent(v.split("/").pop()) : v); }
   if (Array.isArray(v)) { if (!v.length) return t("leeg"); const s = v.every(x => typeof x === "string") ? v.map(x => p.hass?.states?.[x] ? entName(p, x) : x).join(", ") : ""; return s && s.length <= 34 ? s : t("{n} items", { n: v.length }); }
   return t("{n} instellingen", { n: Object.keys(v).length });

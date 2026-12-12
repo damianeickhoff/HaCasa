@@ -123,6 +123,7 @@ export const featureStyles = `
   .popup .form.lines .addline{margin-top:6px}
   .popup .plist li{grid-template-columns:30px 1fr max-content;padding:10px 12px 10px 16px;font-size:14px}
   .popup .plist li.off{opacity:.45}
+  .popup .plist li.pempty{grid-template-columns:1fr;color:var(--fg-3)}   /* one line of text, not the grip column */
   .popup .plist li .btns{display:flex;gap:4px}
   .popup .plist li .btns button{width:32px;height:32px;padding:0;border:0;border-radius:50%;background:var(--hc-fill-5);color:var(--hc-ink);font:inherit;font-weight:700;cursor:pointer;display:grid;place-items:center}
   .popup .plist li .btns button:disabled{opacity:.3;cursor:default}

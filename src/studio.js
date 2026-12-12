@@ -172,7 +172,7 @@ export function syncPreview(p) {
     // them blurred); on a phone the preview is behind the settings sheet, so there they stay on this panel
     for (const k of ["popup", "iconPick"]) Object.defineProperty(pv, k, { configurable: true, get: () => innerWidth > 900 ? p[k] : null, set: v => { p[k] = v; } });
   }
-  { const k = [p.stab, p._svPick, p._svTime, p._svWx].join("|"); if (pv._svKey !== k) { pv._svKey = k; pv.requestUpdate(); } }   // the screensaver tab shows the screensaver (saver.js)
+  { const k = [p.stab, p._svPick, p._svTime, p._svWx, p._svShow?.at].join("|"); if (pv._svKey !== k) { pv._svKey = k; pv.requestUpdate(); } }   // the screensaver tab shows the screensaver (saver.js)
   if (pv._fwPop !== pv.popup || pv._fwIcon !== pv.iconPick) { const was = pv._fwPop; pv._fwPop = pv.popup; pv._fwIcon = pv.iconPick; pv.requestUpdate("popup", was); }
   // the scale sits on a wrapper: the preview resets its own transform when it switches views (panel.js updated())
   let box = frame.firstElementChild; if (!box) { box = document.createElement("div"); frame.appendChild(box); }
@@ -187,10 +187,11 @@ export function syncPreview(p) {
   frame.classList.toggle("phone", dev === DEVICES.phone);
   const s = phone ? 1 : Math.min(1, (stage.clientWidth - 48) / W, (stage.clientHeight - 32 - 2 * 14 - (stage.querySelector(".sttop")?.offsetHeight || 38) - 18) / H);
   if (Math.abs(s - (p._pvScale || 0)) > .001) { p._pvScale = s; p.requestUpdate(); }
-  const fs = `width:${Math.round(W * s)}px;height:${Math.round(H * s)}px`, bs = `width:${W}px;height:${H}px;transform:scale(${s})`, ps = `width:${W}px;height:${H}px`;
+  const fs = `width:${Math.round(W * s)}px;height:${Math.round(H * s)}px`, bs = `width:${W}px;height:${H}px;transform:scale(${s})`;
   if (frame.getAttribute("style") !== fs) frame.setAttribute("style", fs);
   if (box.getAttribute("style") !== bs) box.setAttribute("style", bs);
-  if (pv.getAttribute("style") !== ps) pv.setAttribute("style", ps);
+  if (pv.style.width !== W + "px") pv.style.width = W + "px";   // one by one: the panel keeps values of its own in this style (the card size, the clouds of sky.js)
+  if (pv.style.height !== H + "px") pv.style.height = H + "px";
   const key = studioKey(p), room = key === "home" ? null : p.rooms.find(r => r.id === key);
   if (p._pvRouteKey !== key + "|" + (p.route?.prefix || "")) { p._pvRouteKey = key + "|" + (p.route?.prefix || ""); p._pvRoute = { prefix: p.route?.prefix || "", path: room ? "/" + encodeURIComponent(room.slug) : "/" }; }
   Object.assign(pv, { hass: p.hass, panel: p.panel, narrow: p.narrow, route: p._pvRoute, config: p.draft || p.config, userConfig: p.userConfig, now: p.now,

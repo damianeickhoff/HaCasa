@@ -16,6 +16,7 @@ import { calendarStyles } from "./calendar.js";
 import { cards2Styles } from "./cards2.js";
 import { popup2Styles } from "./popups2.js";
 import { skyStyles } from "./sky.js";
+import { napStyles } from "./naps.js";
 import { saverStyles } from "./saver.js";
 import { mlibStyles } from "./integrations/medialib.js";
 import { muStyles } from "./integrations/musiclib.js";
@@ -74,6 +75,7 @@ const nova = css`
   /* photo with a slow drift; the dark wash sits only where the text is (radial, bottom-left) plus a light top/bottom gradient */
   .bg{position:absolute;inset:var(--bgin,0);z-index:0;background:var(--bg) var(--bgpos,center center) / cover no-repeat;filter:var(--bgf,none);animation:fadeIn .5s ease-out both,kb 40s ease-in-out infinite alternate;transform-origin:60% 40%;pointer-events:none}
   .bg::after{content:"";position:absolute;inset:0;background:var(--hc-wash)}
+  .bg.land{overflow:hidden;animation:fadeIn .5s ease-out both}   /* a live landscape moves by itself: no slow zoom */
   .bg.out{animation:none!important;z-index:0}   /* the frozen copy of the last background, under the new one while it fades in (panel.js render); important: .plain/.grad set their own fade later */
   .bg.plain{background:radial-gradient(120% 90% at 15% 0%,#3d454d 0%,#2a2f35 55%,#1d2125 100%);animation:fadeIn .5s ease-out both}
   .bg.grad{background:linear-gradient(160deg,hsl(var(--hue,210) 26% 36%),hsl(calc(var(--hue,210) + 40) 22% 13%));animation:fadeIn .5s ease-out both}
@@ -302,12 +304,12 @@ const nova = css`
   .card .i{grid-area:i;width:36px;height:36px;margin-left:-3px;align-self:center}
   .card .i img.ico,.card .i ha-icon.own{width:100%;height:100%;display:block}
   .card .i ha-icon{--mdc-icon-size:40px;margin:-2px}
-  .card .c{position:absolute;top:var(--cp);right:var(--cp);height:36px;display:flex;align-items:center;font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:var(--fg-2);white-space:nowrap;max-width:calc(var(--card-w) * .55);overflow:hidden;text-overflow:ellipsis}
-  .card .n{grid-area:n;font-size:17px;font-weight:600;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-  .card .s{grid-area:s;font-size:13px;font-weight:500;color:var(--fg-3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card .c{position:absolute;top:var(--cp);right:var(--cp);height:36px;display:flex;align-items:center;font-size:calc(11px * var(--hc-small-k,1));font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:var(--fg-2);white-space:nowrap;max-width:calc(var(--card-w) * .55);overflow:hidden;text-overflow:ellipsis}
+  .card .n{grid-area:n;font-size:calc(17px * var(--hc-title-k,1));font-weight:600;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .card .s{grid-area:s;font-size:calc(13px * var(--hc-small-k,1));font-weight:500;color:var(--fg-3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .card .s b{color:var(--fg-2);font-weight:600}
-  .card .s.big{font-size:36px;font-weight:600;letter-spacing:-1.8px;line-height:1;color:var(--hc-ink);margin:0}
-  .card .lbl{grid-area:l;height:28px;display:flex;align-items:flex-end;font-size:11px;text-transform:uppercase;letter-spacing:1.8px;font-weight:600;color:var(--fg-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card .s.big{font-size:calc(36px * var(--hc-value-k,1));font-weight:600;letter-spacing:-1.8px;line-height:1;color:var(--hc-ink);margin:0}
+  .card .lbl{grid-area:l;height:28px;display:flex;align-items:flex-end;font-size:calc(11px * var(--hc-small-k,1));text-transform:uppercase;letter-spacing:1.8px;font-weight:600;color:var(--fg-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .card .lbl>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .card .lbl.steps{display:flex;gap:4px;overflow:visible;align-items:center}
   .card .lbl.steps button{height:28px;padding:0 10px;border-radius:999px;background:var(--hc-fill-4);border:1px solid var(--line);font:inherit;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--fg-2);cursor:pointer}
@@ -381,7 +383,7 @@ const nova = css`
   .card.climate .seg button{height:30px;padding:0 10px;font-size:10px}
   .card.climate .n{margin-top:4px}
   .card.climate .lbl ha-icon{--mdc-icon-size:14px;margin-right:4px;vertical-align:-2px;opacity:.8}
-  .card.climate .lbl{font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--fg-3);margin-top:3px;height:auto;display:block;min-width:0}   /* just its text line, not the 28px bottom line of other cards: that ran into the mode buttons */
+  .card.climate .lbl{font-size:calc(13px * var(--hc-small-k,1));font-weight:500;letter-spacing:0;text-transform:none;color:var(--fg-3);margin-top:3px;height:auto;display:block;min-width:0}   /* just its text line, not the 28px bottom line of other cards: that ran into the mode buttons */
   .card .seg{display:inline-flex;border-radius:999px;background:rgba(var(--hc-shade-rgb),.22);border:1px solid var(--hc-line-soft);padding:3px;width:max-content}
   .card .seg button{border:0;border-radius:999px;background:transparent;color:var(--fg-3);font:inherit;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;height:32px;padding:0 14px;cursor:pointer}
   .card .seg button.on{background:var(--hc-accent);color:var(--hc-on-accent)}
@@ -457,7 +459,7 @@ const nova = css`
   .card.acts .lbl{display:none}
   /* plug with a power meter: watts as the hero, sparkline right, options at the bottom */
   .card.plug{grid-template-areas:"i c" ". ." "s s" "n n" "l l" ". ." "f f";grid-template-rows:max-content 1fr max-content max-content max-content 1fr max-content}
-  .card.plug .s.big small{font-size:16px;font-weight:600;letter-spacing:0;color:var(--fg-3);margin-left:4px}
+  .card.plug .s.big small{font-size:calc(16px * var(--hc-value-k,1));font-weight:600;letter-spacing:0;color:var(--fg-3);margin-left:4px}
   .card.plug .meta{grid-area:l;font-size:13px;font-weight:500;color:var(--fg-3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .card.plug .meta b{color:var(--fg-2);font-weight:600}
   .card.plug .lbl{grid-area:f}
@@ -477,7 +479,7 @@ const nova = css`
   /* attention list */
   .card.list .s{white-space:normal;display:flex;flex-direction:column;gap:6px;margin-top:10px;overflow:hidden}
   .card.list.calm .s span{white-space:normal;line-height:1.35}
-  .card.list .s span{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--fg-2);white-space:nowrap;min-width:0}
+  .card.list .s span{display:flex;align-items:center;gap:9px;font-size:calc(13px * var(--hc-small-k,1));color:var(--fg-2);white-space:nowrap;min-width:0}
   .card.list .s span img.ico,.card.list .s span ha-icon{width:16px;height:16px;--mdc-icon-size:16px;opacity:.8;flex:none}
   .card.list .s span b{font-weight:600;color:var(--hc-ink);overflow:hidden;text-overflow:ellipsis}
   .card.list .s span em{margin-left:auto;font-style:normal;font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:3px 7px;border-radius:999px;background:var(--hc-fill-5);flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis}
@@ -552,7 +554,7 @@ const nova = css`
   .card.group.lane .glist{gap:3px;margin:4px 0 10px}
   .card.group.lane .gtiles.more{margin-bottom:-4px}   /* the lane gap minus the hidden scrollbar room */
   .card.group.lane .s.big{margin-bottom:10px}
-  .card.group.count .s.big small{font-size:17px;font-weight:600;letter-spacing:0;color:var(--fg-3);margin-left:3px}
+  .card.group.count .s.big small{font-size:calc(17px * var(--hc-value-k,1));font-weight:600;letter-spacing:0;color:var(--fg-3);margin-left:3px}
   .card.group .lbl.track{display:block;overflow:visible}
   .card.group .lbl.track>span{display:block;margin-bottom:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .card.group .lbl.track i{display:block;height:3px;border-radius:999px;background:var(--hc-fill-6);position:relative;overflow:hidden}
@@ -832,7 +834,7 @@ const nova = css`
   .banner.ebar .done{background:var(--hc-accent);color:var(--hc-on-accent);border-color:transparent}
   /* value card: the number where the name sits, the name under it (as on the thermostat card) */
   .card.value .s.big{grid-area:n}
-  .card.value .s.big small{font-size:16px;letter-spacing:0;font-weight:600;color:var(--fg-2);margin-left:3px}
+  .card.value .s.big small{font-size:calc(16px * var(--hc-value-k,1));letter-spacing:0;font-weight:600;color:var(--fg-2);margin-left:3px}
   .card.value .nm{grid-area:s;font-size:13px;font-weight:500;color:var(--fg-3);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .card.value.noname .nm{display:none}
   /* "Kaart toevoegen" popup */
@@ -1033,11 +1035,11 @@ const nova = css`
     .card .i{width:26px;height:26px;margin-left:-2px}
     .card .i img.ico,.card .i ha-icon.own{width:26px;height:26px}
     .card .i ha-icon{--mdc-icon-size:30px;margin:-2px}
-    .card .c{font-size:9px;letter-spacing:1.2px;height:26px}
-    .card .n{font-size:14px}
-    .card .s{font-size:11px;margin-top:2px}
-    .card .s.big{font-size:24px;letter-spacing:-1px}
-    .card .lbl{font-size:9px;letter-spacing:1.4px;height:24px}
+    .card .c{font-size:calc(9px * var(--hc-small-k,1));letter-spacing:1.2px;height:26px}
+    .card .n{font-size:calc(14px * var(--hc-title-k,1))}
+    .card .s{font-size:calc(11px * var(--hc-small-k,1));margin-top:2px}
+    .card .s.big{font-size:calc(24px * var(--hc-value-k,1));letter-spacing:-1px}
+    .card .lbl{font-size:calc(9px * var(--hc-small-k,1));letter-spacing:1.4px;height:24px}
     .card .lbl.steps{gap:3px;overflow:hidden}
     .card .lbl.steps button{height:24px;flex:1 1 0;min-width:0;padding:0 2px;font-size:9px;letter-spacing:0;text-align:center;overflow:hidden}   /* four steps fit next to the slider */
     .card .lbl.cols button{width:20px;height:20px}
@@ -1062,10 +1064,10 @@ const nova = css`
     .card.climate:not(.climate-detail) .lbl{height:auto;align-self:start}
     .card.climate.has-climate-modes{--bt:28px;padding-bottom:calc(var(--modes-height) + var(--cp))}
     .card.climate .ctl.row{bottom:8px}
-    .card.climate .lbl{font-size:9px;letter-spacing:1.4px;text-transform:uppercase;font-weight:600;margin-top:0}
+    .card.climate .lbl{font-size:calc(9px * var(--hc-small-k,1));letter-spacing:1.4px;text-transform:uppercase;font-weight:600;margin-top:0}
     .card.climate .lbl .tg,.card.climate .lbl .tg+.dt,.card.climate .lbl .lng{display:none}
     .card.climate .lbl ha-icon{--mdc-icon-size:12px;margin-right:3px}
-    .card .s.big{font-size:22px}
+    .card .s.big{font-size:calc(22px * var(--hc-value-k,1))}
     .card .seg{padding:2px}
     .card .seg button{height:24px;padding:0 9px;font-size:9px}
     .card.media{
@@ -1090,7 +1092,7 @@ const nova = css`
     .card.appl .ctl.row button{height:30px;padding:0 10px;font-size:10px}
     .card.appl:not(.plug) .lbl{display:none}   /* phones: the stop / power row takes the bottom line */
     .card.list .s{gap:3px;margin-top:4px}
-    .card.list .s span{font-size:11px;gap:6px}
+    .card.list .s span{font-size:calc(11px * var(--hc-small-k,1));gap:6px}
     .card.list .s span em{display:none}
     .card .ua{top:8px;right:8px;width:18px;height:18px}
     .card .ua ha-icon{--mdc-icon-size:13px}
@@ -1148,11 +1150,7 @@ const nova = css`
   ${unsafeCSS(calendarStyles)}
   ${unsafeCSS(cards2Styles)}
   ${unsafeCSS(popup2Styles)}
-  /* unavailable: controls are hidden, so center what is left */
-  .card.unavailable{grid-template-columns:1fr;grid-template-rows:1fr max-content max-content 1fr;grid-template-areas:"." "n" "s" ".";justify-items:center;text-align:center;padding:0 40px}
-  .card.unavailable .i,.card.unavailable .c,.card.unavailable .lbl,.card.unavailable .prog,.card.unavailable hcn-cam-snap{display:none}
-  .card.unavailable .n{margin-bottom:6px}
-  @media (max-width:900px){ .card.unavailable{padding:0 16px} }
+  ${unsafeCSS(napStyles)}
   ${unsafeCSS(skyStyles)}
   ${unsafeCSS(saverStyles)}
   ${unsafeCSS(motionStyles)}

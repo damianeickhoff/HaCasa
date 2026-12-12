@@ -70,20 +70,26 @@ export function timedImage(pc, d = new Date(), env = {}) {
   return (list.filter(x => x.m <= now).at(-1) || list.at(-1)).image;
 }
 
-/** page settings → Background: first the kind, then the photos that kind needs. ph(key, placeholder) is a photo field
- *  on the draft; the look (brightness, blur, crop) and the rest stay in the page panel */
-export function bgEditor(p, pop, d, upd, baseUrl, ph, abs = false) {
-  const mode = bgMode(d), times = d.times || [];
+const timeSelect = (v, on) => html`<input type="time" class="ltime" aria-label=${t("Tijd")} .value=${v || ""} @change=${e => on(e.target.value || undefined)}>`;
+/** the background form: first the kind, then the photos that kind needs. Used for a page (popups.js, with "default" and
+ *  "live" among its kinds) and for the default background (Settings → Pages). d: the draft, upd(patch) changes it,
+ *  pick(cur, fn) opens the photo picker and puts fn(photo) into the draft, setMode(kind), none: how an empty photo is
+ *  called, placeholder: what is shown then, clear: what removing the one photo changes, def: the tile of the default,
+ *  live: the editor for lights and effects, abs: the photo is a background from HaCasa */
+export function bgEditor(p, { d, upd, pick, mode, modes, setMode = k => upd({ bgMode: k }), none, placeholder = "", clear = { image: undefined }, def, live, abs = false }) {
+  const times = d.times || [];
   const setTimes = list => upd({ times: list.length ? list : undefined }), patch = (i, k, v) => setTimes(times.map((x, j) => j === i ? { ...x, [k]: v || undefined } : x));
-  const modes = [["one", t("Eén foto")], ["daynight", t("Dag en nacht")], ["time", t("Per tijdstip")], ["live", t("Licht en effecten")]];
-  const sub = { one: t("altijd dezelfde foto"), daynight: t("twee foto's: overdag en 's nachts, of licht en donker"),
+  const names = { default: t("Standaard"), one: t("Eén foto"), daynight: t("Dag en nacht"), time: t("Per tijdstip"), live: t("Licht en effecten") };
+  const sub = { default: t("volgt de standaardachtergrond uit Instellingen → Pagina's"), one: t("altijd dezelfde foto"), daynight: t("twee foto's: overdag en 's nachts, of licht en donker"),
     time: t("een andere foto per moment van de dag"), live: t("de foto komt tot leven: een tweede foto met de lampen aan en effecten bij apparaten") }[mode];
+  const ph = (k, hint = placeholder, rm = { [k]: undefined }) => photoField(p, d[k], () => upd(rm), hint, () => pick(d[k], id => ({ [k]: id })), none);
   const sun = p.hass?.states["sun.sun"];
   return html`
     <div class="form"><div class="f"><span>${t("Soort achtergrond")}<small>${sub}</small></span>
-      <div class="seg">${modes.map(([k, l]) => { const off = k === "live" && abs && mode !== "live";   // lights and effects need a real photo of the room
-        return html`<button class=${mode === k ? "on" : ""} ?disabled=${off} title=${off ? t("niet bij een achtergrond van HaCasa: kies eerst een eigen foto") : ""} @click=${() => upd({ bgMode: k })}>${l}</button>`; })}</div></div>
-      ${mode === "one" || mode === "live" ? html`<div class="f"><span>${t("Foto")}${mode === "live" && abs ? html`<small>${t("licht en effecten werken niet op een achtergrond van HaCasa; kies een eigen foto van de kamer")}</small>` : nothing}</span>${ph("image")}</div>` : nothing}
+      <div class="seg">${modes.map(k => { const off = k === "live" && abs && mode !== "live";   // lights and effects need a real photo of the room
+        return html`<button class=${mode === k ? "on" : ""} ?disabled=${off} title=${off ? t("niet bij een achtergrond van HaCasa: kies eerst een eigen foto") : ""} @click=${() => { if (k !== mode) setMode(k); }}>${names[k]}</button>`; })}</div></div>
+      ${mode === "default" ? html`<div class="f"><span>${t("Nu te zien")}</span>${def}</div>` : nothing}
+      ${mode === "one" || mode === "live" ? html`<div class="f"><span>${t("Foto")}${mode === "live" && abs ? html`<small>${t("licht en effecten werken niet op een achtergrond van HaCasa; kies een eigen foto van de kamer")}</small>` : nothing}</span>${ph("image", placeholder, mode === "one" ? clear : undefined)}</div>` : nothing}
       ${mode === "daynight" ? (() => { const dk = d.nightBy === "dark", dark = p.isDark;
         return html`<div class="f"><span>${t("Wisselen bij")}<small>${dk ? t("de donkere modus van Classic of van Home Assistant; nu: {now}", { now: dark ? t("donker") : t("licht") })
             : sun ? t("zonsondergang en zonsopkomst, zoals de zon in Home Assistant; nu: {now}", { now: sun.state === "below_horizon" ? t("nacht") : t("dag") }) : t("van 20:00 tot 07:00 (er is geen zon-entiteit)")}</small></span>
@@ -91,13 +97,41 @@ export function bgEditor(p, pop, d, upd, baseUrl, ph, abs = false) {
         <div class="f"><span>${dk ? t("Lichte modus") : t("Overdag")}</span>${ph("image")}</div>
         <div class="f"><span>${dk ? t("Donkere modus") : t("'s Nachts")}</span>${ph("imageNight", dk ? t("leeg = ook in de donkere modus de lichte foto") : t("leeg = ook 's nachts de foto van overdag"))}</div>`; })() : nothing}
     </div>
-    ${mode === "live" && !abs ? liveEditor(p, pop, d, upd, baseUrl) : nothing}
+    ${mode === "live" && !abs && live ? live() : nothing}
     ${mode === "time" ? html`<div class="form lfxed">
       ${times.map((x, i) => html`<div class="ltrow">${timeSelect(x.from, v => patch(i, "from", v))}<button title=${t("Verwijderen")} aria-label=${t("Verwijderen")} @click=${() => setTimes(times.filter((_, j) => j !== i))}><ha-icon icon="mdi:close"></ha-icon></button>
-        ${photoField(p, x.image, v => patch(i, "image", v), "", () => p.openPopup({ type: "photopick", cur: x.image, back: { ...pop, draft: d }, pick: id => p.openPopup({ ...pop, draft: { ...d, times: times.map((y, j) => j === i ? { ...y, image: id } : y) } }) }))}
+        ${photoField(p, x.image, v => patch(i, "image", v), "", () => pick(x.image, id => ({ times: times.map((y, j) => j === i ? { ...y, image: id } : y) })), t("Nog geen foto"))}
         </div>`)}
       <button class="addline" @click=${() => setTimes([...times, { from: ["07:00", "12:00", "18:00", "22:00"][times.length] || "" }])}>${t("+ tijdstip")}</button>
     </div>` : nothing}`;
+}
+/** the photo's brightness in percent (100: as it is) and its blur in px. The words are from before the sliders */
+export const dimOf = v => Number.isFinite(v) ? Math.max(20, Math.min(150, v)) : { light: 118, dark: 78, darker: 58 }[v] || 100;
+export const blurOf = v => Number.isFinite(v) ? Math.max(0, Math.min(40, v)) : { soft: 6, strong: 16 }[v] || 0;
+/** brightness, blur and crop of the photo (crop false: a live landscape, which always fits). base: the default background,
+ *  for a page that follows it: leaving one alone takes the default's. live: the page ("" = the default background) whose
+ *  preview follows a slider while it is dragged (p._bgLive, read by lookOf), "-": none does; the release is the change, one undo step */
+export function bgLookFields(p, d, upd, { base = null, crop = true, live = "-" } = {}) {
+  const slider = (k, of, min, max, unit, label, sub) => {
+    const def = of(base?.[k]), lv = p._bgLive, on = lv && lv.page === live && lv.k === k ? lv.v : null, v = on ?? (d[k] === undefined ? def : of(d[k]));
+    const draw = x => { p._bgLive = x; p.requestUpdate(); p._pv?.requestUpdate(); };
+    const end = () => { if (p._bgLive) draw(null); };
+    return html`<div class="f"><span>${label}${sub ? html`<small>${sub}</small>` : nothing}</span>
+      <span class="bgrng"><input type="range" aria-label=${label} min=${min} max=${max} .value=${String(v)}
+        @input=${e => draw({ page: live, k, v: +e.target.value })}
+        @change=${e => { const x = +e.target.value; end(); upd({ [k]: x === def ? undefined : x }); }} @pointerup=${() => setTimeout(end)} @pointercancel=${end} @blur=${end}><b>${v + unit}</b>
+        <button ?disabled=${d[k] === undefined} title=${t("Terug naar standaard")} aria-label=${t("Terug naar standaard")} @click=${() => upd({ [k]: undefined })}><ha-icon icon="mdi:restore"></ha-icon></button></span></div>`; };
+  return html`${slider("dim", dimOf, 20, 150, "%", t("Helderheid foto"))}
+    ${slider("bgBlur", blurOf, 0, 40, " px", t("Foto vervagen"), t("rustiger achter de kaarten"))}
+    ${crop ? html`<div class="f"><span>${t("Uitsnede")}<small>${t("welk deel van de foto in beeld blijft")}</small></span>
+      <div class="seg">${[...(base ? [["", t("standaard")], ["normal", t("midden")]] : [["", t("midden")]]), ["top", t("boven")], ["bottom", t("onder")]].map(([v, l]) => html`<button class=${(d.bgPos ?? "") === v ? "on" : ""} @click=${() => upd({ bgPos: v || undefined })}>${l}</button>`)}</div></div>` : nothing}`;
+}
+
+/** does a background from HaCasa (abstract.js) move. land: there is a live landscape among them. inherited: what the default background says, for a page that follows it */
+export function bgMoveField(p, d, upd, inherited, land) {
+  const halted = p.config?.perfMode ? t("staat nu stil door de prestatiemodus (Instellingen → Weergave)") : p.config?.noMotion ? t("staat nu stil omdat Animaties uit staan (Instellingen → Weergave)") : "";
+  return html`<label class="f" @click=${labelClick}><span>${t("Bewegende achtergrond")}<small>${halted || (land ? t("wolken, water, regen en dieren; uit = een stilstaand beeld, dat wel het uur en het weer blijft volgen") : t("de kleuren schuiven langzaam door elkaar; uit = een stilstaand beeld"))}</small></span>
+    <input type="checkbox" .checked=${(d.bgMove || inherited) !== "off"} @change=${e => upd({ bgMove: !e.target.checked ? "off" : inherited === "off" ? "on" : undefined })}></label>`;
 }
 
 /** what goes inside the room's .bg: the lit photo and the effects */
@@ -163,6 +197,13 @@ export const liveStyles = `
   .popup .lfxhint{position:absolute;left:12px;bottom:12px;padding:6px 12px;border-radius:999px;background:rgba(0,0,0,.65);color:var(--hc-ink);font-size:12px;line-height:1.3}
   .popup .lfxrow{display:grid;grid-template-columns:22px minmax(0,1.4fr) minmax(140px,1fr) max-content 36px;gap:8px;align-items:center}
   .popup .lfxed .addline{align-self:flex-start;border:0;border-radius:var(--r-sm);background:rgba(var(--hc-ink-rgb),.14);color:var(--hc-ink);font:inherit;font-size:12px;font-weight:700;padding:9px 12px;cursor:pointer}
+  .bgdef .lfxed{padding-bottom:6px}
+  .popup .form .bgrng{display:flex;align-items:center;gap:10px;min-width:0}
+  .popup .form .bgrng input[type=range]{flex:1;min-width:0;width:auto;margin:0;padding:0;border-radius:999px;background:var(--hc-track-on);touch-action:pan-y}
+  .popup .form .bgrng b{flex:none;min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
+  .popup .form .bgrng button{flex:none;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:none;color:var(--hc-ink-2);display:grid;place-items:center;cursor:pointer}
+  .popup .form .bgrng button:disabled{visibility:hidden}
+  .popup .form .bgrng ha-icon{--mdc-icon-size:17px;width:17px;height:17px}
   .popup .ltrow{display:grid;grid-template-columns:minmax(0,1fr) 36px;gap:8px;align-items:center}
   .popup .ltrow+.ltrow{padding-top:12px;border-top:1px solid var(--sep,rgba(127,127,127,.2))}
   .popup .ltrow .phf{grid-column:1 / -1}

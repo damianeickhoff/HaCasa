@@ -8,6 +8,9 @@
 ??? question "The sidebar icon is empty"
     `sidebar_icon: hacasa:logo` needs the file loaded at startup: add it under `frontend: extra_module_url` (see [Installation](installation.md#2a-sidebar-panel)) and restart. Or use an `mdi:` icon instead.
 
+??? question "My icon pack isn't in the icon picker, or its icons stay empty"
+    A pack that is only a dashboard resource isn't loaded until you open a regular dashboard. Add its file under `frontend: extra_module_url` and restart (see [Icons](card-settings.md#icons)). Some packs don't share a list of their icons; you can't browse those, but typing the name of an icon in the field works.
+
 ??? question "Custom element doesn't exist: hacasa-nova-card"
     The dashboard resource is missing. The Marketplace (or HACS) adds it automatically in storage-mode dashboards; otherwise add `/local/community/HaCasa/hacasa-nova.js` as a *JavaScript module* under **Settings → Dashboards → ⋮ → Resources**, then reload.
 

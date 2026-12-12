@@ -104,11 +104,8 @@ export const classicStyles = `
 
   /* ===== built-in backgrounds (abstract.js): a lighter scrim; on a light one the text on the page turns dark ===== */
   .bg.abs::after{opacity:.45}
-  /* they move: the same colours turned around on top, drifting and breathing, so the blobs slowly change places */
-  .bg.abs{overflow:hidden}
-  .bg.abs::before{content:"";position:absolute;inset:-25%;background:var(--bg) center center / cover no-repeat;opacity:.5;animation:absdrift 26s ease-in-out infinite alternate;will-change:transform,opacity}
-  @keyframes absdrift{0%{transform:rotate(180deg) translate(7%,5%) scale(1.05);opacity:.25}50%{opacity:.7}100%{transform:rotate(205deg) translate(-6%,-4%) scale(1.22);opacity:.45}}
-  :host(.still) .bg.abs::before,:host(.calm) .bg.abs::before{animation:none}
+  /* they move by themselves (<hcn-abs> in abstract.js), so no slow zoom like a photo; with that switched off they stand still */
+  .bg.abs{overflow:hidden;animation:fadeIn .5s ease-out both}
   :host(.classic.lightbg) .bg::after{display:none}
   :host(.classic.lightbg){--hc-ink-rgb:22,23,26;--hc-ink-inverse-rgb:255,255,255;--icof:brightness(.1);${INK}}
   :host(.classic.lightbg) .title h1{text-shadow:none}

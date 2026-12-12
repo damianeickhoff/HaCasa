@@ -469,7 +469,7 @@ export const pageStyles = `
   .sec h3 b{font-weight:600;letter-spacing:0;text-transform:none;opacity:.7}
   .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:var(--card-gap)}
   .cgrid .card{width:auto;height:150px}
-  .cgrid .card.kpi .s{font-size:30px;font-weight:700;letter-spacing:-1px;opacity:1;margin-top:2px}
+  .cgrid .card.kpi .s{font-size:calc(30px * var(--hc-value-k,1));font-weight:700;letter-spacing:-1px;opacity:1;margin-top:2px}
   .cgrid .card.cam{height:200px}
   .cgrid .card.secoff,.srow.secoff{opacity:.35}
   .secpick{display:flex;align-items:center;gap:12px;margin-top:18px;padding:12px 18px;border-radius:var(--r);background:var(--hc-accent);color:var(--hc-on-accent);font-size:14px;font-weight:600}
@@ -553,9 +553,9 @@ export const pageStyles = `
     .sec{margin-top:20px}
     .cgrid{grid-template-columns:1fr 1fr;gap:6px}
     .cgrid .card{height:120px}
-    .cgrid .card .n{font-size:14px}
-    .cgrid .card .s{font-size:12px}
-    .cgrid .card.kpi .s{font-size:22px}
+    .cgrid .card .n{font-size:calc(14px * var(--hc-title-k,1))}
+    .cgrid .card .s{font-size:calc(12px * var(--hc-small-k,1))}
+    .cgrid .card.kpi .s{font-size:calc(22px * var(--hc-value-k,1))}
     .cgrid .card.cam{grid-column:1/-1;height:180px}
   }
   .page{position:absolute;inset:calc(142px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) 0 0 0;overflow:auto;padding:16px var(--pad) 60px;scrollbar-width:thin;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 16px);mask-image:linear-gradient(to bottom,transparent 0,#000 16px)}
@@ -631,7 +631,7 @@ export const pageStyles = `
   .sec h3 b{font-weight:600;letter-spacing:0;text-transform:none;opacity:.7}
   .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:var(--card-gap)}
   .cgrid .card{width:auto;height:150px}
-  .cgrid .card.kpi .s{font-size:30px;font-weight:700;letter-spacing:-1px;opacity:1;margin-top:2px}
+  .cgrid .card.kpi .s{font-size:calc(30px * var(--hc-value-k,1));font-weight:700;letter-spacing:-1px;opacity:1;margin-top:2px}
   .cgrid .card.cam{height:200px}
   .cgrid .card.secoff,.srow.secoff{opacity:.35}
   .secpick{display:flex;align-items:center;gap:12px;margin-top:18px;padding:12px 18px;border-radius:var(--r);background:var(--hc-accent);color:var(--hc-on-accent);font-size:14px;font-weight:600}
@@ -715,9 +715,9 @@ export const pageStyles = `
     .sec{margin-top:20px}
     .cgrid{grid-template-columns:1fr 1fr;gap:6px}
     .cgrid .card{height:120px}
-    .cgrid .card .n{font-size:14px}
-    .cgrid .card .s{font-size:12px}
-    .cgrid .card.kpi .s{font-size:22px}
+    .cgrid .card .n{font-size:calc(14px * var(--hc-title-k,1))}
+    .cgrid .card .s{font-size:calc(12px * var(--hc-small-k,1))}
+    .cgrid .card.kpi .s{font-size:calc(22px * var(--hc-value-k,1))}
     .cgrid .card.cam{grid-column:1/-1;height:180px}
   }
 `;

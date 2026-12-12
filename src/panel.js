@@ -4,14 +4,15 @@ import { ACTION_CARD_PREFIX } from "./action-card.js";
 import { loadCalendarColors } from "./calendar.js";
 import { blurredBg } from "./perf.js";
 import { applyParts } from "./parts.js";
-import { applyTheme } from "./themes.js";
+import { applyTheme, themeTokens } from "./themes.js";
 import { t, locale, setLang, setTimeFormat, pickLang, inText, timeOpts, hourLabel } from "./i18n.js";
 import { setPlugTimer } from "./plugtimer.js";
 import { LitElement, html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { keyed } from "lit/directives/keyed.js";
 import { styles } from "./styles.js";
-import { liveLayer, timedImage } from "./livephoto.js";
+import { liveLayer, dimOf, blurOf } from "./livephoto.js";
+import { ROOM_PHOTO, HOME_PHOTO, homeOwn, bgList, lookOf } from "./pagebg.js";
 import { situationOf, orderBySituation, nightShown, nightAlert } from "./situation.js";
 import { warningItem } from "./weather-info.js";
 import { buildRooms, buildHome, name } from "./model.js";
@@ -39,6 +40,7 @@ import { wxIcon, wxDefs, sky } from "./sky.js";
 import { attentionTimed } from "./attention.js";
 import { renderPills, pillTemplates } from "./pills.js";
 import { iconPicker } from "./iconpicker.js";
+import { loadIconPacks } from "./iconpacks.js";
 import { quickRow, watchTriggers, presetCard, selfUpdate } from "./features.js";
 import { searchBar, openFor } from "./search.js";
 import { graphCard } from "./graph.js";
@@ -49,7 +51,8 @@ import { setViewport, vpW, vpH, vpPhone } from "./util.js";
 import { VERSION, BASE, TAG, icon, slug, isOn, unavailable, isDown, comfort, humidityText, greeting, clock, relTime, navigate, num, sinceText } from "./util.js";
 import { ghost, tw, afterRender, setMotion } from "./motion.js";
 import { imageSrc } from "./photopick.js";
-import { abstractTone } from "./abstract.js";
+import { abstractTone, abstractLayer } from "./abstract.js";
+import { isLand } from "./saver-land.js";
 import { setWxStyle, wxStyleOf } from "./sky.js";
 import { offerUpdate } from "./updatepop.js";
 import { renderStudio, syncPreview, dropPreview, studioOn, studioKey } from "./studio.js";
@@ -75,7 +78,7 @@ const BUILD = Math.floor(Date.now() / 3600000).toString(36);   // changes every 
 import FONT_FACES from "hcn:font";   // Hanken Grotesk, bundled (#145)
 const SYSTEM_FONT = "system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif";
 const ACTIVE_HOLD = 4000;   // ms the card order stays put after a touch on the strip (activeCards)
-const DEFAULT_CONFIG = { rooms: "auto", roomImage: "/local/images/rooms/{slug}.jpg", homeImage: "/local/images/rooms/home.jpg", home: {}, more: [] };   // no room cap by default (#146); Settings → Kamers can set one
+const DEFAULT_CONFIG = { rooms: "auto", roomImage: ROOM_PHOTO, homeImage: HOME_PHOTO, home: {}, more: [] };   // no room cap by default (#146); Settings → Kamers can set one
 
 class HacasaNova extends LitElement {
   static styles = styles;
@@ -374,7 +377,8 @@ class HacasaNova extends LitElement {
    *  Rebuilt when the photo or the panel size changes; until it is ready (or if the browser cannot make it) the live
    *  blur stays. */
   _perf() {
-    const bg = this.config.perfMode ? this.renderRoot.querySelector(".bg:not(.out)") : null;
+    // not in the settings' preview: it is scaled, and a fixed background does not work inside a scaled box, so it keeps the live blur
+    const bg = this.config.perfMode && !this.preview ? this.renderRoot.querySelector(".bg:not(.out)") : null;
     if (!bg) { this._perfKey = null; this.classList.remove("perf"); return; }
     // the bitmap is anchored to the screen (fixed attachment): it only needs to know where the photo is on screen
     const r = bg.getBoundingClientRect(), at = `${Math.round(r.left)}px ${Math.round(r.top)}px`, size = `${Math.round(r.width)}px ${Math.round(r.height)}px`;
@@ -427,7 +431,9 @@ class HacasaNova extends LitElement {
     this.popup = pop;
   }
   /** open the icon picker over everything; `set` gets the chosen "mdi:…" (or undefined for no icon) */
-  pickIcon(cur, set, ph) { this.iconPick = { cur, set, ph, q: "" }; this.updateComplete.then(() => this.shadowRoot?.querySelector(".ipick input")?.focus()); }
+  pickIcon(cur, set, ph) { this.iconPick = { cur, set, ph, q: "", src: /^(?!mdi:|hacasa:)([^:]+):/.exec(cur || "")?.[1] || "" };   // an icon from an installed pack: start in that pack
+    loadIconPacks(() => { if (this.iconPick) this.iconPick = { ...this.iconPick }; });   // a new object, so the editor's preview redraws too
+    this.updateComplete.then(() => this.shadowRoot?.querySelector(".ipick input")?.focus()); }
   /** navigate inside the panel: hash in card mode, history otherwise */
   nav(path) { if (this.hashMode) location.hash = "#" + (path || "/"); else navigate(path); }
   go(room) { this.drawer = false; this.nav(`${this.basePath()}/${room ? encodeURIComponent(room.slug) : ""}`); this.scrollStrip(0); }
@@ -484,7 +490,6 @@ class HacasaNova extends LitElement {
     await this.saveUser({ presets: all }); this.popup = { type: "presets", roomId: r.id, manage: true };
   }
   visible(list) { return list.filter(e => !isHidden(this, e.id)); }
-  get homeImage() { return this.config.pages?.home?.image || this.config.homeImage || ""; }
   /* ---------- per-page config: title, image, card order/visibility, ticker lines ---------- */
   pageCfg(key) { return this.config.pages?.[key] || {}; }
   /** cards in the configured order: keys listed in `order` first, the rest in their default position */
@@ -593,11 +598,12 @@ class HacasaNova extends LitElement {
     this.popup = a ? { type: "appliance", a, form: true } : key.startsWith("switch.") ? { type: "switch", e: { id: key, state: this.hass.states[key] }, form: true } : null;
   }
   /** every card a page can show (before hiding/ordering), for the page popup */
-  pageCards(key) { return key === "home" ? homeCards(this, this.home) : this.roomCards(this.rooms.find(r => r.id === key)); }
-  async savePage(key, cfg) {
+  pageCards(key, down) { return key === "home" ? homeCards(this, this.home) : this.roomCards(this.rooms.find(r => r.id === key), false, down); }
+  /** bg: the background is saved along (the page settings), or everything is reset: the start page's photo from the wizard then moves into its page settings */
+  async savePage(key, cfg, bg = !cfg) {
     const pages = { ...(this.userConfig?.pages || {}) };
     if (cfg && (cfg.headerSensors !== undefined || Object.keys(cfg).some(k => cfg[k] !== undefined && !(Array.isArray(cfg[k]) && !cfg[k].length) && !(typeof cfg[k] === "object" && !Array.isArray(cfg[k]) && cfg[k] && !Object.keys(cfg[k]).length)))) pages[key] = cfg; else delete pages[key];
-    await this.saveUser({ pages }); if (this.draft) this.draft = { ...this.draft, pages: this.config.pages }; this.popup = null;
+    await this.saveUser({ pages, ...(bg && key === "home" && homeOwn(this.config) ? { homeImage: HOME_PHOTO } : {}) }); if (this.draft) this.draft = { ...this.draft, pages: this.config.pages }; this.popup = null;
   }
   basePath() { if (this.hashMode) return ""; return "/" + (this.route?.prefix || this.panel?.url_path || location.pathname.split("/")[1]).replace(/^\/+|\/+$/g, ""); }
   stripDragged() { return this._drag > 6; }
@@ -642,29 +648,32 @@ class HacasaNova extends LitElement {
   /** dark mode for a "day and night" background that follows it: Classic's colour mode, otherwise Home Assistant's */
   get isDark() { return this.classList.contains("classic") ? this.classList.contains("cdark") : this.classList.contains("nlight") ? false : this.config?.themeMode === "dark" || this.config?.themeMode === "sun" || !!this.hass?.themes?.darkMode; }   // "sun" at night: nlight is off, so dark
   get bgEnv() { return { night: this.isNight, dark: this.isDark }; }
-  bgRaw(room) { const timed = timedImage(this.pageCfg(room ? room.id : "home"), undefined, this.bgEnv); return timed || (room ? (room.images || [room.image])[0] : this.homeImage) || ""; }
-  bgUrl(room) {
-    // no cache-bust for an area picture from HA: a new upload gets a new image id, so its address never shows a stale photo
-    // and the (full size) original is not downloaded again every hour
-    const ver = u => u.includes("?") || u.startsWith("/api/image/serve/") || /^(blob|data):/.test(u) ? u : u + "?v=" + BUILD;
-    const timed = timedImage(this.pageCfg(room ? room.id : "home"), undefined, this.bgEnv);   // "per time of day" photos (page settings → Background)
-    const base = (timed ? [timed] : room ? room.images || [room.image] : [this.homeImage]).map(u => imageSrc(this, u));   // a photo picked from the media folder: its signed address
-    const all = base.filter(Boolean).flatMap(u => {
+  /** no cache-bust for an area picture from HA: a new upload gets a new image id, so its address never shows a stale photo
+   *  and the (full size) original is not downloaded again every hour */
+  bgVer(u) { return !u || u.includes("?") || u.startsWith("/api/image/serve/") || /^(blob|data):/.test(u) ? u : u + "?v=" + BUILD; }
+  /** the first of these backgrounds (as stored) that loads, trying .jpg/.jpeg/.png/.webp for each: { raw (as stored), url } */
+  pickBg(list) {
+    const all = [];
+    for (const raw of list) {
+      const u = imageSrc(this, raw);   // a photo picked from the media folder: its signed address
+      if (!u) { if (!all.length) return { raw, url: "" }; continue; }   // not signed yet: nothing, rather than the next one for a moment
       const m = u.match(/^(.*)\.(jpe?g|png|webp)$/i);
-      return m ? [u, ...["jpg", "jpeg", "png", "webp"].filter(x => x !== m[2].toLowerCase()).map(x => `${m[1]}.${x}`)] : [u];
-    }).map(ver);
-    return all.find(u => this.bgOk(u)) || all[0] || "";
+      for (const x of m ? [u, ...["jpg", "jpeg", "png", "webp"].filter(e => e !== m[2].toLowerCase()).map(e => `${m[1]}.${e}`)] : [u]) all.push({ raw, url: this.bgVer(x) });
+    }
+    return all.find(x => this.bgOk(x.url)) || all[0] || { raw: "", url: "" };
   }
+  bgRaw(room) { return this.pickBg(bgList(this, room)).raw; }
+  bgUrl(room) { return this.pickBg(bgList(this, room)).url; }
   /** bound attribute values are set verbatim, so real quotes (no HTML entity) */
   /** a page's own look of its photo: brighter or darker, blurred, which part stays in view (page settings → Background) */
-  /** the weather over the page photo, when it's on (Settings → Appearance, or per page); still in performance mode */
+  /** the weather over the page photo, when it's on (Settings → Appearance, or per page); still in performance mode. A live landscape has its own */
   pageWeather(key) {
     const own = this.pageCfg(key)?.weather, on = own ? own === "on" : !!this.config.pageWeather, w = this.home?.weather;
-    return on && w?.state ? html`<div class="pwx">${sky(this, w.state, "page", !!this.config.perfMode)}</div>` : nothing;
+    return on && w?.state && !isLand(this.bgRaw(key === "home" ? null : this.rooms?.find(r => r.id === key))) ? html`<div class="pwx">${sky(this, w.state, "page", !!this.config.perfMode)}</div>` : nothing;
   }
   bgLook(key) {
-    const pc = this.pageCfg(key) || {}, b = { light: 1.18, dark: .78, darker: .58 }[pc.dim] || 1, bl = { soft: 6, strong: 16 }[pc.bgBlur] || 0;
-    return (b !== 1 || bl ? `;--bgf:brightness(${b})${bl ? ` blur(${bl}px)` : ""}` : "") + (bl ? `;--bgin:-${bl * 2}px` : "") + (pc.bgPos ? `;--bgpos:center ${pc.bgPos}` : "");
+    const pc = lookOf(this, key), b = dimOf(pc.dim) / 100, bl = blurOf(pc.bgBlur);
+    return (b !== 1 || bl ? `;--bgf:brightness(${b})${bl ? ` blur(${bl}px)` : ""}` : "") + (bl ? `;--bgin:-${bl * 2}px` : "") + (["top", "bottom"].includes(pc.bgPos) ? `;--bgpos:center ${pc.bgPos}` : "");
   }
   bgStyle(url, seed) { if (this.bgOk(url)) return `--bg:url("${url}")`; let h = 0; for (const ch of seed || "home") h = (h * 31 + ch.charCodeAt(0)) % 360; return `--hue:${h}`; }
   scrollStrip(x) { const s = this.renderRoot.querySelector(".strip"); if (s) s.scrollLeft = x; }
@@ -757,6 +766,7 @@ class HacasaNova extends LitElement {
       title) and between .8 and 1.5. Phones and the dashboard card keep the CSS value. */
   cardScale() {
     if (this.classList.contains("in-card") || vpW() <= 900) return null;
+    const k = themeTokens(((this.settings && this.draft) || this.config)?.themeCss)["--hc-card-scale"], ts = Math.min(1.2, Math.max(.8, parseFloat(k) || 1));   // a theme's card size (one row; two rows fill the screen as it is)
     const pad = .08 * vpW(), inner = (this._hostW || vpW()) - 2 * pad, uW = (inner - 4 * 6) / 5 / 320;
     const MIN = .9, cl = v => Math.min(1.5, Math.max(MIN, v));   // everything in a card scales with it (zoom), so not smaller than 90%
     // two rows always run exactly from the title to the end of the weather block: the largest card that still fits the
@@ -765,7 +775,7 @@ class HacasaNova extends LitElement {
     const fill = c => (inner - (c - 1) * 6) / c / 320, cap = Math.min(1.5, (vpH() - 480) / 412);
     let cols = Math.max(1, Math.ceil((inner + 6) / (320 * cap + 6) - 1e-6));
     if (cols > 1 && fill(cols) < MIN) cols--;
-    return { inner, u1: cl(Math.min(uW, .12 * vpH() / 100)), u2: fill(cols), cols };
+    return { inner, u1: cl(Math.min(uW, .12 * vpH() / 100)) * ts, u2: fill(cols), cols };
   }
   /** cards that fit side by side in the width between the margins at scale u */
   cardsFit(inner, u) { return Math.max(1, Math.floor((inner + 6) / (320 * u + 6) + 1e-6)); }
@@ -908,7 +918,7 @@ class HacasaNova extends LitElement {
     const phone = vpPhone();
     return html`${wxDefs}
       ${this._bgOuts || nothing}
-      ${!ready ? nothing : keyed(bgKey, isPage && !bg ? html`<div class=${PAGE_BG.includes(this.page) ? `bg plain pk pk-${this.page}` : "bg plain"}></div>` : html`<div class=${classMap({ bg: true, abs: !!this._bgTone, grad: !this.bgOk(bg), [lib?.bgClass || "x"]: !!lib?.bgClass })} style=${this.bgStyle(bg, room?.slug) + (this.bgOk(bg) ? this.bgLook(room ? room.id : "home") : "")}>${!isPage && this.bgOk(bg) ? liveLayer(this, room, bg) : nothing}</div>`)}
+      ${!ready ? nothing : keyed(bgKey, isPage && !bg ? html`<div class=${PAGE_BG.includes(this.page) ? `bg plain pk pk-${this.page}` : "bg plain"}></div>` : html`<div class=${classMap({ bg: true, abs: !!this._bgTone, land: isLand(raw), grad: !this.bgOk(bg), [lib?.bgClass || "x"]: !!lib?.bgClass })} style=${this.bgStyle(bg, room?.slug) + (this.bgOk(bg) ? this.bgLook(room ? room.id : "home") : "")}>${!isPage && this.bgOk(bg) ? html`${abstractLayer(this, raw, lookOf(this, room ? room.id : "home"))}${liveLayer(this, room, bg)}` : nothing}</div>`)}
       ${!isPage && ready ? this.pageWeather(room ? room.id : "home") : nothing}
       <nav class=${classMap({ nav: true, open: this.drawer, srch: !!this.searchOpen, topnav: this.config.phoneNav === "top" })} style=${"--side:" + sideRoom(this) + "px"}>
         <a class="logo" @click=${() => this.go(null)}><span class="mark"><img class="ico logo" src=${icon("hacasa")} alt="HaCasa"></span>${brandTitle(this.config.title || t("Thuis") + ".")}</a>
@@ -1118,15 +1128,22 @@ class HacasaNova extends LitElement {
 
   /** every card of a room as { key, label, tpl } (key = entity/device id or a fixed name) */
   /** a room shows its lights, plugs (switches, power strips, plugs with a meter) and motion sensors by itself, as long as they work;
-      everything else in the area comes through Add card (pages[room].add) and leaves with the bin. Groups, graphs and templates made for the room stay. */
-  roomCards(r, all = false) {
+      everything else in the area comes through Add card (pages[room].add) and leaves with the bin. Groups, graphs and templates made for the room stay.
+      down: also the ones that are unavailable (page settings → Cards, pages[room].showDown) */
+  roomCards(r, all = false, down = !!this.pageCfg(r.id).showDown) {
     const list = this.roomAllCards(r);
     if (all) return list;
-    const e = r.ents, pc = this.pageCfg(r.id), added = new Set([...(pc.add || []), ...(pc.keep || [])]), ok = x => !isDown(x);
+    const e = r.ents, pc = this.pageCfg(r.id), added = new Set([...(pc.add || []), ...(pc.keep || [])]), ok = x => down || !isDown(x);
     const def = new Set([...e.lights.filter(ok), ...e.switches.filter(ok), ...e.covers.filter(ok), ...e.motion.filter(ok)].map(x => x.id));   // covers too: shutters are as everyday as lights
     for (const st of e.strips) if (st.switches.some(ok)) def.add(st.id);
-    for (const a of e.appliances) if (a.power && (!a.op || a.wd) && !isDown(a.power)) def.add(a.id);   // a WashData device shows like the plug it watches
+    for (const a of e.appliances) if (a.power && (!a.op || a.wd) && ok(a.power)) def.add(a.id);   // a WashData device shows like the plug it watches
     return list.filter(x => def.has(x.key) || added.has(x.key) || (x.alias || []).some(k => added.has(k)) || x.key.startsWith("group:") || x.key.startsWith("graph:") || x.key.startsWith("tpl") || (x.key.includes(".") && e.all.some(y => y.id === x.key && y.added)));
+  }
+  /** how many devices this room leaves out because they are unavailable; cards hidden by hand don't count */
+  downCount(r) {
+    if (this.pageCfg(r.id).showDown) return 0;
+    const up = new Set(this.roomCards(r, false, false).map(c => c.key));
+    return this.applyPage(r.id, this.roomCards(r, false, true)).filter(c => !up.has(c.key)).length;
   }
   roomAllCards(r) {
     const e = r.ents, v = l => this.visible(l), nm = x => label(this, x), dn = x => cardCfg(this, x.id).name || deviceName(this.hass, x.device);
@@ -1198,11 +1215,12 @@ class HacasaNova extends LitElement {
       const last = mot.map(x => x.state).sort((a, b) => new Date(b.last_changed) - new Date(a.last_changed))[0], on = mot.filter(x => !bs || bs.includes(x.id)).some(x => isOn(x.state));
       if (last) items.push({ k: "motion", icon: "mdi:motion-sensor", title: t("Beweging"), text: on ? t("Nu") : relTime(last.last_changed) }); }
     const editing = this.editing(r.id), cards = editing ? editStrip(this, r.id) : this.stripKeys(r.id, this.activeCards(r.id, this.tempCards(this.applyPage(r.id, this.roomCards(r)), r), r));
+    const down = cards.length ? 0 : this.downCount(r);
     return html`
       ${this.renderTitle(r.temp, r.name, "", this.tickerOn(r.id, items), this.renderPills(null, r.id), r.id, nothing, r.hum, r.headerSensors)}
       ${editing ? editTools(this, r.id) : nothing}
       <div class="strip" @pointerdown=${this._stripDown} @click=${e => this._stripClick(e, r.id)} @wheel=${this._stripWheel} @scroll=${this._stripScroll}>${this.stripRows(cards, r.id)}</div>${this.stripFades()}
-      ${!cards.length ? html`<div class="empty">${t("Geen apparaten in deze ruimte.")}</div>` : nothing}
+      ${!cards.length ? html`<div class="empty">${t("Geen apparaten in deze ruimte.")}${down ? " " + (down === 1 ? t("1 is onbereikbaar.") : t("{n} zijn onbereikbaar.", { n: down })) : nothing}</div>` : nothing}
       ${editing ? editBar(this, r.id) : nothing}
       <div class=${classMap({ banner: true, show: r.motionOn && !editing })}><img class="ico" src=${icon("motion")} alt="">${t("Beweging in de {room}", { room: inText(r.name) })}</div>`;
   }

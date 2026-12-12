@@ -7,6 +7,9 @@ import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { t } from "./i18n.js";
 import { photoNode, photoThumb, photoDrop, photoName } from "./integrations/photolib.js";
+import { slug, roomSlug } from "./util.js";
+import { ROOM_PHOTO, HOME_PHOTO } from "./pagebg.js";
+import { SCENES, LOOKS, isLand, landId, landKind } from "./saver-land.js";
 import { ABSTRACTS, GRADIENTS, isAbstract, abstractUrl, abstractThumb, abstractName } from "./abstract.js";
 
 const ROOT = "media-source://media_source", LOCAL = ROOT + "/local/.", KEY = "hacasa:photoDir", REFRESH = 12 * 3600e3;
@@ -36,31 +39,53 @@ export function mediaUrl(p, id) {
 export const imageSrc = (p, v) => isMedia(v) ? mediaUrl(p, v) : isAbstract(v) ? abstractUrl(p, v) : v || "";
 
 /** a photo setting: a tile with the picture (tap to change), its name and where it comes from. placeholder: what shows
- *  when nothing is picked (the default photo). A path or URL is typed in the picker */
-export function photoField(p, value, set, placeholder, open) {
+ *  when nothing is picked (the default photo), none: what that is called. A path or URL is typed in the picker */
+export function photoField(p, value, set, placeholder, open, none = t("Standaard")) {
   const abs = isAbstract(value), med = isMedia(value);
   const src = abs ? abstractThumb(value) : med ? mediaUrl(p, value) : value && !value.includes("{") ? value : "";
-  const name = abs ? abstractName(value) : med ? photoName(decodeURIComponent(value.split("/").pop() || "")) : value ? photoName(value.split("/").pop() || value) : t("Standaard");
-  const from = abs ? t("achtergrond van HaCasa") : med ? t("uit Mijn media") : value ? value : placeholder ? placeholder : t("nog niets gekozen");
+  const name = abs ? abstractName(value) : med ? photoName(decodeURIComponent(value.split("/").pop() || "")) : value ? photoName(value.split("/").pop() || value) : none;
+  const from = isLand(value) ? t("levend landschap") + " · " + landKind(value) : abs ? t("achtergrond van HaCasa") : med ? t("uit Mijn media") : value ? value : placeholder ? placeholder : t("nog niets gekozen");
   return html`<div class=${classMap({ phf: true, none: !value })}>
-    <button class="pht" title=${t("Kiezen")} @click=${open} style=${src ? `background-image:url("${src}")` : ""}>${src ? nothing : html`<ha-icon icon="mdi:image-plus-outline"></ha-icon>`}</button>
+    <button class="pht" title=${t("Kiezen")} @click=${open} style=${src ? `background:url("${src}") center / cover no-repeat` : ""}>${src ? nothing : html`<ha-icon icon="mdi:image-plus-outline"></ha-icon>`}</button>
     <span class="phm"><b>${name}</b><small title=${from}>${from}</small></span>
     ${value ? html`<button class="phx" title=${t("Foto weghalen")} aria-label=${t("Foto weghalen")} @click=${() => set(undefined)}><ha-icon icon="mdi:close"></ha-icon></button>` : nothing}
     <button class="phpick" @click=${open}>${value ? t("Wijzigen") : t("Kiezen")}</button></div>`;
 }
 
-/** photos the pages already use from a path (/local/… = /config/www, or a URL): Home Assistant can't list that folder for the
- *  browser, so the picker gathers them from the rooms (their photo pattern, each extension), the home photo and every page
- *  setting that holds a path; only the ones that load are shown */
-const IMG = /\.(jpe?g|png|webp|gif|avif)(\?.*)?$/i;
-function usedPhotos(p) {
-  const out = new Set(), add = u => { if (typeof u === "string" && !isMedia(u) && !isAbstract(u) && !u.includes("{") && (u.startsWith("/") || /^https?:/.test(u)) && IMG.test(u)) out.add(u.split("?")[0]); };
-  const variants = u => { const m = typeof u === "string" && u.match(/^(.*)\.(jpe?g|png|webp)$/i); return m ? [u, ...["jpg", "jpeg", "png", "webp"].filter(x => x !== m[2].toLowerCase()).map(x => `${m[1]}.${x}`)] : [u]; };
-  for (const r of p.rooms || []) for (const u of (r.images || [r.image]).filter(Boolean)) { const ok = variants(u).find(v => p.bgOk(v)); if (ok) add(ok); }
-  for (const u of variants(p.homeImage)) if (p.bgOk(u)) { add(u); break; }
-  const walk = v => { if (typeof v === "string") add(v); else if (v && typeof v === "object") Object.values(v).forEach(walk); };
-  walk(p.config?.pages); walk(p.config?.home?.image);
-  return [...out].filter(u => p.bgOk(u)).sort((a, b) => a.localeCompare(b));
+/** the same tile, only to show: the background that is there now ({ raw, url } from panel.pickBg) and where it comes from */
+export function bgTile(p, { raw, url }, from) {
+  const abs = isAbstract(raw), ok = abs || p.bgOk(url);
+  const name = abs ? abstractName(raw) : !ok ? t("Kleurverloop") : raw.startsWith("/api/image/") ? t("Foto") : photoName(decodeURIComponent(raw.split("/").pop() || raw));
+  return html`<div class="phf"><span class="pht" style=${ok && url ? `background-image:url("${abs ? abstractThumb(raw) : url}")` : ""}></span><span class="phm"><b>${name}</b><small>${from}</small></span></div>`;
+}
+
+/** the room photos the picker can show. Home Assistant can't list /config/www for the browser, so each is looked up by name:
+ *  /local/images/rooms/ with the name of every area (or its id) and the folder set as default, home.jpg, the pictures set on
+ *  the areas in Home Assistant, and every path the settings already use. Only the ones that load are shown, whatever
+ *  the pages use right now */
+const IMG = /\.(jpe?g|png|webp|gif|avif)(\?.*)?$/i, FOUND = new Map();
+/** the first of these paths that exists: undefined while looking, null when none does (asked again after 10 minutes) */
+function exists(p, key, urls) {
+  const f = FOUND.get(key); if (f && (f.url !== null || Date.now() - f.at < 10 * 60e3)) return f.url;
+  const at = Date.now(), done = url => { FOUND.set(key, { url, at: Date.now() }); p.requestUpdate(); };
+  FOUND.set(key, { url: undefined, at });
+  const next = i => { if (i >= urls.length) return done(null); const im = new Image(); im.onload = () => done(urls[i]); im.onerror = () => next(i + 1); im.src = p.bgVer(urls[i]); };
+  next(0); return undefined;
+}
+const variants = u => { const m = u.match(/^(.*)\.(jpe?g|png|webp)$/i); return m ? [u, ...["jpg", "jpeg", "png", "webp"].filter(x => x !== m[2].toLowerCase()).map(x => `${m[1]}.${x}`)] : [u]; };
+function roomPhotos(p) {
+  const out = new Map(); let busy = false;
+  const look = (urls, name) => { const u = exists(p, urls.join("|"), urls); if (u === undefined) busy = true; else if (u && !out.has(u)) out.set(u, name || photoName(u.split("?")[0].split("/").pop())); };
+  const own = p.config?.roomImage, pats = [...new Set([own && own.includes("{slug}") ? own : null, ROOM_PHOTO].filter(Boolean))];
+  look([...pats.map(x => x.replace("{slug}", "home")), HOME_PHOTO].flatMap(variants), t("Startpagina"));
+  for (const a of Object.values(p.hass?.areas || {}).sort((x, y) => x.name.localeCompare(y.name))) {
+    const names = [...new Set([roomSlug(a.name, a.area_id), slug(a.area_id)])];
+    look([...new Set(pats.flatMap(x => names.flatMap(n => variants(x.replace("{slug}", n)))))], a.name);
+    if (a.picture) look([a.picture.replace(/^(\/api\/image\/serve\/[^/]+\/)\d+x\d+$/, "$1original")], a.name);
+  }
+  const walk = v => { if (typeof v === "string") { if (!isMedia(v) && !isAbstract(v) && !v.includes("{") && (v.startsWith("/") || /^https?:/.test(v)) && IMG.test(v) && !out.has(v)) look([v]); } else if (v && typeof v === "object") Object.values(v).forEach(walk); };
+  walk(p.config?.pages); walk(p.config?.pageBg); walk([p.config?.roomImage, p.config?.homeImage, p.config?.home?.image]);
+  return { list: [...out].map(([url, name]) => ({ url, name })), busy };
 }
 
 /** the picker popup. pop: { back (the popup to return to), pick(id) (reopens it with the photo), cur, dir } */
@@ -101,14 +126,16 @@ export function photoPicker(p, pop) {
   const lastName = id => { try { return decodeURIComponent(String(id).split("/").pop() || ""); } catch { return String(id).split("/").pop(); } };
   const title = !n ? t("Mijn media") : (n.title === "media" || n.title === "My media") ? t("Mijn media") : n.title || (here.startsWith(ROOT + "/") && !here.endsWith("/.") ? lastName(here) : t("Mijn media"));
   return html`<div class="popup wide phpk"><h2>${t("Foto kiezen")}<span class="hb"><button title=${t("Sluiten")} @click=${back}><ha-icon icon="mdi:close"></ha-icon></button></span></h2>
-    ${(() => {   // HaCasa's own backgrounds in tabs: abstract colour fields, plain gradients (room photos can join here later)
-      const tabs = [["abs", t("Abstract"), ABSTRACTS(), t("rustige, abstracte achtergronden; licht of donker")], ["grad", t("Verlopen"), GRADIENTS(), t("effen kleurverlopen, donker en licht")]];
-      const cur = pop.htab || (GRADIENTS().some(g => "hacasa:" + g.id === pop.cur) ? "grad" : "abs"), tab = tabs.find(x => x[0] === cur) || tabs[0];
-      return html`<div class="phsec phhead"><span>${t("Van HaCasa")}<small>${tab[3]}</small></span>
-        <span class="phtabs" role="tablist">${tabs.map(([k, l]) => html`<button role="tab" aria-selected=${k === tab[0] ? "true" : "false"} class=${k === tab[0] ? "on" : ""} @click=${() => p.openPopup({ ...pop, htab: k })}>${l}</button>`)}</span></div>
-    <div class="phabs">${tab[2].map(a => { const id = "hacasa:" + a.id; return html`<button class=${classMap({ phph: true, on: id === pop.cur })} title=${a.name} @click=${() => pop.pick(id)}><span style=${`background-image:url("${abstractThumb(id)}")`}></span><i class=${a.tone}>${a.name}</i></button>`; })}</div>`; })()}
-    ${(used => used.length ? html`<div class="phsec">${t("In gebruik op je pagina's")}<small>${t("Foto's uit /config/www (/local/…) die je pagina's nu gebruiken. Home Assistant laat die map niet doorbladeren; foto's in /media zie je hieronder allemaal.")}</small></div>
-    <div class="phgrid">${used.map(u => html`<button class=${classMap({ phph: true, on: u === pop.cur })} title=${u} @click=${() => pop.pick(u)}><span style=${`background-image:url("${u}")`}></span><i>${photoName(u.split("/").pop())}</i></button>`)}</div>` : nothing)(usedPhotos(p))}
+    ${(() => {   // what is there already, in tabs: the photos of the rooms, HaCasa's own abstract colour fields and plain gradients
+      const tabs = [["rooms", t("Kamers")], ["abs", t("Abstract")], ["grad", t("Verlopen")], ["land", t("Landschap")]];
+      const sub = { rooms: t("foto's uit /config/www/images/rooms, ruimtefoto's uit Home Assistant en wat je pagina's al gebruiken"), abs: t("rustige, abstracte achtergronden; licht of donker"), grad: t("effen kleurverlopen, donker en licht"), land: t("leven mee met de zon, de maan en het weer bij jou thuis, en af en toe komt er een dier langs") };
+      const cur = pop.htab || (!isAbstract(pop.cur) ? "rooms" : isLand(pop.cur) ? "land" : GRADIENTS().some(g => "hacasa:" + g.id === pop.cur) ? "grad" : "abs"), rp = cur === "rooms" ? roomPhotos(p) : null;
+      return html`<div class="phsec phhead"><span>${t("Achtergronden")}<small>${sub[cur]}</small></span>
+        <span class="phtabs" role="tablist">${tabs.map(([k, l]) => html`<button role="tab" aria-selected=${k === cur ? "true" : "false"} class=${k === cur ? "on" : ""} @click=${() => p.openPopup({ ...pop, htab: k })}>${l}</button>`)}</span></div>
+    ${cur === "land" ? LOOKS().map(([look, l]) => html`<div class="phlk">${l}</div><div class="phabs phland">${Object.entries(SCENES()).map(([k, name]) => { const id = landId(look, k); return html`<button class=${classMap({ phph: true, on: id === pop.cur })} title=${name} @click=${() => pop.pick(id)}><span style=${`background-image:url("${abstractThumb(id)}")`}></span><i>${name}</i></button>`; })}</div>`)
+      : !rp ? html`<div class="phabs">${(cur === "grad" ? GRADIENTS() : ABSTRACTS()).map(a => { const id = "hacasa:" + a.id; return html`<button class=${classMap({ phph: true, on: id === pop.cur })} title=${a.name} @click=${() => pop.pick(id)}><span style=${`background-image:url("${abstractThumb(id)}")`}></span><i class=${a.tone}>${a.name}</i></button>`; })}</div>`
+      : rp.list.length ? html`<div class="phgrid">${rp.list.map(x => html`<button class=${classMap({ phph: true, on: x.url === pop.cur })} title=${x.url} @click=${() => pop.pick(x.url)}><span style=${`background-image:url("${p.bgVer(x.url)}")`}></span><i>${x.name}</i></button>`)}</div>`
+      : html`<div class="phload">${rp.busy ? t("Laden…") : t("Nog geen kamerfoto's gevonden. Zet ze in /config/www/images/rooms met de naam van de ruimte, bv. woonkamer.jpg, of upload er hieronder een.")}</div>`}`; })()}
     <div class="phsec">${title}<small>${t("Foto's uit de mediamap van Home Assistant (/media). Een upload komt in de map die open is.")}</small></div>
     <div class="phbar">
       ${up ? html`<button @click=${() => go(up)}><ha-icon icon="mdi:arrow-up"></ha-icon>${t("Omhoog")}</button>` : nothing}
@@ -139,6 +166,7 @@ export const photoPickStyles = `
   .phf .phm b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .phf .phm small{font-size:12px;opacity:.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .phf .phx{flex:none;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:none;color:inherit;opacity:.6;cursor:pointer}
+  .popup .phf .phx{padding:0}
   .phf .phx:hover{opacity:1;background:rgba(var(--hc-neutral-rgb),.15)}
   .phf .phx ha-icon{--mdc-icon-size:18px;display:block}
   .phf .phpick{flex:none;height:34px;padding:0 14px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;white-space:nowrap;cursor:pointer}
@@ -155,6 +183,10 @@ export const photoPickStyles = `
   .phpk .phtabs button.on{background:var(--hc-accent);color:var(--hc-on-accent)}
   .phpk .phabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
   @media (max-width:600px){ .phpk .phabs{grid-template-columns:repeat(3,minmax(0,1fr))} }
+  .phpk .phabs.phland{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .phpk .phlk{margin:12px 2px 6px;font-size:12.5px;font-weight:600;color:var(--hc-ink-2)}
+  .phpk .phlk::first-letter{text-transform:uppercase}
+  @media (max-width:600px){ .phpk .phabs.phland{grid-template-columns:repeat(2,minmax(0,1fr))} }
   .phpk .phabs .phph{aspect-ratio:16 / 10}
   .phpk .phabs .phph i{padding:14px 8px 6px;background:none;text-shadow:0 1px 6px rgba(var(--hc-shadow-rgb),calc(.25 * var(--hc-shadow-k)))}
   .phpk .phabs .phph i.light{color:#2a2b2e;text-shadow:none}   /* literal: label on a light background thumbnail */

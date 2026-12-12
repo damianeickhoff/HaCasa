@@ -20,6 +20,7 @@ import { t } from "./i18n.js";
 import { INK } from "./tokens.js";
 import { PARTS } from "./parts.js";
 import { field } from "./settings.js";
+import { lookCss, LOOK_INPUTS } from "./theme-look.js";
 
 /* ---------- the file ---------- */
 const HEAD = /^\s*\/\*\s*HaCasa theme\b([\s\S]*?)\*\/\s*/i;
@@ -39,6 +40,9 @@ export function parseTheme(text = "") {
   }
   return { meta, tokens, custom: rest.replace(/^\s*\n/, "").trimEnd() };
 }
+/** only the tokens, remembered for the last file: the panel asks on every render */
+let TOK = { text: "", tokens: {} };
+export function themeTokens(text = "") { if (text !== TOK.text) TOK = { text, tokens: parseTheme(text).tokens }; return TOK.tokens; }
 export function serializeTheme({ meta = {}, tokens = {}, custom = "" }) {
   const head = ["name", "author", "version", "base"].filter(k => meta[k]).map(k => `   ${(k + ":").padEnd(8)} ${meta[k]}`).join("\n");
   const toks = Object.entries(tokens).filter(([, v]) => v != null && v !== "").map(([k, v]) => `  ${k}: ${v};`).join("\n");
@@ -48,13 +52,13 @@ export function serializeTheme({ meta = {}, tokens = {}, custom = "" }) {
 /** the look underneath a theme, and the two settings that make it */
 export const BASES = { "nova": {}, "nova-light": { themeMode: "light" }, "classic": { theme: "classic", themeMode: "light" }, "classic-dark": { theme: "classic", themeMode: "dark" } };
 export const baseOf = d => d.theme === "classic" ? (d.themeMode === "dark" ? "classic-dark" : "classic") : d.themeMode === "light" ? "nova-light" : "nova";
-const baseFields = b => ({ theme: undefined, themeMode: undefined, ...(BASES[b] || {}) });
+export const baseFields = b => ({ theme: undefined, themeMode: undefined, ...(BASES[b] || {}) });
 
 /** the inputs a theme sets; everything in INK (tokens.js) is computed from them on every surface */
 export const INPUTS = ["--hc-ink-rgb", "--hc-ink-inverse-rgb", "--hc-accent-color", "--hc-on-accent-color", "--hc-accent-soft-color", "--hc-lit-color", "--hc-lit-ink-rgb", "--hc-lit-icof",
   "--hc-surface", "--hc-lit", "--hc-lit-tinted", "--hc-lit-follow", "--hc-radius", "--hc-radius-sm", "--hc-blur", "--hc-gap", "--hc-shadow-rgb", "--hc-shadow-k",
   "--hc-shadow", "--hc-shade-rgb", "--hc-neutral-rgb", "--hc-pane-rgb", "--hc-pane-2-rgb", "--hc-page", "--hc-font", "--hc-wash",
-  "--hc-warn", "--hc-alert", "--hc-ok", "--hc-open", "--hc-heat"];
+  "--hc-warn", "--hc-alert", "--hc-ok", "--hc-open", "--hc-heat", ...LOOK_INPUTS];
 const DERIVED = new Set([...INK.matchAll(/(--hc-[\w-]+)\s*:/g)].map(m => m[1]));
 
 /* ---------- the check ---------- */
@@ -94,7 +98,7 @@ export function themeSheet(text) {
   if (sheets.has(text)) return sheets.get(text);
   let sheet = null;
   if (!themeCheck(text).errors.length && typeof CSSStyleSheet === "function" && "replaceSync" in CSSStyleSheet.prototype) {
-    try { sheet = new CSSStyleSheet(); sheet.replaceSync(text.replace(HEAD, "")); boostRules(sheet.cssRules); sheet.hcTheme = true; }
+    try { sheet = new CSSStyleSheet(); sheet.replaceSync(lookCss(parseTheme(text).tokens) + "\n" + text.replace(HEAD, "")); boostRules(sheet.cssRules); sheet.hcTheme = true; }
     catch (e) { console.warn("[hacasa-nova] theme not applied", e); sheet = null; }
   }
   if (sheets.size > 20) sheets.clear();
@@ -120,6 +124,8 @@ const HEX = /^#?[0-9a-f]{6}$/i;
 const glassAt = (smoke, a) => `rgba(${smoke ? SMOKE : GLASS},${a})`;   // literal: the surface the editor writes into a theme
 // what the editor offers and writes into a theme: theme content, not Nova's own styling
 const ACCENTS = ["#f2b63a", "#f2694b", "#7aa7ff", "#8fbf7a", "#c56bff"];   // literal: accent choices
+const SURFS = ["#ffffff", "#f4ece0", "#dfe6ea", "#2a2d33", "#0e121e"];   // literal: surface choices
+const STATES = { "--hc-open": ["#6f8fd6", "#7db8ff", "#4fa08a"], "--hc-heat": ["#c8502e", "#e2553b", "#e8892a"], "--hc-cool": ["#4f9fd0", "#3f86b5", "#6cc3d5"], "--hc-warn": ["#f2b63a", "#f0a03a", "#e0c04a"], "--hc-alert": ["#f27a5c", "#e2553b", "#d6336c"], "--hc-ok": ["#8fd16a", "#5fae7a", "#4fb3a5"] };   // literal: state colour choices
 const LITS = ["#f0a03a", "#ddae7b", "#3d6fd9", "#e8592a", "#8fbf7a"];   // literal: lit card choices
 const SMOKE = "14,16,20", GLASS = "255,255,255", INK_DARK = "29,29,31", PICK0 = "#f2b63a", ON_DARK = "#1d1d1f", ON_LIGHT = "#ffffff", ACCENT0 = "rgba(255,255,255,.9)", DARKEN = "brightness(.1)";   // literal: values the editor writes
 
@@ -159,6 +165,17 @@ async function loadGallery(p) {
   p.requestUpdate();
 }
 
+/* ---------- the Theme row in Settings → Weergave: a built-in look, a community theme or your own ---------- */
+/** which one is in use: "" (Nova), "classic", "community" (a theme with someone's name on it) or "own" */
+export const themeChoice = d => !d.themeCss ? d.theme || "" : parseTheme(d.themeCss).meta.author ? "community" : "own";
+/** a theme you made steps aside when you pick another look: kept in the settings, one tap puts it back */
+const keepOwn = d => themeChoice(d) === "own" ? { themeKeep: d.themeCss } : {};
+/** the fields of the draft for a built-in look; a theme in use (and the light or dark that came with it) goes */
+export const builtIn = (d, v) => ({ theme: v, ...(d.themeCss ? { themeMode: undefined, themeCss: undefined, ...keepOwn(d) } : {}) });
+export const putBack = d => { const b = parseTheme(d.themeKeep).meta.base; return { themeCss: d.themeKeep, themeKeep: undefined, ...baseFields(BASES[b] ? b : "nova") }; };
+/** open the editor on a tab; the gallery loads when it is first looked at (or failed the last time) */
+export function openThemes(p, tab = "style") { p.thEd = { tab }; if (tab === "gallery" && (!GAL || GAL.error)) loadGallery(p); }
+
 /* ---------- the editor (Settings → Weergave → Thema aanpassen), in the studio next to the preview ---------- */
 export function themeEditor(p) {
   const d = p.draft, text = d.themeCss || "", th = parseTheme(text), tok = th.tokens, base = baseOf(d), ed = p.thEd || { tab: "style" };
@@ -193,6 +210,10 @@ function swatches(cur, list, def, on, label) {
   </div>`;
 }
 const grp = (title, body, foot) => html`<section class="sgrp"><h3>${title}</h3><div class="list">${body}</div>${foot ? html`<p class="sfoot">${foot}</p>` : nothing}</section>`;
+/** a group that folds like the ones in Settings (one open at a time): the finer settings, with how many of them this theme sets */
+const more = (p, id, title, keys, tok, setTok, body, foot) => { const n = keys.filter(k => tok[k] != null && !k.endsWith("-ink-rgb")).length, open = p.thEd?.open === id;
+  return html`<section class=${open ? "sgrp fold open" : "sgrp fold"}><h3><button aria-expanded=${open ? "true" : "false"} @click=${() => { p.thEd = { ...p.thEd, open: open ? null : id }; }}><span>${title}</span>${n ? html`<em class="hct-n">${n}</em>` : nothing}<ha-icon icon="mdi:chevron-down"></ha-icon></button></h3>
+    ${open ? html`<div class="list">${body()}</div>${n ? html`<div class="hct-btns"><button @click=${() => setTok(Object.fromEntries(keys.map(k => [k, null])))}><ha-icon icon="mdi:backup-restore"></ha-icon>${t("Terug naar standaard")}</button></div>` : nothing}${foot ? html`<p class="sfoot">${foot}</p>` : nothing}` : nothing}</section>`; };
 const range = (v, min, max, step, unit, on) => html`<span class="hct-rng"><input type="range" min=${min} max=${max} step=${step} .value=${String(v)} @input=${e => on(+e.target.value, true)} @change=${e => on(+e.target.value)}><b>${v}${unit}</b></span>`;
 
 function styleTab(p, d, th, tok, base, setTok, write) {
@@ -218,6 +239,13 @@ export function readability(tok, base) {
   const litBg = lit ? hexRgb(lit) : base === "classic" ? [221, 138, 76] : base === "classic-dark" ? [194, 111, 49] : over([255, 255, 255], base === "nova-light" ? .95 : .34, photo);
   const litInk = tok["--hc-lit-ink-rgb"] ? tok["--hc-lit-ink-rgb"].split(",").map(Number) : base.startsWith("classic") ? [255, 255, 255] : ink;
   const checks = [[t("Tekst op kaarten"), ratio(ink, card), 4.5], [t("Tekst op brandende kaarten"), ratio(litInk, litBg), 4.5]];
+  const photoInk = k => (tok[k] || "").split(",").map(Number);   // the finer surfaces, when the theme sets them
+  for (const [k, l] of [["--hc-off", t("Tekst op kaarten")], ["--hc-pill", t("Tekst op pillen")], ["--hc-bar", t("Tekst in de bovenbalk")], ["--hc-popup", t("Tekst in popups")]]) {
+    const s = rgbaOf(tok[k + (k === "--hc-off" ? "-color" : "-surface")]), i = photoInk(k + "-ink-rgb");
+    if (!s || i.length !== 3) continue;
+    const row = [l, ratio(i, over(s.rgb, s.a, photo)), 4.5];
+    if (k === "--hc-off") checks[0] = row; else checks.push(row);
+  }
   if (accent) checks.push([t("Tekst op de accentkleur"), ratio(darkOn(accent) ? [29, 29, 31] : [255, 255, 255], hexRgb(accent)), 4.5]);
   return checks;
 }
@@ -231,8 +259,8 @@ function styleBody(p, th, tok, base, novaBase, presets, isPreset, pickPreset, sl
       ${field(t("Brandende kaarten"), swatches(lit, LITS, novaBase ? t("glas") : t("standaard"), c => setTok(c ? { "--hc-lit-color": c, "--hc-lit-tinted": c, "--hc-lit-ink-rgb": darkOn(c) ? INK_DARK : GLASS, "--hc-lit-icof": darkOn(c) ? DARKEN : null } : { "--hc-lit-color": null, "--hc-lit-tinted": null, "--hc-lit-ink-rgb": null, "--hc-lit-icof": null }), t("Brandende kaarten")), t("lampen en schakelaars die aan staan; de tekst wordt vanzelf donker op een lichte kleur"))}
       ${novaBase ? field(t("Lampen in hun eigen kleur"), html`<input type="checkbox" .checked=${tok["--hc-lit-follow"] !== "0%"} @change=${e => setTok({ "--hc-lit-follow": e.target.checked ? null : "0%" })}>`, t("een gekleurde lamp kleurt zijn kaart een beetje mee")) : nothing}
     `)}
-    ${novaBase ? grp(t("Kaarten en pillen"), html`
-      ${base === "nova" ? field(t("Glas"), html`<div class="seg">${[["", t("licht")], ["smoke", t("rook")]].map(([v, l]) => html`<button class=${(smoke ? "smoke" : "") === v ? "on" : ""} @click=${() => setTok({ "--hc-surface": v ? glassAt(true, Math.max(.3, surfA / 100)) : null })}>${l}</button>`)}</div>`) : nothing}
+    ${novaBase ? grp(t("Glas"), html`
+      ${base === "nova" ? field(t("Soort glas"), html`<div class="seg">${[["", t("licht")], ["smoke", t("rook")]].map(([v, l]) => html`<button class=${(smoke ? "smoke" : "") === v ? "on" : ""} @click=${() => setTok({ "--hc-surface": v ? glassAt(true, Math.max(.3, surfA / 100)) : null })}>${l}</button>`)}</div>`) : nothing}
       ${field(t("Dekking"), range(surfA, 0, 90, 1, "%", (v, live) => slide("--hc-surface", "")(glassAt(smoke, v / 100), live)), t("hoeveel van de foto door de kaarten heen schijnt"))}
       ${field(t("Vervaging"), range(px("--hc-blur", 16), 0, 40, 1, "px", slide("--hc-blur", "px")))}
     `) : nothing}
@@ -241,9 +269,61 @@ function styleBody(p, th, tok, base, novaBase, presets, isPreset, pickPreset, sl
       ${field(t("Ruimte tussen kaarten"), range(px("--hc-gap", 6), 0, 24, 1, "px", slide("--hc-gap", "px")))}
       ${field(t("Schaduw"), html`<div class="seg">${[["0", t("geen")], ["", t("zacht")], ["2", t("sterk")]].map(([v, l]) => html`<button class=${(tok["--hc-shadow-k"] ?? "") === v ? "on" : ""} @click=${() => setTok({ "--hc-shadow-k": v || null })}>${l}</button>`)}</div>`)}
       ${field(t("Lettertype"), html`<select @change=${e => setTok({ "--hc-font": e.target.value || null })}>${Object.entries(FONTS()).map(([v, l]) => html`<option value=${v} ?selected=${(tok["--hc-font"] || "") === v}>${l}</option>`)}</select>`, t("alleen lettertypen die al op je apparaat staan; er wordt niets van internet geladen"))}
-    `, novaBase ? "" : t("Classic heeft vaste ronde hoeken en effen kaarten; hoeken, glas en vervaging gelden voor Nova."))}
+    `)}
+    ${finer(p, tok, base, novaBase, slide, px, setTok)}
     ${grp(t("Leesbaarheid"), html`<div class="hct-read">${checks.map(([l, r, min]) => html`<div><i class=${r >= min ? "ok" : r >= min * .75 ? "meh" : "bad"}></i><span>${l}</span><b>${r.toFixed(1)}:1</b></div>`)}</div>`,
       t("Gemeten over een gemiddelde foto. 4,5:1 leest goed; daaronder krijg je een waarschuwing als je het thema deelt."))}`;
+}
+
+/** corners and borders per kind, sizes, state colours, pills, top bar, popups and icons (theme-look.js) */
+function finer(p, tok, base, novaBase, slide, px, setTok) {
+  const R = novaBase ? px("--hc-radius", 8) : 22, light = base === "nova-light" || base === "classic";
+  const photo = base === "nova-light" ? [205, 210, 200] : [59, 55, 51];   // the average photo of the readability check
+  const inkOn = (hex, a = 1) => ratio([255, 255, 255], over(hexRgb(hex), a, photo)) < 3 ? INK_DARK : GLASS;
+  const rng = (label, k, def, min, max, step, unit, sub) => field(label, range(px(k, def), min, max, step, unit, slide(k, unit)), sub);
+  const pct = (label, k, min, max, sub) => field(label, range(Math.round(px(k, 1) * 100), min, max, 5, "%", (v, live) => slide(k, "")(v / 100, live)), sub);
+  // a surface: its colour, how much of it, and the ink that reads on it
+  const surface = (k, a0) => { const s = rgbaOf(tok[k + "-surface"]), hex = s ? "#" + s.rgb.map(v => v.toString(16).padStart(2, "0")).join("") : null, a = s ? s.a : a0;
+    const put = (h, al) => ({ [k + "-surface"]: `rgba(${hexRgb(h).join(",")},${al})`, [k + "-ink-rgb"]: inkOn(h, al) });
+    return html`${field(t("Kleur"), swatches(hex, SURFS, t("standaard"), c => setTok(c ? put(c, a) : { [k + "-surface"]: null, [k + "-ink-rgb"]: null }), t("Kleur")), t("de tekst wordt vanzelf licht of donker"))}
+      ${hex ? field(t("Dekking"), range(Math.round(a * 100), 10, 100, 1, "%", (v, live) => slide(k + "-surface", "", () => ({ [k + "-ink-rgb"]: inkOn(hex, v / 100) }))(`rgba(${s.rgb.join(",")},${v / 100})`, live))) : nothing}`; };
+  const state = (label, k, card, sub) => field(label, swatches(tok[k], STATES[k], t("standaard"), c => setTok({ [k]: c, ...(card ? { [k + "-ink-rgb"]: c ? inkOn(c) : null } : {}) }), label), sub);
+  const border = k => html`${rng(t("Randdikte"), k + "-width", novaBase ? 1 : 0, 0, 6, 1, "px")}
+    ${field(t("Randkleur"), swatches(tok[k + "-color"], SURFS, t("standaard"), c => setTok({ [k + "-color"]: c, ...(c && !novaBase && tok[k + "-width"] == null ? { [k + "-width"]: "1px" } : {}) }), t("Randkleur")))}`;
+  const m = (title, keys, body, foot) => more(p, keys[0], title, keys.map(k => "--hc-" + k), tok, setTok, body, foot);
+  return html`
+    ${m(t("Kaarten"), ["card-radius", "card-border-width", "card-border-color", "card-scale"], () => html`
+      ${rng(t("Hoeken"), "--hc-card-radius", R, 0, 40, 1, "px")}
+      ${border("--hc-card-border")}
+      ${pct(t("Grootte"), "--hc-card-scale", 80, 120, t("op een tablet of computer, met één rij kaarten"))}`)}
+    ${m(t("Tekst en iconen"), ["title-k", "value-k", "small-k", "icon-k", "icon-bg"], () => html`
+      ${pct(t("Naam"), "--hc-title-k", 80, 140)}
+      ${pct(t("Waarde"), "--hc-value-k", 70, 130, t("het grote getal op een kaart"))}
+      ${pct(t("Kleine tekst"), "--hc-small-k", 80, 140)}
+      ${pct(t("Iconen"), "--hc-icon-k", 70, 130)}
+      ${field(t("Cirkel achter het icoon"), swatches(tok["--hc-icon-bg"], SURFS, t("geen"), c => setTok({ "--hc-icon-bg": c }), t("Cirkel achter het icoon")))}`)}
+    ${m(t("Kleuren per toestand"), ["off-color", "off-ink-rgb", "open", "open-ink-rgb", "heat", "heat-ink-rgb", "cool", "cool-ink-rgb", "warn", "alert", "ok"], () => html`
+      ${field(t("Uit"), swatches(tok["--hc-off-color"], SURFS, t("standaard"), c => setTok({ "--hc-off-color": c, "--hc-off-ink-rgb": c ? inkOn(c) : null }), t("Uit")), t("kaarten van wat niet aan staat"))}
+      ${state(t("Open"), "--hc-open", true, t("gordijnen, deuren en ramen"))}
+      ${state(t("Verwarmen"), "--hc-heat", true)}
+      ${state(t("Koelen"), "--hc-cool", true)}
+      ${state(t("Let op"), "--hc-warn")}
+      ${state(t("Alarm"), "--hc-alert")}
+      ${state(t("In orde"), "--hc-ok")}`, t("Wat aan staat kies je hierboven bij Brandende kaarten."))}
+    ${m(t("Pillen"), ["pill-surface", "pill-ink-rgb", "pill-blur", "pill-radius", "pill-border-width", "pill-border-color"], () => html`
+      ${surface("--hc-pill", light ? .9 : .5)}
+      ${rng(t("Vervaging"), "--hc-pill-blur", novaBase ? 16 : 0, 0, 40, 1, "px")}
+      ${rng(t("Hoeken"), "--hc-pill-radius", 23, 0, 23, 1, "px")}
+      ${border("--hc-pill-border")}`, t("De bovenbalk volgt de pillen, tot je hem hieronder zelf instelt."))}
+    ${m(t("Bovenbalk"), ["bar-surface", "bar-ink-rgb", "bar-blur", "bar-radius"], () => html`
+      ${surface("--hc-bar", light ? .9 : .5)}
+      ${rng(t("Vervaging"), "--hc-bar-blur", px("--hc-pill-blur", novaBase ? 24 : 0), 0, 40, 1, "px")}
+      ${rng(t("Hoeken"), "--hc-bar-radius", px("--hc-pill-radius", 23), 0, 23, 1, "px")}`)}
+    ${m(t("Popups en instellingen"), ["popup-surface", "popup-ink-rgb", "popup-blur", "popup-radius", "button-radius"], () => html`
+      ${surface("--hc-popup", light ? .9 : .7)}
+      ${rng(t("Vervaging"), "--hc-popup-blur", novaBase ? 24 : 0, 0, 60, 1, "px")}
+      ${rng(t("Hoeken"), "--hc-popup-radius", novaBase ? R + 2 : 24, 0, 40, 1, "px")}
+      ${rng(t("Hoeken van knoppen"), "--hc-button-radius", novaBase ? px("--hc-radius-sm", 6) : 10, 0, 32, 1, "px", t("op kaarten en in popups"))}`)}`;
 }
 
 function cssTab(p, th, write, errors, warns) {
@@ -295,7 +375,7 @@ function galleryTab(p, d, ed, setEd, commit) {
   const q = (ed.q || "").toLowerCase().trim();
   const cur = parseTheme(d.themeCss || "").meta.name;
   const list = (GAL?.list || []).filter(x => !q || (x.meta.name || x.file).toLowerCase().includes(q) || (x.meta.author || "").toLowerCase().includes(q));
-  const tryIt = x => { commit({ themeCss: x.text, ...baseFields(BASES[x.meta.base] ? x.meta.base : "nova") }); p.showToast?.(t("Thema {name} in het voorbeeld: sla op om het te houden", { name: x.meta.name || x.file })); };
+  const tryIt = x => { commit({ ...keepOwn(d), themeCss: x.text, ...baseFields(BASES[x.meta.base] ? x.meta.base : "nova") }); p.showToast?.(t("Thema {name} in het voorbeeld: sla op om het te houden", { name: x.meta.name || x.file })); };
   return html`
     <p class="hct-p">${t("De galerij is een openbare GitHub-repository. HaCasa laadt hem pas als je dit tabblad opent. Thema's met eigen CSS zijn door iemand gelezen voordat ze erin kwamen.")}</p>
     <label class="ssearch hct-q"><ha-icon icon="mdi:magnify"></ha-icon><input type="search" .value=${ed.q || ""} placeholder=${t("Zoek thema's")} @input=${e => setEd({ q: e.target.value })}></label>
@@ -313,6 +393,9 @@ function galleryTab(p, d, ed, setEd, commit) {
 export const themeStyles = `
   .settings .hct-open{display:inline-flex;align-items:center;gap:8px;justify-self:end;height:36px;padding:0 8px 0 14px;border:0;border-radius:999px;background:var(--hc-fill-3);color:var(--fg);font:inherit;font-size:13px;font-weight:600;cursor:pointer;--mdc-icon-size:18px}
   .settings .hct-open:hover{background:var(--hc-fill-4)}
+  .settings .hct-open.on{background:var(--hc-accent);color:var(--hc-on-accent)}
+  .settings .hct-own{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;justify-self:end}
+  .settings.side .hct-own{justify-content:flex-start;justify-self:start}
   .hct{display:flex;flex-direction:column;gap:14px}
   .hct-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;border-radius:999px;background:var(--lst)}
   .hct-tabs button{height:34px;border:0;border-radius:999px;background:none;color:var(--fg-2);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
@@ -322,6 +405,8 @@ export const themeStyles = `
   .hct-pre button.on{box-shadow:inset 0 0 0 2px var(--acc)}
   .hct-pre .pv,.hct-gal .pv{position:relative;display:flex;align-items:flex-end;gap:4px;height:46px;padding:6px;border-radius:var(--hc-radius);box-sizing:border-box}
   .hct-pre .pv i,.hct-gal .pv i{display:block;width:24px;height:18px}
+  .hct-n{min-width:20px;padding:0 6px;margin-left:auto;border-radius:999px;background:var(--acc);color:white;font-size:11.5px;font-style:normal;font-weight:700;line-height:20px;text-align:center}   /* literal: on the settings accent */
+  .hct .sgrp.fold .hct-btns{padding:10px 0 0}
   .hct-sw{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:flex-end}
   .hct-sw>button,.hct-sw>.pick{position:relative;width:28px;height:28px;padding:0;border:2px solid transparent;border-radius:50%;background:none;cursor:pointer;display:grid;place-items:center}
   .hct-sw>button i,.hct-sw>.pick i{display:block;width:20px;height:20px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px var(--hc-line)}

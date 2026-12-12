@@ -8,11 +8,25 @@ A small *std* marker on a choice means that is what the card gets when you choos
 
 | setting | what it does |
 |---|---|
-| **Name** and **icon** | your own name and Material Design icon (`mdi:…`); empty = from Home Assistant |
+| **Name** and **icon** | your own name and icon (see [Icons](#icons)); empty = from Home Assistant |
 | **Kind** (door, window and motion cards) | door, window, motion or general; use it when a sensor has no or the wrong device class |
 | **Show** | name, the line under it, the state in the corner, and the battery of the device (bottom right) |
 | **Bottom** | the extra row at the bottom; the choices depend on the card (brightness steps, colours, today, graph, timer, cost …) |
 | card-specific options | colour tint and colours for lights, album art and linked player for media, mode buttons for thermostats, live stream for cameras, power sensor and appliance features for plugs |
+
+## Icons
+
+The button next to every icon field opens the icon picker, with HaCasa's own icons and all Material Design Icons. Icon packs you installed yourself, such as [Custom Brand Icons](https://github.com/elax46/custom-brand-icons) or Font Awesome, show up there too, each in its own tab. Type a pack's prefix to search only that pack, for example `phu:hue`.
+
+HaCasa Nova doesn't come with other packs and doesn't download them. A pack has to be loaded when Home Assistant starts, so add its file under `extra_module_url` in `configuration.yaml`, unless it's an integration that does this itself:
+
+```yaml
+frontend:
+  extra_module_url:
+    - /local/community/custom-brand-icons/custom-brand-icons.js
+```
+
+Already have a `frontend:` section? Add the line to it. Then restart Home Assistant and reload the browser.
 
 ## Behaviour
 

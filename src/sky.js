@@ -627,7 +627,7 @@ export const skyStyles = `
     .card.wxsky .tnow b{font-size:30px;letter-spacing:-1.4px}
     .card.wxsky .tnow b sup{font-size:13px}
     .card.wxsky .tnow span,.card.wxsky .s{display:none}
-    .card.wxsky .n{font-size:13px}
+    .card.wxsky .n{font-size:calc(13px * var(--hc-title-k,1))}
     .card.wxsky .c.wxc{gap:3px;font-size:8.5px;letter-spacing:.3px}
     .card.wxsky .c.wxc .hl{font-size:9px}
     .card.wxsky .snt{padding-top:6px;font-size:10px;line-height:1.3}

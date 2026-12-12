@@ -161,9 +161,7 @@ export function buildRooms(hass, config) {
     const humId = pg.humidity === "none" ? null : pg.humidity || null;
     return {
       id: a.area_id, name: pg.title || a.name, slug: s, floor: a.floor_id || null,
-      image: pg.image || fullPic(a.picture) || (config.roomImage || "").replace("{slug}", s),
-      // photo file named after the area name, or else after the area id (stays put when the area is renamed)
-      images: pg.image || a.picture || !config.roomImage ? null : [...new Set([s, slug(a.area_id)])].map(x => config.roomImage.replace("{slug}", x)),
+      pic: fullPic(a.picture) || "",   // the picture set on the area in Home Assistant; which background a page shows: pagebg.js
       ents,
       temp: tempId ? num(hass.states[tempId]?.state) : avg(ents.temp),   // Page settings → Temperature / Humidity
       tempId, humId,
@@ -180,14 +178,14 @@ export function buildRooms(hass, config) {
     rooms = cfg.map(c => {
       const key = typeof c === "string" ? c : c.area;
       const r = rooms.find(x => x.id === key || x.slug === key || x.name === key);
-      if (r && typeof c === "object") { if (c.image) { r.image = c.image; r.images = null; } if (c.name) r.name = c.name; }
+      if (r && typeof c === "object") { if (c.image) r.pic = c.image; if (c.name) r.name = c.name; }
       return r;
     }).filter(Boolean);
   } else {
     const ex = new Set(config.excludeAreas || []);
-    // a room is listed when it has something to show by default (a reachable light, plug or motion sensor) or something the user put there
+    // a room is listed when it has something to show by default (a reachable light, plug or motion sensor) or something the user put there (or chose to keep its unavailable devices in sight)
     const own = r => { const e = r.ents, ok = x => !isDown(x); return e.lights.some(ok) || e.switches.some(ok) || e.motion.some(ok) || e.strips.some(st => st.switches.some(ok)) || e.appliances.some(a => a.power && !a.op && !isDown(a.power)); };
-    const made = r => r.ents.all.some(e => e.added) || (config.pages?.[r.id]?.add || []).length > 0 || (config.pages?.[r.id]?.keep || []).length > 0 || [...(config.groups || []), ...(config.graphs || []), ...(config.templates || [])].some(g => g.room === r.id || g.room === r.slug);
+    const made = r => r.ents.all.some(e => e.added) || (config.pages?.[r.id]?.add || []).length > 0 || (config.pages?.[r.id]?.keep || []).length > 0 || !!config.pages?.[r.id]?.showDown || [...(config.groups || []), ...(config.graphs || []), ...(config.templates || [])].some(g => g.room === r.id || g.room === r.slug);
     rooms = rooms.filter(r => !ex.has(r.id) && !ex.has(r.slug) && (own(r) || made(r)))
       .sort((a, b) => a.name.localeCompare(b.name, locale()));
     if (config.maxRooms) rooms = rooms.slice(0, config.maxRooms);
