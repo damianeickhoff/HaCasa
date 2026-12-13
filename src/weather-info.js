@@ -84,7 +84,7 @@ export const weatherInfoStyles = `
   .popup .pollen-details{flex:1;min-width:0;min-height:0;border-left:1px solid var(--line);padding-left:8px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}
   .popup .pollen-details:focus-visible{outline:1px solid var(--fg-2);outline-offset:-1px}
   .popup .pollen-days{display:block;font-size:9px;line-height:1.3;color:var(--fg-3)}
-  .popup .pollen-card .hot{color:color-mix(in srgb, var(--hc-warn) 64%, white)}
+  .popup .pollen-card .hot{color:color-mix(in srgb, var(--hc-warn) 64%, var(--hc-ink))}
   .popup .pollen-card p{margin:6px 0 0;font-size:11px;color:var(--fg-3)}
   .popup .pollen-card .pollen-forecast{margin-top:4px;font-size:9px;line-height:1.25}
   .popup .pollen-card em{font-style:normal}
@@ -101,7 +101,7 @@ export const weatherInfoStyles = `
   .popup .pollen span{color:var(--fg-2)}
   .popup .pollen b,.popup .pollen em{font-weight:600;font-style:normal;text-align:right}
   .popup .pollen em{color:var(--fg-3)}
-  .popup .pollen .hot{color:color-mix(in srgb, var(--hc-warn) 64%, white)}
+  .popup .pollen .hot{color:color-mix(in srgb, var(--hc-warn) 64%, var(--hc-ink))}
   .popup [data-sec].secflash{animation:secFlash 1.6s ease}
   @keyframes secFlash{0%,100%{box-shadow:none}20%,60%{box-shadow:0 0 0 2px color-mix(in srgb, color-mix(in srgb, var(--hc-warn) 64%, white) 70%, transparent)}}
 `;

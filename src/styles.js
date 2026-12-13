@@ -409,7 +409,7 @@ const nova = css`
   .card.media .ctl button.main{flex:1.6;background:var(--hc-accent);color:var(--hc-on-accent);border-color:transparent}
   /* media card without artwork: the running app in its brand colour */
   /* appliance: maintenance due (WashData) in the bottom line, the program's progress as a thin bar along the bottom edge */
-  .card .lbl b.mt{font-weight:inherit;color:color-mix(in srgb, var(--hc-alert) 51%, white)}
+  .card .lbl b.mt{font-weight:inherit;color:color-mix(in srgb, var(--hc-alert) 51%, var(--hc-ink))}
   .card .apbar{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--hc-fill-5)}
   .card .apbar i{display:block;height:100%;background:var(--hc-progress);transition:width .6s var(--ease)}
   .card.appart{background:linear-gradient(135deg,color-mix(in srgb,var(--app,#8a8f96) 70%,#1c1c1c) 0%,color-mix(in srgb,var(--app,#8a8f96) 30%,#1c1c1c) 100%)}
