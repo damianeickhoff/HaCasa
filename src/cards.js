@@ -18,6 +18,7 @@ import { tw } from "./motion.js";
 import { ua, napLine } from "./naps.js";
 import { outsideSources, warnings, uvAqi, UV_WORD, AQI_WORD } from "./weather-info.js";
 import { sky, cardIcon, nightAt, condNow, feelsLike, precipUnit, precipText } from "./sky.js";
+import { plantsCard, plantsReady } from "./plants.js";
 import { graphCard, stepGraph } from "./graph.js";
 import { peopleCard, securityCard, todoCard, todoEntity, evCard, evReady, timersCard, timerList, energyCard, energyReady, gardenCard, gardenReady } from "./cards2.js";
 import { planesCard } from "./planes-card.js";
@@ -795,6 +796,7 @@ function homeAllCards(p, h) {
   if (!p._noAdded) for (const key of (p.config.pages?.home?.add || [])) { if (cards.some(c => c.key === key)) continue; const c = addedCard(p, key, "home"); if (c) add(key, c.label, c.tpl); }
   if (energyReady(p)) add("energy", t("Energie"), energyCard(p));
   if (gardenReady(p)) add("garden", t("Tuin"), gardenCard(p));
+  if (plantsReady(p)) add("plants", t("Planten"), plantsCard(p));
   return cards;
 }
 
