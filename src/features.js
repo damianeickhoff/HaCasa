@@ -111,12 +111,6 @@ export const featureStyles = `
   .popup .fc div img.ico{width:24px;height:24px;margin:6px auto;display:block}
   .popup .fc div.today{background:var(--hc-fill-6)}
   .popup .confirm-text{white-space:pre-line}
-  .popup.wiz .wfoot{margin-top:22px}
-  .popup.wiz .dots{display:flex;gap:6px;justify-content:center;margin-bottom:14px}
-  .popup.wiz .dots i{width:8px;height:8px;border-radius:50%;background:var(--hc-ink);opacity:.3}
-  .popup.wiz .dots i.on{opacity:1}
-  .popup.wiz .modes.n3{grid-template-columns:1fr 1fr 1fr}
-  .popup.wiz .chips{margin-top:14px}
   .popup li img.avatar{width:34px;height:34px;border-radius:50%;object-fit:cover;margin-left:-2px}
   .popup .form.lines .lrow{display:grid;grid-template-columns:150px 1fr max-content;gap:6px;margin-top:4px}
   .popup .form.lines .lrow button,.popup .form.lines .addline{border:0;border-radius:var(--r-sm);background:var(--hc-fill-5);color:var(--hc-ink);font:inherit;font-size:12px;font-weight:700;padding:9px 12px;cursor:pointer}

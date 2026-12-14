@@ -59,7 +59,7 @@ hide:
   <ol class="hc-steps__list">
     <li><span>01</span><div><b>Download from the Marketplace</b><p>Settings → Marketplace → search for HaCasa Nova → Download.</p></div></li>
     <li><span>02</span><div><b>Add it as a panel or a card</b><pre><code>type: custom:hacasa-nova-card</code></pre></div></li>
-    <li><span>03</span><div><b>Follow the four-step wizard</b><p>Rooms, photos, people and weather. Done.</p></div></li>
+    <li><span>03</span><div><b>Follow the short setup</b><p>Your look, rooms and background, and you see every choice right away.</p></div></li>
   </ol>
 </section>
 
@@ -95,7 +95,7 @@ The original **HaCasa** was a button-card dashboard that grew to almost 500 star
 
 <div class="hc-links-grid">
   <a href="installation/"><b>Installation</b><span>The Marketplace, then a sidebar panel or a dashboard card</span></a>
-  <a href="first-run/"><b>First run</b><span>The four-step setup</span></a>
+  <a href="first-run/"><b>First run</b><span>The setup, step by step</span></a>
   <a href="best-experience/"><b>Best experience</b><span>Start page, hidden sidebar, wall tablets</span></a>
   <a href="cards/"><b>Cards</b><span>What every card does and how to change it</span></a>
   <a href="settings/"><b>Settings</b><span>Next to your page, per person, with a way back</span></a>

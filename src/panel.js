@@ -29,6 +29,7 @@ import { noteError } from "./errlog.js";
 import { renderSettings, loadUserConfig, saveUserConfig, watchUserConfig, mergeConfig, diffConfig, USER_DATA_KEY } from "./settings.js";
 import { viewing, setView, isAdmin, copyMineTo, profilesOn, personalChanges, sharedChanges, applyToAll, storing } from "./profiles.js";
 import { applyGlobal } from "./card-globals.js";
+import { setupPatch } from "./setup.js";
 import { topPills, topDrop, sideRoom } from "./topbar.js";
 import { wasteOut } from "./waste-card.js";
 import { keepDraft, draftOffer, forgetDraft, diffList } from "./unsaved.js";
@@ -111,11 +112,12 @@ class HacasaNova extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    document.fonts?.addEventListener("loadingdone", this._onFonts ||= () => { if (this.isConnected) this.fitRooms(); });   // the first visit draws the bar before the font is there, and its names are wider
     if (this.preview) { this.classList.add("pv"); this._ro = new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w !== this._hostW) { this._hostW = w; this.requestUpdate(); } }); this._ro.observe(this); return; }   // studio.js
     this.loadConfig();
     this._clock = setInterval(() => { this.now = clock(); if (attentionTimed(this.config?.home)) this.requestUpdate(); }, 15000);   // a delayed attention alert shows up without a state change
     this._ticker = setInterval(() => this.nextTickerLine(), 4000);
-    this._onKey = e => { if (e.key === "Escape") { if (this.tdrop) { this.tdrop = null; return; } if (this.iconPick) { this.iconPick = null; return; } if (this.popup?.menu) { this.popup = { ...this.popup, menu: false }; return; } if (!this.popup && this.edit) { this.stopEdit(); return; } this.popup = null; this.search = ""; this.searchOpen = false; } };
+    this._onKey = e => { if (e.key === "Escape" && (this.popup?.type !== "wizard" || this.userConfig?.setupDone)) { if (this.tdrop) { this.tdrop = null; return; } if (this.iconPick) { this.iconPick = null; return; } if (this.popup?.menu) { this.popup = { ...this.popup, menu: false }; return; } if (!this.popup && this.edit) { this.stopEdit(); return; } this.popup = this.popupBack(); this.search = ""; this.searchOpen = false; } };
     addEventListener("keydown", this._onKey);
     // inside a Lovelace card the dashboard owns the URL path, so rooms are routed through the hash
     if (this.hashMode) { this._onHash = () => { this.route = { path: location.hash.replace(/^#/, "") || "/", prefix: "" }; }; addEventListener("hashchange", this._onHash); this._onHash(); }
@@ -135,7 +137,7 @@ class HacasaNova extends LitElement {
     this.addEventListener("pointerdown", e => { if (this.navFloor != null && !this.drawer && !e.composedPath().some(el => el.classList?.contains("fl"))) this.navFloor = null; });
     this.addEventListener("pointerdown", e => { if (this.drawer && !e.composedPath().some(el => el.classList?.contains("links") || el.classList?.contains("rtab") || (el.tagName === "BUTTON" && el.classList.contains("menu")))) this.drawer = false; });   // the menu and rooms buttons toggle it themselves
   }
-  disconnectedCallback() { super.disconnectedCallback(); this._ro?.disconnect(); this._barEl = undefined; clearTimeout(this._userRetry); if (this.userConfig === undefined) this._userLoaded = false; clearInterval(this._clock); clearInterval(this._ticker); clearInterval(this._idleT); removeEventListener("keydown", this._onKey); removeEventListener("resize", this._onResize); this._mq?.removeEventListener("change", this._onResize); if (this._onHash) removeEventListener("hashchange", this._onHash); for (const ev of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"]) removeEventListener(ev, this._activity); this._unsubNotif?.(); this._unsubNotif = null; this._unwatch?.(); this._unwatch = null; }
+  disconnectedCallback() { super.disconnectedCallback(); document.fonts?.removeEventListener("loadingdone", this._onFonts); this._ro?.disconnect(); this._barEl = undefined; clearTimeout(this._userRetry); if (this.userConfig === undefined) this._userLoaded = false; clearInterval(this._clock); clearInterval(this._ticker); clearInterval(this._idleT); removeEventListener("keydown", this._onKey); removeEventListener("resize", this._onResize); this._mq?.removeEventListener("change", this._onResize); if (this._onHash) removeEventListener("hashchange", this._onHash); for (const ev of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"]) removeEventListener(ev, this._activity); this._unsubNotif?.(); this._unsubNotif = null; this._unwatch?.(); this._unwatch = null; }
   /** wake from the screensaver: by touch (nothing), or by "motion" (with its room), "arrive" or "alert" (saver.js) */
   wake(by, room) { const was = this.idle; this.idle = false; this._lastActivity = Date.now(); if (was) saverWoke(this, by, room); }
   /** go to the previous/next room in nav order (home is before the first room) */
@@ -197,7 +199,7 @@ class HacasaNova extends LitElement {
   }
   /** the configuration with these user settings */
   configWith(u) { return mergeConfig(DEFAULT_CONFIG, this.cardConfig, u); }
-  applyConfig() { this.userConfig = oneEnergy(this.userConfig); this.cardConfig = oneEnergy(this.cardConfig); this.config = mergeConfig(DEFAULT_CONFIG, this.cardConfig, this.userConfig); labConfig(this); this.subscribeTemplates(); if (this.userConfig && !this._tplMigrated) { this._tplMigrated = true; this.migrateTemplates(); } }
+  applyConfig() { this.userConfig = oneEnergy(this.userConfig); this.cardConfig = oneEnergy(this.cardConfig); this.config = mergeConfig(DEFAULT_CONFIG, this.cardConfig, this._trial ? { ...(this.userConfig || {}), ...this._trial } : this.userConfig); labConfig(this); this.subscribeTemplates(); if (this.userConfig && !this._tplMigrated) { this._tplMigrated = true; this.migrateTemplates(); } }
   /** settings as a downloadable JSON file (the old config.json role) */
   exportSettings() {
     const blob = new Blob([JSON.stringify(this.userConfig || {}, null, 2)], { type: "application/json" });
@@ -206,7 +208,7 @@ class HacasaNova extends LitElement {
   /** merge a JSON file (export or an old config.json) into the settings */
   importSettings(file) {
     const rd = new FileReader();
-    rd.onload = async () => { if (this.notLoaded()) return; try { const data = JSON.parse(rd.result); if (!data || typeof data !== "object") throw 0; const u = { ...mergeConfig(this.userConfig || {}, data), setupDone: true }; await saveUserConfig(this.hass, u, "import"); this.userConfig = u; this.applyConfig(); this._rebase(); this.draft = JSON.parse(JSON.stringify(this.config)); this.showToast(t("Instellingen geïmporteerd"), 3000, "ok"); } catch { this.showToast(t("Geen geldig instellingenbestand")); } };
+    rd.onload = async () => { if (this.notLoaded()) return; try { const data = JSON.parse(rd.result); if (!data || typeof data !== "object") throw 0; const u = { ...mergeConfig(this.userConfig || {}, data), setupDone: true }; await saveUserConfig(this.hass, u, "import"); this.userConfig = u; this.applyConfig(); this._rebase(); if (this.settings) this.draft = JSON.parse(JSON.stringify(this.config)); else if (this.popup?.type === "wizard") this.popup = null; this.showToast(t("Instellingen geïmporteerd"), 3000, "ok"); } catch { this.showToast(t("Geen geldig instellingenbestand")); } };
     rd.readAsText(file);
   }
   /** one render_template subscription per template card field; re-subscribed when the config changes */
@@ -314,6 +316,7 @@ class HacasaNova extends LitElement {
     if (setTimeFormat(this.hass.locale, this.config.timeFormat)) this.now = clock();   // a changed time format shows at once, not at the next tick
     const still = !!this.config.noMotion || matchMedia("(prefers-reduced-motion: reduce)").matches; this.classList.toggle("still", still); this.classList.toggle("calm", !!this.config.perfMode); setMotion(!still);
     if (changed.has("popup")) { const was = changed.get("popup"); if (was && !this.popup) ghost(this, ".overlay", "pop-out", 250); else if (was?.menu && this.popup && !this.popup.menu && this.popup.type === was.type) ghost(this, ".pscrim,.pmenu", "menu-out", 170, (c, el) => { const r = el.getBoundingClientRect(); c.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;right:auto;bottom:auto;width:${r.width}px`; }); }
+    if (this._trial && !["wizard", "photopick"].includes(this.popup?.type)) { this._trial = null; this.applyConfig(); }   // the setup was left without Done (setup.js)
     if (!this._userLoaded && !this.preview) { this._userLoaded = true; this.loadUser(); this.subscribeTemplates(); }
     if (!this._unwatch && this.userConfig !== undefined && this.isConnected && !this.preview && this.hass.connection?.subscribeMessage) this._unwatch = watchUserConfig(this.hass, { ready: () => !this.settings && !this.popup && !this.edit && !this.sadd, apply: u => { this.userConfig = u; this.applyConfig(); } });   // changed on another screen, or by an admin for this person
     if (!this._unsubNotif && this.isConnected && !this.preview) { const sub = subscribeNotifications(this.hass, list => { this.notifications = list; }); this._unsubNotif = () => Promise.resolve(sub).then(f => typeof f === "function" && f()).catch(() => {}); }
@@ -434,6 +437,8 @@ class HacasaNova extends LitElement {
     return run;
   }
   showToast(msg, ms = 4000, cls = "") { this.toast = msg; this.toastCls = cls; this.toastOut = false; clearTimeout(this._toastT); clearTimeout(this._toastT2); this._toastT = setTimeout(() => { this.toastOut = true; this.requestUpdate(); this._toastT2 = setTimeout(() => { this.toast = null; }, 260); }, ms); }
+  /** what is left after closing the popup: a photo picked during the setup goes back to the setup */
+  popupBack() { const b = this.popup?.type === "photopick" ? this.popup.back : null; return b?.type === "wizard" ? b : null; }
   openPopup(pop) {
     if (isAdd(pop) && inSide(this)) { openAdd(this, pop); return; }   // the studio: adding a card happens in the side panel, the card shows on the page next to it (addpanel.js)
     if (pop?.type === "page" && this.settings && studioOn(this)) {   // the studio: page settings sit in the side panel, every change goes live into the draft
@@ -499,9 +504,10 @@ class HacasaNova extends LitElement {
   async finishWizard(d) {
     // read the store again first: if settings exist after all, the wizard adds to them instead of replacing them
     try { const stored = await loadUserConfig(this.hass); if (stored) this.userConfig = stored; } catch (e) { console.warn("[hacasa-nova] wizard: settings could not be read", e); this.showToast(t("Opslaan mislukt")); return; }
-    const clean = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== ""));
-    const patch = d ? { ...clean({ language: d.language, title: d.title, roomImage: d.roomImage, homeImage: d.homeImage }), rooms: d.rooms?.length ? d.rooms : undefined, home: { ...(this.userConfig?.home || {}), ...clean({ weather: d.home.weather, climate: d.home.climate, alarm: d.home.alarm }), energy: { ...(this.userConfig?.home?.energy || {}), ...clean(d.home.energy || {}) } }, setupDone: true, kept30: true } : { setupDone: true, kept30: true };
-    await this.saveUser(patch); this.popup = null; if (d) this.showToast(t("Het panel is ingesteld"), 3000, "ok");
+    const tips = d && !this.userConfig?.setupDone;   // the first time: what to know next, instead of the hint that otherwise shows once
+    this._trial = null;
+    await this.saveUser({ ...(d ? setupPatch(this.userConfig, d) : {}), ...(tips ? { hintSeen: true } : {}), setupDone: true, kept30: true });
+    this.popup = tips ? { type: "wizard", done: true } : null; if (d && !tips) this.showToast(t("Het panel is ingesteld"), 3000, "ok");
   }
   async savePreset(r, pr) {
     const all = { ...(this.userConfig?.presets || {}) }, list = all[r.id] || [];
@@ -980,7 +986,7 @@ class HacasaNova extends LitElement {
       ${this.toast ? html`<div class=${classMap({ toast: true, info: this.toastCls === "info", ok: this.toastCls === "ok", out: !!this.toastOut })}>${this.toastCls === "ok" ? html`<ha-icon icon="mdi:check-circle-outline"></ha-icon>` : nothing}${this.toast}</div>` : nothing}
       ${slidesLayer(this)}
       ${this.idle || (this.preview?.settings && this.preview.stab === "saver" && !this.popup && !this.preview.sadd) ? saverScreen(this) : nothing}
-      ${this.popup ? html`<div class="overlay" @click=${e => { if ((e.target.classList.contains("overlay") && this.popup?.type !== "wizard") || e.target.closest?.("[data-close]")) this.popup = null; }}>${this.safePopup()}</div>` : nothing}
+      ${this.popup ? html`<div class=${this.popup.type === "wizard" ? "overlay wzov" : "overlay"} @click=${e => { if ((e.target.classList.contains("overlay") && this.popup?.type !== "wizard") || e.target.closest?.("[data-close]")) this.popup = this.popupBack(); }}>${this.safePopup()}</div>` : nothing}
       ${iconPicker(this)}
     `;
   }
@@ -1022,14 +1028,14 @@ class HacasaNova extends LitElement {
     /** rooms that don't fit in the bar go under the "+N" pill (#195); the open room always stays in the bar.
       Runs after every render but only measures when the rooms, the open room or the panel width changed */
   fitRooms() {
-    this.fitFloors();
+    this.placeBar(); this.fitFloors();
     const rl = this.renderRoot.querySelector(".links:not(.floors) .rl"), ovf = rl?.querySelector(".ovf");
     if (!ovf || matchMedia("(max-width:900px)").matches) return;
     const links = [...rl.children].filter(a => a.tagName === "A");
-    const bar = rl.parentElement, [L, R] = this.navSpace(bar), side = Math.ceil(Math.max(sideRoom(this), L, bar.parentElement.clientWidth - R));   // centred: the widest side counts for both
-    const sig = [this.offsetWidth, bar.parentElement.clientWidth, side, ...links.map(a => a.textContent + a.classList.contains("active"))].join("|");
+    const bar = rl.parentElement, [L, R] = this.navSpace(bar);
+    const sig = [this.offsetWidth, L, R, [...bar.children].filter(a => a !== rl).map(a => a.offsetWidth), ...links.map(a => a.textContent + a.classList.contains("active"))].join("|");
     if (!links.length || rl.dataset.fit === sig) return;
-    rl.dataset.fit = sig; bar.style.setProperty("--side", side + "px");
+    rl.dataset.fit = sig;
     for (const a of links) a.classList.remove("ovh");
     ovf.classList.add("ovh");
     const rowH = links[0].offsetHeight + (parseFloat(getComputedStyle(rl).rowGap) || 0);
@@ -1043,9 +1049,19 @@ class HacasaNova extends LitElement {
     ovf.querySelector(".cnt").textContent = "+" + hidden.length;
     ovf.querySelectorAll(".dd>a").forEach((a, i) => a.classList.toggle("ovh", !links[i].classList.contains("ovh")));
   }
-  /** the room for the links in the top bar, from the title to the first pill: [left, right] in the bar's own px */
+  /** the bar (or the search box in its place) stands halfway between the title and the first pill, so it moves along when those get
+      wider, and it never takes more than the room between them. The phone's drawer has a place of its own */
+  placeBar() {
+    const el = this.renderRoot.querySelector(".nav>.links"); if (!el) return;
+    const st = el.style;
+    if (matchMedia("(max-width:900px)").matches) { st.removeProperty("--shift"); st.removeProperty("--room"); return; }
+    const [L, R] = this.navSpace(el), shift = Math.round((L + R - el.parentElement.clientWidth) / 2) + "px", room = Math.max(0, Math.floor(R - L)) + "px";
+    if (st.getPropertyValue("--shift") !== shift) st.setProperty("--shift", shift);
+    if (st.getPropertyValue("--room") !== room) st.setProperty("--room", room);
+  }
+  /** the room for the links in the top bar, from the title to the first pill with air on both sides: [left, right] in the bar's own px */
   navSpace(el) {
-    const nav = el.parentElement, logo = nav.querySelector(".logo"), kids = [...nav.children], GAP = 12;
+    const nav = el.parentElement, logo = nav.querySelector(".logo"), kids = [...nav.children], GAP = Math.round(Math.max(24, Math.min(56, nav.clientWidth * .03)));
     // the title, the pills and the clock can change width without a render (the alarm's text, a font, turning a tablet)
     this._navRo ||= new ResizeObserver(() => requestAnimationFrame(() => { if (this.isConnected) this.fitRooms(); }));
     if (this._navSeen !== nav) { this._navRo.disconnect(); this._navSeen = nav; this._navKids = new Set(); }
@@ -1053,8 +1069,7 @@ class HacasaNova extends LitElement {
     const after = kids.slice(kids.indexOf(el) + 1).filter(x => x.offsetWidth);
     return [logo.offsetLeft + logo.offsetWidth + GAP, (after.length ? Math.min(...after.map(x => x.offsetLeft)) : nav.clientWidth + GAP) - GAP];
   }
-  /** the floor menu: in the middle of the bar, moved to the side when the title or the pills are in the way; what still
-      doesn't fit goes under "+N", the last one first. The open room's floor always stays in the bar */
+  /** the floor menu (placeBar puts it in its place): what doesn't fit goes under "+N", the last one first. The open room's floor always stays in the bar */
   fitFloors() {
     const el = this.renderRoot.querySelector(".nav>.links.floors"), ovf = el?.querySelector(".ovf"), nav = el?.parentElement;
     if (!ovf || !el.offsetWidth || matchMedia("(max-width:900px)").matches) return;
@@ -1070,8 +1085,6 @@ class HacasaNova extends LitElement {
     }
     ovf.querySelector(".cnt").textContent = "+" + items.filter(x => x.classList.contains("ovh")).length;
     ovf.querySelectorAll(".og").forEach((g, i) => g.classList.toggle("ovh", !items[i]?.classList.contains("ovh")));
-    const w = el.offsetWidth, mid = (nav.clientWidth - w) / 2, shift = Math.round(Math.max(L, Math.min(mid, R - w)) - mid);
-    el.style.setProperty("--shift", shift + "px");
     el.dataset.fit = sig();
   }
   /** navigation: one pill per room, or (config.navMode "floors") one per floor with a room dropdown — hover on desktop, tap on touch/mobile */

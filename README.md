@@ -23,7 +23,7 @@ HaCasa started as a set of button-card templates: a calm, good-looking dashboard
 **HaCasa Nova** keeps the idea and throws out the YAML. It is a single JavaScript file that reads your home straight from Home Assistant:
 
 - **Your areas become rooms.** Every entity assigned to an area (directly or through its device) shows up on that room's page. Add a lamp in Home Assistant and it appears; no dashboard to edit.
-- **Everything is set up in the panel.** A four-step wizard on first open, then settings that sit next to your page, so you see every change as you make it. Everyone in the house has a dashboard of their own, which follows them to every device and survives updates.
+- **Everything is set up in the panel.** A short setup on first open for your look, rooms and background, then settings that sit next to your page, so you see every change as you make it. Everyone in the house has a dashboard of their own, which follows them to every device and survives updates.
 - **No dependencies.** No button-card, card-mod, layout-card or theme required.
 
 The look comes from [Homio](https://github.com/iamtherufus/Homio) by iamtherufus: big photo backgrounds, frosted-glass cards, a pill navigation and a lot of breathing room. Nova rebuilds that design as a native panel and adds HaCasa's focus on being friendly for everyone in the house.
@@ -62,7 +62,7 @@ The look comes from [Homio](https://github.com/iamtherufus/Homio) by iamtherufus
   </tr>
   <tr>
     <td><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/settings.png" alt="Settings"><br><sub><b>Settings</b> · next to your page, every change shows right away</sub></td>
-    <td><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/wizard.png" alt="Setup wizard"><br><sub><b>First run</b> · a four-step setup</sub></td>
+    <td><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/wizard.png" alt="The setup next to the page"><br><sub><b>First run</b> · every choice shows right away</sub></td>
   </tr>
 </table>
 

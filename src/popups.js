@@ -1,4 +1,5 @@
 // Popup renderers. `pop` is the panel's open popup descriptor {type, ...}; `p` the panel.
+import { setupPopup } from "./setup.js";
 import { airflowControls } from "./climate-airflow.js";
 import { t, locale, timeOpts } from "./i18n.js";
 import { TICKER_KINDS } from "./bell.js";
@@ -101,12 +102,6 @@ const wrap = (title, big, sub, body, cls = "") => {
 const applianceCapable = (p, id) => { const dev = p.hass.entities?.[id]?.device_id; return !!dev && Object.values(p.hass.entities).some(e => e.device_id === dev && e.entity_id !== id && (p.hass.states[e.entity_id]?.attributes.device_class === "power" || p.hass.states[e.entity_id]?.attributes.unit_of_measurement === "W" || e.translation_key === "operation_state" || /_operation_state$/.test(e.entity_id))); };
 /** the sensors of a room that can show up in its ticker (#202): doors, windows, motion, batteries and players */
 const tickerSensors = r => { const e = r?.ents; if (!e) return []; const seen = new Set(); return [...e.doors, ...e.windows, ...e.motion, ...e.battery, ...e.media].filter(x => x?.id && !seen.has(x.id) && seen.add(x.id)); };
-/** sensible wizard defaults: what the panel already detected */
-function wizardDefaults(p) {
-  const h = p.config.home || {};
-  return { language: p.config.language, title: p.userConfig?.title, rooms: p.rooms.map(r => r.id), roomImage: p.userConfig?.roomImage, homeImage: p.userConfig?.homeImage,
-    home: { weather: p.home?.weather?.entity_id, climate: p.home?.climate?.entity_id, alarm: p.home?.alarm?.entity_id, energy: { power: h.energy?.power, today: h.energy?.today } } };
-}
 /** the draft's state / subtitle / bottom templates for the card form's preview, each rendered once by Home Assistant;
     a field without a template is null (the card's own text), one still rendering or in error is left out (the saved result shows) */
 export function previewTemplates(p, id, draft) {
@@ -571,37 +566,7 @@ export function renderPopup(p, pop) {
       </div>`;
     }
     case "page": return pagePanel(p, pop);
-    case "wizard": {
-      const d = pop.draft || wizardDefaults(p), step = pop.step || 0;
-      const upd = patch => p.openPopup({ ...pop, draft: { ...d, ...patch } });
-      const updHome = (k, v) => upd({ home: { ...d.home, [k]: v } }), updEnergy = (k, v) => updHome("energy", { ...(d.home.energy || {}), [k]: v });
-      const goStep = s => p.openPopup({ ...pop, draft: d, step: s });
-      const areas = Object.values(hass.areas || {}).sort((a, b) => a.name.localeCompare(b.name, locale()));
-      const steps = [
-        { title: t("Welkom"), body: html`<div class="sub">${t("In vier stappen staat het panel klaar. Alles is later aan te passen bij HaCasa instellingen.")}</div><div class="form">
-            ${field(t("Taal"), html`<select @change=${e => { upd({ language: e.target.value || undefined }); }}><option value="" ?selected=${!d.language}>${t("automatisch (taal van Home Assistant)")}</option>${Object.entries(LANGUAGES).map(([k, l]) => html`<option value=${k} ?selected=${d.language === k}>${l}</option>`)}</select>`)}
-            ${field(t("Titel"), text(d.title, v => upd({ title: v || undefined }), t("Thuis") + "."), t("linksboven in de navigatie"))}</div>` },
-        { title: t("Kamers"), body: html`<div class="sub">${t("Kies de ruimtes die als kamer in de navigatie komen. De volgorde pas je later aan bij Kamers.")}</div>
-            <div class="chips">${areas.map(a => { const on = d.rooms.includes(a.area_id); return html`<button class=${on ? "on" : ""} @click=${() => upd({ rooms: on ? d.rooms.filter(x => x !== a.area_id) : [...d.rooms, a.area_id] })}>${a.name}</button>`; })}</div>
-            ${!areas.length ? html`<div class="sub" style="margin-top:12px">${t("Geen ruimtes gevonden. Maak eerst ruimtes aan in Home Assistant en wijs apparaten toe.")}</div>` : nothing}` },
-        { title: t("Startpagina"), body: html`<div class="sub">${t("Welke entiteiten de vaste kaarten op de startpagina gebruiken. Leeg = geen kaart.")}</div><div class="form">
-            ${field(t("Weer"), select(hass, "weather", d.home.weather, v => updHome("weather", v), { empty: t("geen") }))}
-            ${field(t("Thermostaat"), select(hass, "climate", d.home.climate, v => updHome("climate", v), { empty: t("geen") }))}
-            ${field(t("Alarm"), select(hass, "alarm_control_panel", d.home.alarm, v => updHome("alarm", v), { empty: t("geen") }))}
-            ${field(t("Vermogen"), select(hass, "sensor", d.home.energy?.power, v => updEnergy("power", v), { empty: t("geen"), filter: s => s.attributes.unit_of_measurement === "W" }), "W")}
-            ${field(t("Verbruik vandaag"), select(hass, "sensor", d.home.energy?.today, v => updEnergy("today", v), { empty: t("geen"), filter: s => s.attributes.unit_of_measurement === "kWh" }), "kWh")}</div>` },
-        { title: t("Foto's"), body: html`<div class="sub">${t("Een foto per kamer als achtergrond; {slug} wordt de kamernaam (bv. woonkamer.jpg). Zonder foto krijgt elke kamer een rustige kleurverloop. Per kamer aanpassen kan later via de paginainstellingen.", { slug: "{slug}" })}</div><div class="form">
-            ${field(t("Kamerfoto"), text(d.roomImage, v => upd({ roomImage: v || undefined }), "/local/images/rooms/{slug}.jpg"))}
-            ${field(t("Foto startpagina"), text(d.homeImage, v => upd({ homeImage: v || undefined }), "/local/images/rooms/home.jpg"))}</div>` },
-      ];
-      const last = step === steps.length - 1;
-      return html`<div class="popup wide wiz"><h2>${t("Installatie")} · ${step + 1}/${steps.length}</h2><div class="big">${steps[step].title}</div>
-        ${steps[step].body}
-        <div class="wfoot"><span class="dots">${steps.map((_, i) => html`<i class=${i === step ? "on" : ""}></i>`)}</span>
-          <div class="modes n3">${step > 0 ? html`<button @click=${() => goStep(step - 1)}>${t("Terug")}</button>` : html`<button @click=${() => p.finishWizard(null)}>${t("Overslaan")}</button>`}
-            <span></span>
-            <button class="on" @click=${() => last ? p.finishWizard(d) : goStep(step + 1)}>${last ? t("Klaar") : t("Volgende")}</button></div></div></div>`;
-    }
+    case "wizard": return setupPopup(p, pop);
     case "confirm":
       return html`<div class="popup"><h2>${pop.title || t("Bevestigen")} ${hbtns(p, pop)}</h2><div class="big">${pop.big}</div><div class="sub confirm-text">${pop.sub || ""}</div>
         <div class="modes n2"><button class="on" @click=${async () => { p.popup = null; try { await pop.ok(); } catch {} }}>${pop.okLabel || t("Ja")}</button><button data-close>${t("Annuleren")}</button></div></div>`;

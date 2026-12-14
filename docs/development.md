@@ -68,7 +68,8 @@ src/
   card.js       <hacasa-nova-card> wrapper for dashboards
   model.js      registries and states → rooms and the home model
   cards.js      card renderers and tap/hold behaviour
-  popups.js     popups, the setup wizard and the card settings form
+  popups.js     popups and the card settings form
+  setup.js      the setup on the first visit
   pages.js      Sensors, Energy, Automations, Security, System
   settings.js   the settings page and per-user storage
   features.js   quick actions, doorbell, updates, light scenes

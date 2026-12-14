@@ -1,5 +1,6 @@
 import { css, unsafeCSS } from "lit";
 import { settingsStyles } from "./settings.js";
+import { setupStyles } from "./setup.js";
 import { saverSettingsStyles } from "./saver-settings.js";
 import { festStyles } from "./fest.js";
 import { landSettingsStyles } from "./land-settings.js";
@@ -136,7 +137,7 @@ const nova = css`
   .ham{width:44px;height:44px;border:0;border-radius:50%;background:var(--hc-fill-4);backdrop-filter:blur(var(--hc-blur));color:var(--hc-ink);cursor:pointer;display:grid;place-items:center;flex:none}
   .ham ha-icon{--mdc-icon-size:20px}
   .pill{border-radius:999px;background:var(--hc-fill-3);backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.3);-webkit-backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.3);border:1px solid var(--line);box-shadow:var(--hc-highlight),var(--hc-shadow-pill)}
-  .links{position:absolute;left:50%;top:0;transform:translateX(calc(-50% + var(--shift,0px)));display:flex;gap:2px;padding:4px;max-width:calc(100% - 2 * var(--side, 280px));width:max-content;overflow:visible}   /* max-content: left:50% would otherwise halve the room it may take */
+  .links{position:absolute;left:50%;top:0;transform:translateX(calc(-50% + var(--shift,0px)));display:flex;gap:2px;padding:4px;max-width:var(--room,calc(100% - 2 * var(--side, 280px)));width:max-content;overflow:visible}   /* max-content: left:50% would otherwise halve the room it may take */
   /* one row of rooms; the ones that don't fit go under the "+N" pill (#195), "Meer" and search stay put (fitRooms() measures the wrap) */
   .links .rl{display:flex;flex-wrap:wrap;gap:2px;min-width:0;flex:0 1 auto}
   .links .ovf b{font-weight:700}
@@ -149,7 +150,7 @@ const nova = css`
   .links .sep{width:1px;height:20px;background:var(--line);align-self:center;margin:0 4px 0 8px;flex:none}
   .links a.search{width:38px;padding:0;justify-content:center;flex:none}
   .links a.search img.ico{width:16px;height:16px}
-  .links.srch{padding:0;overflow:visible;width:min(560px,calc(100% - 560px));display:block}
+  .links.srch{padding:0;overflow:visible;width:min(560px,var(--room,calc(100% - 560px)));display:block}
   .links.srch .searchbar{position:static;transform:none;width:100%;animation:none}
   /* the results hang under the pill as its children: a blurred element inside a blurred one only blurs its parent, so the
      pill draws its blur on a layer behind it instead, and the results blur the page themselves */
@@ -1217,4 +1218,4 @@ const nova = css`
   ${unsafeCSS(headerSettingsStyles)}
 `;
 // Classic theme (classic.js) and Nova light (novalight.js): themes on the tokens, after Nova
-export const styles = unsafeCSS(nova.cssText + classicStyles + novaLightStyles + studioStyles + addStyles + photoPickStyles + updateStyles + unsavedStyles + themeStyles);   // studio.js: settings next to the page
+export const styles = unsafeCSS(nova.cssText + classicStyles + novaLightStyles + studioStyles + addStyles + photoPickStyles + setupStyles + updateStyles + unsavedStyles + themeStyles);   // studio.js: settings next to the page

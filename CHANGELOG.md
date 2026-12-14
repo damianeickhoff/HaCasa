@@ -57,6 +57,10 @@
 - **Fixed:** the floating media player on phones kept its dark glass in the Classic theme and in light mode, and opening it in Classic covered the whole page in white (or black in dark mode). It now looks like the rest of your theme, and the page stays visible behind it.
 - **Fixed:** on a phone the floating media player covered the text field of Assist and the bottom of the notification list. That field also no longer looks switched off in light mode.
 - **Fixed:** the text on a media card was hard to read on a dark cover in light mode, and in Classic often impossible. In Classic the cover now stands at the left end of a plain card, and on a phone it only tints the card.
+- **A new setup for the first visit.** It now also asks for your look (Nova or Classic, dark or light), your background (a photo per room, one photo, a live landscape or calm colours) and a few extras, such as the screensaver and the holidays. It stands next to your page, so you see every choice right away, and nothing is saved until you tap *Done*. Coming from another Home Assistant? Restore your settings file in the first step.
+- **Running the setup again only changes what you touch.** It starts with your own choices filled in, under *Settings → Backup and about → Setup assistant*.
+- **The rooms in the top bar stand exactly between your logo and the buttons on the right**, with the same space on both sides. When there isn't enough room, the last ones move under *+n* as before.
+- **Fixed:** the very first time you opened HaCasa, the rooms in the top bar could stand on two lines.
 - **Fixed:** undo after moving a card put it back, but the page kept showing it in its new place.
 - **Phones:** the date, the greeting and the notices sit closer together.
 - **Fixed:** on a phone, the ⋯ menu of a popup was darkened along with what lies behind it.
