@@ -202,7 +202,7 @@ export const popup2Styles = `
   .popup .lnk{border:0;background:none;color:var(--fg-2);font:inherit;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer;padding:4px 6px}
   .popup li.lrow{align-items:start}
   .popup li.lrow>img.ico{margin-top:2px}
-  .popup li .hint{color:color-mix(in srgb, var(--hc-alert) 51%, white);font-weight:600}
+  .popup li .hint{color:color-mix(in srgb, var(--hc-alert) 51%, var(--hc-ink));font-weight:600}
   .popup li input.ls{grid-column:auto;width:100%;height:6px;margin:10px 0 2px;background:var(--hc-track)}
   .popup li.on input.ls{background:var(--hc-track-on)}
   .popup li input.ls::-webkit-slider-thumb{width:16px;height:16px}

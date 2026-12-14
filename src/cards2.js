@@ -332,8 +332,8 @@ export const cards2Styles = `
   .card .lbl.chips.secc span{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:999px;background:var(--hc-fill-4);border:1px solid var(--line);font-size:11px;font-weight:700;letter-spacing:0;line-height:1;color:var(--fg-2)}
   .card .lbl.chips.secc span img.ico{width:14px;height:14px;opacity:.85}
   .card .lbl.chips.secc span small{font-size:10px;opacity:.6;line-height:1;margin-left:-3px}
-  .card .lbl.chips.secc span.warn{background:color-mix(in srgb, var(--hc-alert) 35%, transparent);color:color-mix(in srgb, var(--hc-alert) 27%, white);border-color:transparent}
-  .card.security.warn .c{color:color-mix(in srgb, var(--hc-alert) 51%, white)}
+  .card .lbl.chips.secc span.warn{background:color-mix(in srgb, var(--hc-alert) 35%, transparent);color:color-mix(in srgb, var(--hc-alert) 27%, var(--hc-ink));border-color:transparent}
+  .card.security.warn .c{color:color-mix(in srgb, var(--hc-alert) 51%, var(--hc-ink))}
   .popup .camgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:8px}
   .popup .camt{position:relative;height:110px;border-radius:var(--r-sm);overflow:hidden;background:#24262a;cursor:pointer}   /* literal: dark base under a camera picture, like the camera card */
   .popup .camt hcn-cam-snap{position:absolute;inset:0}
@@ -353,9 +353,9 @@ export const cards2Styles = `
   .popup .tadd button{width:46px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--hc-fill-5);color:var(--hc-ink);cursor:pointer;display:grid;place-items:center}
   .popup li s{opacity:.6}
   /* air quality: rating in the corner, four gauges at the bottom */
-  .card.air .c em{font-style:normal;padding:4px 9px;border-radius:999px;background:color-mix(in srgb, var(--hc-ok) 25%, transparent);color:color-mix(in srgb, var(--hc-ok) 35%, white)}
-  .card.air .c em.r1{background:color-mix(in srgb, var(--hc-warn) 30%, transparent);color:color-mix(in srgb, var(--hc-warn) 42%, white)}
-  .card.air .c em.r2{background:color-mix(in srgb, var(--hc-alert) 35%, transparent);color:color-mix(in srgb, var(--hc-alert) 27%, white)}
+  .card.air .c em{font-style:normal;padding:4px 9px;border-radius:999px;background:color-mix(in srgb, var(--hc-ok) 25%, transparent);color:color-mix(in srgb, var(--hc-ok) 35%, var(--hc-ink))}
+  .card.air .c em.r1{background:color-mix(in srgb, var(--hc-warn) 30%, transparent);color:color-mix(in srgb, var(--hc-warn) 42%, var(--hc-ink))}
+  .card.air .c em.r2{background:color-mix(in srgb, var(--hc-alert) 35%, transparent);color:color-mix(in srgb, var(--hc-alert) 27%, var(--hc-ink))}
   .card.air .lbl.gauges{display:flex;gap:4px;height:auto;overflow:visible;text-transform:none;letter-spacing:0}
   .card.air .lbl.gauges div{flex:1;min-width:0;text-align:center;padding:5px 2px 4px;border-radius:var(--r-sm);background:var(--hc-fill-2);box-shadow:inset 0 -3px 0 var(--hc-ok)}
   .card.air .lbl.gauges div.r1{box-shadow:inset 0 -3px 0 var(--hc-warn)}

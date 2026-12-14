@@ -59,6 +59,7 @@ export const classicStyles = `
   :host(.classic) .card.cover.on${NOLIT}{background:var(--k-blue);--hc-ink-inverse-rgb:52,78,140;${INK}}
   :host(.classic) .card.climate.heating:not(.unavailable){background:var(--k-heat);--hc-ink-rgb:255,255,255;--icof:none;${INK}}
   :host(.classic) .card.climate.cooling:not(.unavailable){background:var(--k-cool);--hc-ink-rgb:255,255,255;--icof:none;${INK}}
+  :host(.classic) .card.on${NOLIT} .lbl b.mt{color:var(--hc-ink);font-weight:800}   /* maintenance due on a running machine: its red tint drowned in the orange */
   :host(.classic) .card.unavailable{background:var(--k-card2);border-color:transparent;box-shadow:none}
   @media (hover:hover){
     :host(.classic) .card:hover{background-color:var(--k-surf,var(--k-card))}

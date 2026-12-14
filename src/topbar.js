@@ -208,7 +208,7 @@ export const topbarStyles = `
   .tdrop .chat{flex:1}
   .tdrop .msg{max-width:85%;align-self:flex-start;padding:9px 13px;border-radius:16px 16px 16px 4px;background:var(--hc-fill-3);font-size:14px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
   .tdrop .msg.me{align-self:flex-end;border-radius:16px 16px 4px 16px;background:var(--hc-ui-accent);color:var(--hc-ink)}
-  .tdrop .msg.err{background:color-mix(in srgb, var(--hc-ui-accent) 18%, transparent);color:color-mix(in srgb, var(--hc-ui-accent) 49%, white)}
+  .tdrop .msg.err{background:color-mix(in srgb, var(--hc-ui-accent) 18%, transparent);color:color-mix(in srgb, var(--hc-ui-accent) 49%, var(--hc-ink))}
   .tdrop .dots{display:inline-flex;gap:4px;padding:4px 0}
   .tdrop .dots i{width:6px;height:6px;border-radius:50%;background:var(--hc-ink);opacity:.5;animation:blink 1s ease-in-out infinite}
   .tdrop .dots i:nth-child(2){animation-delay:.15s}

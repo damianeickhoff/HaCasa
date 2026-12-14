@@ -31,6 +31,7 @@ export const novaLightStyles = `
   :host(.nlight) .popup li.on{background:white;border-color:var(--hc-line)}   /* literal: a highlighted row in a light pane */
   /* rain on the weather card: the pale blue is for a dark card, on a light one it takes Classic's deeper blue (the colour sky, .wxdc, keeps its own) */
   :host(.nlight:not(.wxdc)) .card.wxsky :is(.c.wxc .mm:not(.dry),.snt .pp){color:#2f6fc4}   /* literal: rain */
+  :host(.nlight) .popup :is(.fc.hours.h8 div em,.wd em){color:#2f6fc4}   /* literal: rain, also in the weather popup */
   /* titles on a film picture (Library) stand on its dark lower edge: light, whatever the page around it is */
   :host(.nlight) :is(.lvp,.lvw,.card.mlib){--hc-ink-rgb:255,255,255;--hc-ink-inverse-rgb:29,29,31;--icof:none;${INK}color:var(--hc-ink)}
   /* the editor (studio.js) around the preview: light too, otherwise the dark buttons of its bottom bar vanish */
