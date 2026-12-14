@@ -39,6 +39,18 @@ jobs:
       - run: cp CHANGELOG.md docs/changelog.md
       - run: mkdocs build --strict
 
+  # every new feature is in the docs by the time it reaches main: nothing open in DOCS_TODO.md (betas may have open lines)
+  docs-todo:
+    if: github.ref == 'refs/heads/main' || (startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          if grep -n '^- \[ \]' DOCS_TODO.md; then
+            echo "These features are not in the docs yet: write them, tick them in DOCS_TODO.md, then release"
+            exit 1
+          fi
+
   hacs:
     runs-on: ubuntu-latest
     steps:

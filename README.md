@@ -23,7 +23,7 @@ HaCasa started as a set of button-card templates: a calm, good-looking dashboard
 **HaCasa Nova** keeps the idea and throws out the YAML. It is a single JavaScript file that reads your home straight from Home Assistant:
 
 - **Your areas become rooms.** Every entity assigned to an area (directly or through its device) shows up on that room's page. Add a lamp in Home Assistant and it appears; no dashboard to edit.
-- **Everything is set up in the panel.** A four-step wizard on first open, then a settings page with tabs. Settings are stored per Home Assistant user, so they follow you to every device and survive updates.
+- **Everything is set up in the panel.** A four-step wizard on first open, then settings that sit next to your page, so you see every change as you make it. Everyone in the house has a dashboard of their own, which follows them to every device and survives updates.
 - **No dependencies.** No button-card, card-mod, layout-card or theme required.
 
 The look comes from [Homio](https://github.com/iamtherufus/Homio) by iamtherufus: big photo backgrounds, frosted-glass cards, a pill navigation and a lot of breathing room. Nova rebuilds that design as a native panel and adds HaCasa's focus on being friendly for everyone in the house.
@@ -32,16 +32,17 @@ The look comes from [Homio](https://github.com/iamtherufus/Homio) by iamtherufus
 
 | | |
 |---|---|
-| **Home view** | Greeting, date, indoor climate, weather with hourly forecast, a rotating line of things worth knowing (waste pickup, open doors, appointments), status pills and quick actions. It can follow the time of day: weather and agenda in the morning, lights and covers in the evening, a dimmed photo with *All shut?* at night. |
+| **Home view** | Greeting, date, indoor climate, weather with hourly forecast, a rotating line of things worth knowing (waste pickup, open doors, appointments), status pills and quick actions. It can follow the time of day: weather and calendar in the morning, lights and covers in the evening, a dimmed photo with *All shut?* at night. Next to the title stands the weather or another widget: your next appointment, when to leave, the doorbell camera. |
 | **Room pages** | One page per area with a photo, its temperature and humidity, and a scrolling strip of cards. Swipe or scroll between rooms. |
-| **Living photos** | Add a second photo of the room with the lights on and it fades in when a lamp turns on, with small effects for a TV, a speaker or a running appliance. Or let the photo change with the time of day. |
+| **Living photos** | Add a second photo of the room with the lights on and it fades in when a lamp turns on, with small effects for a TV, a speaker or a running appliance. Or let the photo change with the time of day, or pick a live landscape that follows the sun, the moon and the weather outside. |
 | **Movies, music, photos** | Recently added movies and series from Plex, Jellyfin or Emby, your Music Assistant library, and pictures from Home Assistant's media sources (Immich, Synology, Google Photos …), each as a home card and a page of its own. |
 | **Cards** | Lights (vertical dimmer, brightness steps or colour dots), switches and smart plugs (live watts, kWh today, timers), media with artwork and transport, covers, thermostats (drag rail, modes, presets), fans, locks, vacuums, humidifiers, cameras, appliances (Home Connect, Miele …: programme, progress, finish time), groups, scenes and Jinja template cards. |
-| **Pages** | Sensors (attention first, per room or per kind, trend bars), Energy (today per hour, biggest consumers), Automations (toggle, errors, last run), Cameras and System (CPU, memory, disk, network, updates). |
+| **Pages** | Sensors (attention first, per room or per kind, trend bars), Energy (today per hour, biggest consumers), Automations (toggle, errors, last run), Security (alarm, cameras, doors, locks) and System (CPU, memory, disk, network, updates). |
 | **Attention** | Unavailable devices, low batteries, pending updates and persistent notifications in one place, with one-tap install for updates. |
 | **Popups** | Every card opens a detailed popup: brightness, colour and colour temperature, climate modes, media volume, history of the last 24 hours, and a shortcut to Home Assistant's own dialog. |
 | **Per-card settings** | Name, icon, tap and hold behaviour, bottom line, custom action buttons and template overrides per card, plus defaults per card type. |
-| **Extras** | Search, presence pill, alarm keypad, doorbell camera popup, light scene presets per room, guest and vacation modes, idle screen, [several languages](https://damianeickhoff.github.io/HaCasa/extras/#language). |
+| **Themes** | Nova in dark and light, the solid Classic look, a theme editor and a [gallery](https://damianeickhoff.github.io/HaCasa/themes/) with themes from others. |
+| **Extras** | Search, presence pill, alarm keypad, doorbell camera popup, light scene presets per room, guest and vacation modes, a screensaver, holidays and seasons, real planes over your landscape, [several languages](https://damianeickhoff.github.io/HaCasa/extras/#language). |
 | **Phone and tablet** | Built for wall tablets and phones alike: the strip becomes a two-column grid on phones. |
 
 ## Screenshots
@@ -60,7 +61,7 @@ The look comes from [Homio](https://github.com/iamtherufus/Homio) by iamtherufus
     <td><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/energy.png" alt="Energy page"><br><sub><b>Energy</b> · now, today per hour, biggest consumers</sub></td>
   </tr>
   <tr>
-    <td><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/settings.png" alt="Settings"><br><sub><b>Settings</b> · everything in the panel, stored per user</sub></td>
+    <td><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/settings.png" alt="Settings"><br><sub><b>Settings</b> · next to your page, every change shows right away</sub></td>
     <td><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/wizard.png" alt="Setup wizard"><br><sub><b>First run</b> · a four-step setup</sub></td>
   </tr>
 </table>

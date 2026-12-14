@@ -68,7 +68,7 @@ panel_custom:
     The icon works anywhere Home Assistant takes an icon, for example `icon: hacasa:logo` on your own cards.
 
 !!! tip "Make it the start page"
-    In the panel go to **More → HaCasa settings → General → HA start page** to open Home Assistant on HaCasa Nova (per user). See [Best experience](best-experience.md) for that, hiding the sidebar and wall tablets.
+    In the panel go to **More → HaCasa settings → Backup and about → HA start page** to open Home Assistant on HaCasa Nova (per user). See [Best experience](best-experience.md) for that, hiding the sidebar and wall tablets.
 
 ## 2b. Dashboard card
 
@@ -82,8 +82,8 @@ type: custom:hacasa-nova-card
 
 Inside a card the rooms are routed through the URL hash (`/dashboard-home/0#/kitchen`), so the dashboard URL itself never changes.
 
-!!! note "Panel view only"
-    The card fills the whole view. In a masonry or sections view it does not have room to work.
+!!! note "Use a panel view"
+    The card is made to fill the whole view. It also works in a sections view, where it fills its cell and you can resize it, and in a masonry view, where it gets a fixed height. Both leave little room.
 
 Optionally give the card a starting configuration. It is shared by all users, and each user can still change things in the panel settings:
 
@@ -100,9 +100,16 @@ Open the panel and the [setup wizard](first-run.md) starts. Then add [room photo
 
 ## Updating
 
-When a new version is out, administrators see a line in the notification row on the home page: **HaCasa Nova 3.x.x · update available**. Tap it to open Home Assistant's update dialog with the **changelog** (all release notes since your version) and an **Install** button. The same dialog is under **Settings → System → Updates → HaCasa Nova**. After installing, reload the browser.
+When a new version is out, administrators get a popup with what's new:
+
+- **Install** downloads the new version and reloads the page afterwards.
+- **Later** hides the popup for a day.
+- **Skip this version** stays quiet until the next one. The update is then skipped in Home Assistant too.
+- **All changes** shows the full changelog.
+
+There is also a line under the greeting on the home page: **HaCasa Nova 3.x.x · update available**. Tap it for Home Assistant's own update dialog, which is also under **Settings → System → Updates → HaCasa Nova**. If you install from there, reload the browser yourself.
 
 Your settings are stored in Home Assistant, not in the file, so updates never touch them.
 
 !!! note
-    The notice comes from the update entity the Marketplace (or HACS) creates for HaCasa Nova. Installed by hand? Then the panel asks GitHub for the latest release, at most twice a day. Turn the notice off under **More → HaCasa settings → General → Check for updates**.
+    The notice comes from the update entity the Marketplace (or HACS) creates for HaCasa Nova. Installed by hand? Then the panel asks GitHub for the latest release, at most twice a day, and the popup takes you to GitHub instead of installing it. Turn all of this off under **More → HaCasa settings → Backup and about → Check for updates**.

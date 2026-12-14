@@ -53,7 +53,7 @@ A thin vertical bar on the right sets the brightness (drag it; dragging to 0 tur
 </figure>
 </div>
 
-A switch toggles on tap. A switch whose device also reports **power** becomes a plug card: live watts big, kWh used today, and a three-hour sparkline. The bottom line can also be a **timer** (switch off after 15, 30, 60 … minutes), the **cost** today (set your price under *Settings → Energy*), or hourly **bars**. You can link a power sensor by hand when it lives on another device.
+A switch toggles on tap. A switch whose device also reports **power** becomes a plug card: live watts big, kWh used today, and a three-hour sparkline. The bottom line can also be a **timer** (switch off after 15, 30, 60 … minutes), the **cost** today (set your price under *Settings → Connections → Energy*), or hourly **bars**. You can link a power sensor by hand when it lives on another device. For a fridge or a server, **Measure only** in the card settings takes the switch button away.
 
 Where the timer runs:
 
@@ -66,7 +66,7 @@ When it has its own countdown (many Tuya and Zigbee plugs: a `number.…countdow
 <div markdown>
 <b>In Home Assistant</b>
 
-Once an admin has pressed *Settings → General → Plug timers → Run them in Home Assistant*. That adds one script, `script.hacasa_nova_switch_timer`, which you can see in the script editor. The timer keeps running when you close the panel; a restart of Home Assistant stops it.
+Once an admin has pressed *Settings → Devices and behaviour → Lights and plugs → Plug timers → Run them in Home Assistant*. That adds one script, `script.hacasa_nova_switch_timer`, which you can see in the script editor. The timer keeps running when you close the panel; a restart of Home Assistant stops it.
 </div>
 <div markdown>
 <b>In the browser</b>
@@ -111,6 +111,8 @@ Washing machines, dishwashers and dryers are recognised in two ways:
 </div>
 
 Artwork as the card background, title and artist, and previous / play-pause / next on the card. When the same TV appears through several integrations (Android TV, Cast, Bravia), they are merged into one card.
+
+Players with sources that can't be switched off, like Sonos, get a **source button** next to the transport buttons. *Source button* in the card settings turns it on or off for any player.
 
 ## Climate
 
@@ -193,15 +195,15 @@ A live snapshot that refreshes every few seconds without flicker; tap for the st
 </figure>
 <figure markdown>
 ![Weather card](assets/cards/weather.webp)
-<figcaption>Weather: condition, temperature and a rain heads-up</figcaption>
+<figcaption>Weather: now, today and tomorrow</figcaption>
 </figure>
 <figure markdown>
 ![Waste card](assets/cards/waste.webp)
-<figcaption>Waste: the next pickups</figcaption>
+<figcaption>Waste: which bin goes out, and when</figcaption>
 </figure>
 <figure markdown>
 ![Agenda card](assets/cards/agenda.webp)
-<figcaption>Agenda: the next events from your calendars; the popup is a week grid</figcaption>
+<figcaption>Calendar: the next events; the popup is a week grid</figcaption>
 </figure>
 <figure markdown>
 ![Scenes card](assets/cards/scenes.webp)
@@ -209,31 +211,132 @@ A live snapshot that refreshes every few seconds without flicker; tap for the st
 </figure>
 <figure markdown>
 ![Energy card](assets/cards/energy.webp)
-<figcaption>Energy: power now and today's use</figcaption>
+<figcaption>Energy: what matters now, and where the power comes from</figcaption>
 </figure>
 </div>
 
-Waste pickups work with the Afvalbeheer and Afvalwijzer integrations and any sensor with a date. Attention, Weather, Household, Security and Agenda are on the home view by default; so is **Birthdays** once you pick one or more birthday calendars under Settings → Calendar & waste (it only shows when a birthday falls in the next 30 days, or the number of days you set); the thermostat, waste, scenes and energy cards are added through *Add card*.
+Attention, Weather, Household, Security and Calendar are on the home view by default, the last three when you have the entities for them. The others you add through *Add card*.
+
+### Weather
+
+The temperature is at the top left, with what it feels like and whether rain is coming. The icon is in the top right corner; in the realistic style you see the sky itself. At the bottom are **today and tomorrow** side by side, each with the high, the low and the chance of rain. It looks the same on a phone.
+
+On the right stand the **UV index** (by day) and the **outdoor air quality**, each with a colour for how good or bad it is. While an official **weather warning** applies, it takes the place of the line about rain. They show when HaCasa has a source for them:
+
+| | source |
+|---|---|
+| Weather warnings | the NL Weather integration (KNMI) or DWD |
+| UV index | OpenUV, otherwise your weather entity |
+| Air quality | an AQI sensor you choose |
+| Pollen (in the popup) | DWD Pollenflug or Kleenex Pollenradar |
+
+Each has its own switch in the card's settings, and you can pick another source there. That is also where you choose the **weather style**: *realistic*, *simple* (line icons) or *drawn* (flat illustrations), for every weather icon in the panel.
+
+Tap the card for the [forecast](extras.md#weather).
+
+### Calendar
+
+Each calendar card chooses **its own calendars**, in its card settings. **Settings → Connections → Calendars** is the default for all of them: a card can hide one of those, or show one you left out there.
+
+You can put more than one calendar card on the home page, for example one for work and one for the family.
+
+### Waste
+
+The card knows three styles, chosen in its settings:
+
+- **On the kerb:** a small street with your bins in it.
+- **One big bin:** the next bin, with the days to go.
+- **Text only:** the day and the pickups after it, without a drawing.
+
+<div class="grid2" markdown>
+<figure markdown>
+![Waste card, on the kerb](assets/cards/waste.webp)
+<figcaption>On the kerb</figcaption>
+</figure>
+<figure markdown>
+![Waste card, one big bin](assets/cards/waste-bin.webp)
+<figcaption>One big bin</figcaption>
+</figure>
+<figure markdown>
+![Waste card, text only](assets/cards/waste-plain.webp)
+<figcaption>Text only</figcaption>
+</figure>
+</div>
+
+During the week it shows which bin is next, and when. From **16:00 on the day before**, it asks you to put the bin out. Tap **It's out** and it stops asking. When an administrator taps it, that counts for every screen in the house. From anyone else it counts on the screens where they are logged in. Tapped too soon? The card's popup has **Not out yet**.
+
+**Finding the pickups.** HaCasa finds the sensors and calendars of most waste integrations by itself, such as Afvalbeheer, Afvalwijzer, Waste Collection Schedule, Garbage Collection, Twente Milieu, ReCollect Waste, Ridwell and Abfall+. Sensors that hold a date and are named after waste work too. Found the wrong ones, or none? Choose them yourself, one sensor per kind of waste, in the card's settings or under **Settings → Connections → Waste**. Each kind has a name and a colour, and you can change both.
+
+### Energy
+
+One card that says what matters now: how much power comes **from the grid**, how much is **left over** and going back, or what the house **uses**. The bar shows where the power comes from: solar, battery or grid. Below it is what you used today.
+
+It works with what you have. A smart meter alone is enough, and so are solar panels alone. With a smart meter and solar panels it can tell when you have power left over.
+
+You choose the sensors while you add the card, or later in its settings. They are the same ones as under **Settings → Connections → Energy**, for the whole house, so only an administrator can change them.
+
+!!! note "Where did the Solar card go?"
+    The Energy card does its job since 3.2. If you had the Solar card on a page, the Energy card takes its place.
+
+### Birthdays
+
+Shows the next birthday and the two after it. The card only appears when there is one coming up within 30 days, or the number of days you set. Pick your birthday calendars in the **card's own settings** (add the card, or open it under *Settings → Cards → The panel's own cards*).
 
 ## More home view cards
 
-Seven more cards can sit on the home view. Security and Household appear by themselves when the entities exist. List, Timers, Car, Solar and Garden are added through *Add card*; Car and Garden are set up in their card settings, Solar takes its sensors under **Settings → Energy**.
+Security and Household appear by themselves when the entities exist. The others are added through *Add card* and set up in their card settings.
+
+<div class="grid2" markdown>
+<figure markdown>
+![Security card](assets/cards/security.webp)
+<figcaption>Security: alarm, doors, windows and cameras</figcaption>
+</figure>
+<figure markdown>
+![Household card](assets/cards/household.webp)
+<figcaption>Household: who is home, away or on the way</figcaption>
+</figure>
+</div>
 
 | card | shows | needs |
 |---|---|---|
 | **Security** | the alarm state, open doors and windows, locks and the number of cameras in one card; the popup arms the alarm, lists what is open, locks and unlocks, and shows every camera | an alarm panel or a lock |
-| **Household** | everyone with their picture (grey when away), who is away and since when, the zone they are in, or *on the way · 12 km · 14 min* when the [Proximity](https://www.home-assistant.io/integrations/proximity/) integration or a travel-time sensor named after the person exists | person entities |
+| **Household** | everyone with their picture (grey when away), who is away and since when, the zone they are in, or *on the way · 12 km · 14 min* when the [Proximity](https://www.home-assistant.io/integrations/proximity/) integration or a travel-time sensor named after the person exists. In its settings you leave people out, such as a guest account | person entities |
 | **List** | the first open items of a to-do list with a tick box each; the popup has the whole list, an add field and *Clear completed* | a `todo` entity (Home Assistant's shopping list counts); the card picks a shopping list by itself, another list is chosen in its card settings |
 | **Timers** | running timers counting down, with +5 / +15 / +60 minutes; idle timers start from the card or the popup | `timer` helpers |
 | **Car** | the charge as a ring, the range, charging power and when the battery is full; a start / stop button when a switch is set | the battery sensor, the rest optional (card settings) |
-| **Solar** | solar power now, today's yield, the home battery and how much of your use is your own power; bars of today's yield | a solar power sensor under Settings → Energy, optionally a daily sensor and a battery |
+| **Planes** | the planes over your house. *Route* shows the nearest one with how far along its way it is, *List* the three nearest; with nothing overhead it says which one passed last. See [Planes](#planes) | the Flightradar24 integration |
+| **New in the library** | recently added films and series, or what you were watching | a media server, see [Library](pages.md#library) |
+| **New in music** | your music library, or what is playing | Music Assistant, see [Music](pages.md#music) |
+| **Photos** | your photos as a slideshow in a card | a photo source, see [Photos](pages.md#photos) |
+| **Actions** | [your own buttons](#actions-card) | nothing |
 | **Garden** | watering zones as buttons, the next run and today's rain | switches or valves per zone (card settings) |
+
+### Actions card
+
+A card with your own buttons. Each button has a name, an icon, an entity and an action. Leave the action empty for what makes sense: toggle a light or switch, start a script, run an automation. You see the card while you set it up.
+
+### Planes
+
+The planes that fly over your house, live. Tap the card, or a plane in a live landscape, for the overview: a **radar** with everything in the air around you, and for each plane the route, height, speed, distance and where to look.
+
+It needs the free [Flightradar24 integration](https://github.com/AlexandrErohin/home-assistant-flightradar24) from HACS. Set its **radius to 60000 metres**: its own default of 1000 metres shows next to nothing.
+
+<div class="grid2" markdown>
+<figure markdown>
+![Planes card](assets/cards/planes.webp)
+<figcaption>Planes: the nearest one</figcaption>
+</figure>
+</div>
+
+In the card's settings you choose *Route* or *List*, how far away a plane still counts, and whether the [planes also fly in the live landscape](photos.md#real-planes), behind your pages and in the screensaver.
+
+### Air quality
 
 **Air quality** is a room card: a room with a CO₂, VOC, fine dust (PM2.5 / PM10), AQI, NO₂ or ozone sensor gets one, with up to four readings rated good / so-so / poor, a one-line advice ("CO₂ is high: open a window") and the humidity. It can be placed on the home view too through *Add card → Air quality*.
 
 ## All shut?, All covers and Lights
 
-Three home view cards you can add with *Add card*, or that come by themselves with **Home page follows the situation** (Settings → Home page):
+Three home view cards you can add with *Add card*, or that come by themselves with **Home page follows the situation** (*Settings → Home page → Situation*):
 
 - **All shut?** lists what is still on or open: lights, doors and windows, covers, media and running appliances. One button switches the lights and media off. You can leave single items out.
 - **All covers** moves every cover up, stops them or moves them down.
@@ -249,13 +352,13 @@ Three styles: *tiles* shows a chip per member that toggles that one (with more m
 
 A light group gets the light card's bottom line: **Bottom** in the card's ⋯ settings offers *brightness steps* and *colours* (colour dots or warm / neutral / cool white, depending on what the members support), and a tap sends that to every light in the group. Groups also take the tap and hold behaviour and up to three action buttons like any other card; an action button without an `entity_id` targets all members.
 
-The group's popup lists the members; a tap toggles one, holding it opens that light, fan or switch in its own popup (with an arrow back to the group). A light group with dimmable lights also gets a brightness slider there: *together* moves every light at once, *per light* shows one slider under each light.
+The group's popup lists the members; a tap toggles one, holding it opens that light, fan or switch in its own popup (with an arrow back to the group). A light group with dimmable lights also gets a brightness slider there: *together* moves every light at once, *per light* shows one slider under each light. Switch from brightness to **colour temperature** to make all of them warmer or cooler, together or per light.
 
 ## Graphs
 
-**Settings → Graphs** adds a card with a line of one numeric sensor (temperature, humidity, power, …) over the last 3 hours to 7 days, placed in a room or on the home view. The corner shows the current value, the line under it the trend, and the subtitle the average and the range for the period. Tapping opens the Home Assistant history dialog of the sensor. Name, icon and tap behaviour can be changed per card like on any other card.
+**Add card → Graph** adds a card with a line of one numeric sensor (temperature, humidity, power, …) over the last 3 hours to 7 days. It can stand in a room or on the home view. The corner shows the current value, the line under it the trend, and the subtitle the average and the range for the period. Tapping opens the Home Assistant history dialog of the sensor. Name, icon and tap behaviour can be changed per card like on any other card.
 
-Door, window and motion cards can take the same layout: set **Bottom** to *graph (on/off line)* in the card's ⋯ settings (or for all of them under **Settings → Card defaults**). The line then steps between off and on over the last 24 hours, with today's total on the bottom line.
+Door, window and motion cards can take the same layout: set **Bottom** to *graph (on/off line)* in the card's ⋯ settings (or for all of them under **Settings → Devices and behaviour → Card defaults**). The line then steps between off and on over the last 24 hours, with today's total on the bottom line.
 
 ## Light scenes
 
@@ -266,7 +369,7 @@ Door, window and motion cards can take the same layout: set **Bottom** to *graph
 </figure>
 </div>
 
-Every room with lights gets a **Light scenes** card. Save the current state of the room's lights (on/off, brightness, colour) as a preset and recall it with one tap.
+A room with lights can have a **Light scenes** card: add it through *Add card*. Save the current state of the room's lights (on/off, brightness, colour) as a preset and recall it with one tap.
 
 ## Template cards
 
@@ -277,7 +380,7 @@ Every room with lights gets a **Light scenes** card. Save the current state of t
 </figure>
 </div>
 
-**Settings → Template cards** is a **library** of cards whose text, label and visibility condition are **Jinja templates**, rendered live by Home Assistant. A template gets a name, an icon and a tap action (details, toggle, a service call or navigation). The entity is not part of the template: you pick it when you place the card, and write `$entity` wherever it goes:
+**Settings → Cards → Template cards** is a **library** of cards whose text, label and visibility condition are **Jinja templates**, rendered live by Home Assistant. A template gets a name, an icon and a tap action (details, toggle, a service call or navigation). The entity is not part of the template: you pick it when you place the card, and write `$entity` wherever it goes:
 
 ```jinja
 {{ states('$entity') | int }} days        ← text

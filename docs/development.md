@@ -69,10 +69,14 @@ src/
   model.js      registries and states → rooms and the home model
   cards.js      card renderers and tap/hold behaviour
   popups.js     popups, the setup wizard and the card settings form
-  pages.js      Sensors, Energy, Automations, Cameras, System
+  pages.js      Sensors, Energy, Automations, Security, System
   settings.js   the settings page and per-user storage
   features.js   quick actions, doorbell, updates, light scenes
-  extras*.js    keypad, idle screen, history, statistics, calendar
+  extras*.js    keypad, history, statistics, calendar
+  studio.js     the settings and edit mode next to the page
+  saver*.js     the screensaver
+  widgets.js    the widgets next to the title
+  integrations/ the Library, Music and Photos pages and WashData
   i18n.js       t(), the language list and fallbacks (the Dutch text is the key)
   lang/         one file per language (en.js, de.js, …), found by build.mjs
   styles.js     all CSS; the theme tokens (--hc-*) at the top
@@ -99,7 +103,7 @@ Nova is themeable: a theme sets the `--hc-*` custom properties, and everything r
 | Status | `var(--hc-warn)`, `--hc-alert`, `--hc-ok`, `--hc-open`, `--hc-heat`; softer versions with `color-mix(in srgb, var(--hc-alert) 35%, transparent)` or, for pale text, `color-mix(in srgb, var(--hc-alert) 30%, white)` |
 | Dark wells, scrims, panes | `rgba(var(--hc-shade-rgb), .3)`, `rgba(var(--hc-pane-rgb), .6)`, `rgba(var(--hc-pane-2-rgb), .8)` |
 | A grey that reads on light and dark surfaces | `rgba(var(--hc-neutral-rgb), .12)` |
-| Shadows | `var(--hc-shadow)`, `--hc-shadow-float`, `--hc-shadow-modal`, `--hc-highlight`, or your own geometry with `rgba(var(--hc-shadow-rgb), calc(.3 * var(--hc-shadow-k)))` |
+| Shadows | `var(--hc-shadow)` (cards), `--hc-shadow-pill`, `--hc-shadow-float`, `--hc-shadow-modal`, `--hc-highlight`, or your own geometry with `rgba(var(--hc-shadow-rgb), calc(.3 * var(--hc-shadow-k)))` |
 | Corners | `var(--hc-radius-sm)` 6 · `--hc-radius` 8 · `-md` 10 · `-lg` 12 · `-xl` 14 · `-2xl` 22, or an offset such as `calc(var(--hc-radius) + 8px)`; pills stay `999px`, circles `50%` |
 | Glass blur | `blur(var(--hc-blur))`, `blur(var(--hc-blur-strong))` |
 | Font | `var(--hc-font)` |
@@ -125,7 +129,7 @@ Custom CSS in a theme shouldn't depend on Nova's class names, which change whene
 | `pill` | the status pills under the title | `on` |
 | `weather-summary` | the weather in the hero | |
 | `card-row` | the row of cards | |
-| `card` | every card | state: `on`, `unavailable`, `colored` (a lamp with a colour), `heating`, `cooling`; kind: `light`, `climate`, `cover`, `media`, `camera`, `weather`, `fan`, `plug`, `group`, `people`, `security`, `todo`, `air`, `garden`, `timers`, `ev`, `sensor`, `graph` |
+| `card` | every card | state: `on`, `unavailable`, `colored` (a lamp with a colour), `heating`, `cooling`; kind: `light`, `climate`, `cover`, `media`, `camera`, `weather`, `fan`, `plug`, `group`, `people`, `security`, `todo`, `air`, `garden`, `timers`, `ev`, `sensor`, `graph`, `planes` |
 | `card-icon`, `card-state`, `card-name`, `card-info` | the parts of a card | |
 | `overlay`, `popup`, `popup-title` | the dimmed layer behind a popup, the popup, its title | |
 | `menu`, `toast`, `banner`, `tab-bar` | menus, short messages, the status line at the bottom, the phone's tab bar | |

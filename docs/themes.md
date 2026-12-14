@@ -10,7 +10,9 @@ A HaCasa theme restyles the panel: the accent colour, lit cards, the glass, corn
     - **Start from**: Nova, Nova light, Classic, Classic dark, Midnight, Sand and Classic Gold. Picking one sets the look underneath and resets the colours and shapes. Your own CSS stays.
     - **Colours**: the accent (the active room, buttons that are on, what's selected) and lit cards, each with a few swatches, a colour picker and a hex field. On a light colour the text of a lit card turns dark by itself. On Nova you can also switch off *Lights in their own colour*.
     - **Glass** (Nova): light or smoked glass, how much of the photo shows through, and the blur.
-    - **Shape and spacing**: corners (Nova; for Classic, use the corners under *Cards*), the space between cards, the shadow and the font. Only fonts already on your device are offered; a theme never loads anything from the internet.
+    - **Overlay**: the veil over the background that keeps the text readable: the standard one, a colour of your own with its opacity, or none. What you pick here replaces the overlay of the default background. A page can still have its own (see [Photos](photos.md#brightness-blur-crop-and-overlay)); the editor names those pages, and **Let them follow the theme** removes theirs.
+    - **Shape and spacing**: corners (Nova; for Classic, use the corners under *Cards*), the space between cards and the font. Only fonts already on your device are offered; a theme never loads anything from the internet.
+    - **Shadow**: none, soft, strong or custom. *Custom* gives the shadow under cards, pills and the top bar its own colour, opacity, blur and distance. With distance 0 it becomes a glow all around.
     - **Cards**, **Text and icons**, **Colours per state**, **Pills**, **Top bar**, **Popups and settings**: finer options, folded up until you need them. See [Finer options](#finer-options).
     - **Readability**: the contrast of text on cards, on lit cards, on the accent and on every other colour your theme sets, measured over an average photo. 4.5:1 reads well.
 - **CSS**: your own CSS, with a check under it and the list of part names. Tap a name to add a rule for it.
@@ -74,6 +76,8 @@ The comment at the top names the theme. `base` is the look underneath: `nova`, `
 | `--hc-blur` | the glass blur (Nova) |
 | `--hc-gap` | the space between cards |
 | `--hc-shadow-k` | shadow strength: `0` none, `1` normal, `2` strong |
+| `--hc-card-shadow-color`, `--hc-card-shadow-blur`, `--hc-card-shadow-y` | a shadow of your own under cards, pills and the top bar: its colour with opacity (`rgba(0,0,0,.35)`), blur and distance |
+| `--hc-wash` | the overlay between the background and the cards: `none`, or an image such as a gradient |
 | `--hc-font` | the font stack |
 | `--hc-warn`, `--hc-alert`, `--hc-ok`, `--hc-open`, `--hc-heat`, `--hc-cool` | the status colours; add `--hc-open-ink-rgb`, `--hc-heat-ink-rgb` or `--hc-cool-ink-rgb` to fill the whole card with the colour |
 
