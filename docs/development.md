@@ -70,6 +70,7 @@ src/
   cards.js      card renderers and tap/hold behaviour
   popups.js     popups and the card settings form
   setup.js      the setup on the first visit
+  fresh.js      notices that the browser runs an old copy after an update
   pages.js      Sensors, Energy, Automations, Security, System
   settings.js   the settings page and per-user storage
   features.js   quick actions, doorbell, updates, light scenes

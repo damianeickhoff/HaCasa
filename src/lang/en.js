@@ -2208,4 +2208,6 @@ export default {
   "Meer → HaCasa instellingen, met een zoekveld": "More → HaCasa settings, with a search box",
   "Je dashboard staat klaar": "Your dashboard is ready",
   "Aan de slag": "Get started",
+  "HaCasa Nova {v} is geïnstalleerd, maar deze browser houdt de oude versie vast. Wis de cache van de browser of de app.": "HaCasa Nova {v} is installed, but this browser holds on to the old version. Clear the cache of the browser or the app.",
+  "Bijgewerkt naar HaCasa Nova {v}": "Updated to HaCasa Nova {v}",
 };

@@ -36,7 +36,7 @@
     Switch on **Settings → Appearance → Performance mode**, and **Animations** off if that isn't enough. See [Performance mode](settings.md#performance-mode).
 
 ??? question "I see an old version after an update"
-    Your browser still has an old copy. Reload the page; in the Home Assistant app, close the app completely and open it again. **Settings → Backup and about → Help with a problem → Create report** tells you whether the version that is running is the one you installed.
+    From 3.2 on HaCasa notices this by itself: it fetches the new version and reloads once, as soon as nobody is using the screen and no popup or settings are open. When you update from an older version, your browser can hold on to its old copy for up to a month, and a normal reload doesn't change that. Press **Ctrl + F5** once on the HaCasa page (**Cmd + Shift + R** on a Mac). If that doesn't help, or in the Home Assistant app, clear the cache of the browser or the app and open it again. **Settings → Backup and about → Help with a problem → Create report** tells you whether the version that is running is the one you installed.
 
 ??? question "My settings look wrong since I changed something"
     **Settings → Backup and about → Earlier settings** puts an earlier version back. See [Earlier settings](settings.md#earlier-settings).

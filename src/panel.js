@@ -30,6 +30,7 @@ import { renderSettings, loadUserConfig, saveUserConfig, watchUserConfig, mergeC
 import { viewing, setView, isAdmin, copyMineTo, profilesOn, personalChanges, sharedChanges, applyToAll, storing } from "./profiles.js";
 import { applyGlobal } from "./card-globals.js";
 import { setupPatch } from "./setup.js";
+import { keepFresh } from "./fresh.js";
 import { topPills, topDrop, sideRoom } from "./topbar.js";
 import { wasteOut } from "./waste-card.js";
 import { keepDraft, draftOffer, forgetDraft, diffList } from "./unsaved.js";
@@ -335,7 +336,7 @@ class HacasaNova extends LitElement {
     }
     this._attentionTick = attentionTick;
     if (!this.preview) {   // a preview (studio.js) gets these from the panel that made it
-      watchTriggers(this); saverWatch(this);
+      watchTriggers(this); saverWatch(this); keepFresh(this);
       if (!viewing() && this.userConfig?.setupDone && !this.userConfig.kept30 && !this._keepRan && this.hass.areas && Object.keys(this.hass.states).length) { this._keepRan = true; this.migrateKeep(); }
       if (!this._wizardShown && this.userConfig !== undefined && !this.userConfig?.setupDone && !this.cardConfig) { this._wizardShown = true; this.popup = { type: "wizard", step: 0 }; }
       if (!this._hinted && !viewing() && this.userConfig !== undefined && this.userConfig?.setupDone && !this.userConfig?.hintSeen) { this._hinted = true; this.showToast(t("Tik op een kaart om te schakelen, houd vast voor details. Via ⋯ in de popup stel je dit per kaart in."), 9000, "info"); this.saveUser({ hintSeen: true }); }

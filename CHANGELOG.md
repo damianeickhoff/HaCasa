@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **The new version shows up by itself after an update.** Browsers keep the old file for up to a month, so a screen could go on with the previous version, also after a reload. HaCasa now notices that, fetches the new one and reloads once, when nobody is using the screen. A wall tablet that's always open does it too. This works from this version on: coming from an older one, press Ctrl + F5 once (Cmd + Shift + R on a Mac), or clear the cache in the app.
+- **Fixed:** *Reload* after installing an update from HaCasa itself could bring back the old version.
+
 ## 3.2.0-beta.13 (beta)
 
 - **New look for the Library, Music and Photos pages.** The tabs, filters and search now sit in one line at the top, and the big picture below it shows in full colour instead of behind a dark veil: a film or series on its own artwork, your photo of this day with two more beside it. Posters have their title underneath, rows are easier to tell apart, and the page takes its colours from what you're looking at. A film without a backdrop (Plex) shows its poster.

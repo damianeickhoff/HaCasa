@@ -4,6 +4,7 @@
 import { html, nothing } from "lit";
 import { t } from "./i18n.js";
 import { selfUpdate, REPO } from "./features.js";
+import { reloadFresh } from "./fresh.js";
 
 const LATER = "hacasa-nova:update-later", NOTES = new Map();
 const store = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
@@ -55,7 +56,7 @@ export function updatePopup(p, pop) {
     }}>${t("Installeren")}</button></div></div>`;
   if (pop.step === "done") return html`<div class="popup updq"><div class="big">${t("Nu opnieuw laden?")}</div>
     <div class="sub">${t("HaCasa Nova {v} is geïnstalleerd. De pagina laadt opnieuw om de nieuwe versie te gebruiken.", { v })}</div>
-    <div class="modes n2"><button data-close>${t("Annuleren")}</button><button class="on" @click=${() => location.reload()}>${t("Opnieuw laden")}</button></div></div>`;
+    <div class="modes n2"><button data-close>${t("Annuleren")}</button><button class="on" @click=${() => { p.openPopup({ ...pop, loading: true }); reloadFresh(); }} ?disabled=${!!pop.loading}>${t("Opnieuw laden")}</button></div></div>`;
   const list = notes(p, u), busy = !!pop.busy;
   const later = () => { store(LATER, { v: u.to, at: Date.now() }); p.popup = null; };
   const skip = () => { if (u.ent) p.call("update", "skip", { entity_id: u.ent }); else store("hacasa-nova:update-skip", u.to); p.popup = null; };
