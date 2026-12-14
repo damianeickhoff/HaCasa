@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.2.0-beta.14 (beta)
 
 - **The new version shows up by itself after an update.** Browsers keep the old file for up to a month, so a screen could go on with the previous version, also after a reload. HaCasa now notices that, fetches the new one and reloads once, when nobody is using the screen. A wall tablet that's always open does it too. This works from this version on: coming from an older one, press Ctrl + F5 once (Cmd + Shift + R on a Mac), or clear the cache in the app.
 - **Fixed:** *Reload* after installing an update from HaCasa itself could bring back the old version.
