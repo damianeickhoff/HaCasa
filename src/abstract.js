@@ -4,7 +4,7 @@
 // becomes a blob: address that the page background uses like any photo. Light ones get dark text in the Classic theme.
 // On the page they move (<hcn-abs>, below): the blobs each wander along their own path. Page settings → Background has a
 // switch for it (bgMove: "off").
-// The live landscapes of the screensaver are backgrounds from HaCasa too ("hacasa:land-lake", "hacasa:art-lake"): they are
+// The live landscapes of the screensaver are backgrounds from HaCasa too ("hacasa:art-lake"): they are
 // drawn by <hcn-land> (saver-land.js), moving or not, and count as a photo for everything that looks at the tone.
 import { html, nothing } from "lit";
 import { t } from "./i18n.js";

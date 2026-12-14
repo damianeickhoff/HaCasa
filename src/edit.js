@@ -6,11 +6,14 @@ import { ACTION_CARD_PREFIX, ACTION_CARD_ICON, actionCall, defaultActionService 
 import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { t, locale } from "./i18n.js";
+import { isAdmin, profilesOn } from "./profiles.js";
 import { domain, num, unavailable, icon, labelClick } from "./util.js";
-import { cardFor, homeCards, findCard, anyIco, cardCfg, actionCard } from "./cards.js";
+import { cardFor, homeCards, findCard, anyIco, cardCfg, actionCard, showsByItself } from "./cards.js";
 import { GRAPH_HOURS } from "./graph.js";
+import { newAgendaKey, allCalendars } from "./agenda-card.js";
 import { iconInput } from "./iconpicker.js";
 import { options, entityIds, numericIds, serviceNames } from "./lists.js";
+import { inSide, peek, commitAdd } from "./addpanel.js";
 
 export const canEdit = p => !!p.hass?.user?.is_admin;
 /** entity domains that have a card */
@@ -32,10 +35,11 @@ function editDown(p, key, ev) {
   ev.stopPropagation();                                                  // not the strip's own drag-to-scroll
   // the grip in the badge drags straight away, also on touch; the card itself (the shield) needs a long press there
   const shield = ev.currentTarget, grip = shield.classList.contains("grip"), touch = ev.pointerType !== "mouse" && !grip, x0 = ev.clientX, y0 = ev.clientY;
-  let dragging = false, moved = false, timer = null, ghost = null, ox = 0, oy = 0, z = 1;
+  const keysNow = () => [...(shield.closest(".strip")?.querySelectorAll(".ecard:not(.etemp)") || [])].map(c => c.dataset.key);
+  let dragging = false, moved = false, from = [], timer = null, ghost = null, ox = 0, oy = 0, z = 1;
   // the card itself turns into a dashed slot; a copy of it follows the pointer (slightly lifted and tilted)
   const start = () => {
-    dragging = true; p.editDrag = key; try { shield.setPointerCapture(ev.pointerId); } catch {}
+    dragging = true; from = keysNow(); p.editDrag = key; try { shield.setPointerCapture(ev.pointerId); } catch {}
     const card = shield.closest(".ecard")?.querySelector(":scope > .card");
     if (!card) return;                                                   // a card that renders nothing (its entity is gone): the slot still moves, just without a lifted copy
     const r = card.getBoundingClientRect();
@@ -66,7 +70,7 @@ function editDown(p, key, ev) {
   };
   const up = () => { clearTimeout(timer); removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
     if (ghost) { ghost.remove(); ghost = null; }
-    if (dragging) { p.editDrag = null; p.saveOrder(); } else if (!moved && !grip) p.openCardForm(key); };
+    if (dragging) { p.editDrag = null; if (p.editOrder && p.editOrder.join("\n") !== from.join("\n")) p.saveOrder(key, from); } else if (!moved && !grip) p.openCardForm(key); };
   addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up);
 }
 
@@ -74,28 +78,56 @@ function editDown(p, key, ev) {
 const ownCard = (p, key, ck) => [...(p.pageCfg(key).add || []), ...(p.pageCfg(key).keep || [])].includes(ck) || (ck.startsWith("group:") && (p.config.groups || []).some(g => "group:" + g.id === ck && (g.room || "home") === key)) || (ck.startsWith("graph:") && (p.config.graphs || []).some(g => "graph:" + g.id === ck && (g.room || "home") === key));
 export const hiddenCards = (p, key) => { const hid = new Set(p.pageCfg(key).hidden || []); return p.orderCards(p.pageCards(key), p.pageCfg(key).order).filter(c => hid.has(c.key)); };
 
+const roomOf = (p, key) => key === "home" ? null : p.rooms?.find(r => r.id === key) || null;
+/** the cards that stand further forward right now (Dynamic, the situation) than in your own order: they pass a card that comes first there */
+function lifted(now, own) {
+  const at = new Map(own.map((k, i) => [k, i])), out = new Set(); let min = Infinity;
+  for (let i = now.length - 1; i >= 0; i--) { const n = at.get(now[i]); if (n === undefined) continue; if (n > min) out.add(now[i]); else min = n; }
+  return out;
+}
+/** your own order after card `k` moved in the strip, from the order `from` to what is on screen now (p.editOrder). Only k moves, and
+    only past the cards it passed on screen, so cards that are first just for now don't end up first for good.
+    first: the labels of the cards that make the page look different from the strip around k right now */
+export function movedOrder(p, key, k, from) {
+  const pc = p.pageCfg(key), hid = new Set(pc.hidden || []), list = p.pageCards(key), shown = p.editOrder;
+  const own = [...new Set([...(pc.order || []), ...p.orderCards(list, pc.order).map(c => c.key)])];   // cards that are away for now (no appointment, say) keep their place
+  const i = from.indexOf(k), j = shown.indexOf(k), passed = new Set(j > i ? from.slice(i + 1, j + 1) : from.slice(j, i));
+  const rest = own.filter(x => x !== k), was = own.indexOf(k), at = rest.map((x, n) => passed.has(x) ? n : -1).filter(n => n >= 0);
+  const to = !at.length ? was : j > i ? Math.max(was, at.at(-1) + 1) : Math.min(was, at[0]);
+  const order = [...rest.slice(0, to), k, ...rest.slice(to)];
+  const now = p.nowOrder(key, p.orderCards(list, order).filter(c => !hid.has(c.key)), roomOf(p, key), false).map(c => c.key), n = now.indexOf(k);
+  const name = x => list.find(c => c.key === x)?.label;
+  const ahead = now.slice(0, n).filter(x => shown.indexOf(x) > j), kFirst = now.slice(n + 1).some(x => shown.includes(x) && shown.indexOf(x) < j);
+  return { order, first: (kFirst ? [k] : ahead).map(name).filter(Boolean) };
+}
+
 export function editStrip(p, key) {
-  const pc = p.pageCfg(key), hid = new Set(pc.hidden || []), all = p.orderCards(p.pageCards(key), p.editOrder || pc.order).filter(c => !hid.has(c.key));
-  const keys = all.map(c => c.key);
+  // the page as it is right now: the same order as outside edit mode, until you move a card yourself (then it stays where you put it)
+  const pc = p.pageCfg(key), hid = new Set(pc.hidden || []), room = roomOf(p, key);
+  const own = p.orderCards(p.pageCards(key), pc.order).filter(c => !hid.has(c.key)), isOwn = new Set(own.map(c => c.key));
+  // cards Dynamic adds while something runs (a playing speaker, a busy washer or plug) are shown too, but marked and not
+  // movable: they come and go by themselves (Settings → Dynamic → Temporary cards)
+  const now = p.nowOrder(key, key === "home" || room ? p.tempCards(own, room) : own, room), mine = now.filter(c => isOwn.has(c.key));
+  const all = p.editOrder ? p.orderCards(mine, p.editOrder) : mine, keys = all.map(c => c.key), up = lifted(mine.map(c => c.key), own.map(c => c.key));
   /** one place earlier (-1) or later (+1): for touch screens, keyboards and anyone who'd rather not drag (#195) */
-  const shift = (k, d) => { const i = keys.indexOf(k), j = i + d; if (j < 0 || j >= keys.length) return; const next = [...keys]; [next[i], next[j]] = [next[j], next[i]]; p.editOrder = next; p.saveOrder(); };
-  // cards Dynamic adds while something runs (a playing speaker, a busy washer or plug): shown too, so the page looks like it
-  // does now, but marked and not movable: they come and go by themselves (Settings → Dynamic → Temporary cards)
-  const room = key === "home" ? null : p.rooms?.find(r => r.id === key), page = key === "home" || room ? p.pageCards(key) : null;
-  const temp = page ? (l => l.slice(0, l.length - page.length))(p.tempCards(page, room)) : [];
-  const tmp = temp.map(c => html`<div class="ecard etemp" title=${t("Tijdelijke kaart: Dynamisch zet hem hier zolang het apparaat bezig is")}>${c.tpl}<div class="shield"></div>
-    <div class="hban"><ha-icon icon="mdi:auto-fix"></ha-icon>${t("Tijdelijk")}</div></div>`);
-  return [...tmp, ...all.map((c, i) => { const cond = p.condHiddenCard(c.key);
-    return html`<div class=${classMap({ ecard: true, hid: cond, lift: p.editDrag === c.key })} data-key=${c.key}>
+  const shift = (k, d) => { const i = keys.indexOf(k), j = i + d; if (j < 0 || j >= keys.length) return; const next = [...keys]; [next[i], next[j]] = [next[j], next[i]]; p.editOrder = next; p.saveOrder(k, keys); };
+  // while a card is being added in the studio (addpanel.js): the new card, marked, or the place it goes
+  const mk = p._mark?.page === key ? p._mark : null, mkKey = !mk ? null : isOwn.has(mk.key) ? mk.key : mk.ghost && mk.have ? keys.find(k => !mk.have.has(k)) : null;
+  const slot = mk && !mkKey && (mk.ghost || mk.have) ? html`<div class="ecard etemp eslot"><div class="card"><ha-icon icon="mdi:plus"></ha-icon><span>${t("Je kaart komt hier")}</span></div></div>` : null;
+  const tmp = c => html`<div class="ecard etemp" title=${t("Tijdelijke kaart: Dynamisch zet hem hier zolang het apparaat bezig is")}>${c.tpl}<div class="shield"></div>
+    <div class="hban"><ha-icon icon="mdi:auto-fix"></ha-icon>${t("Tijdelijk")}</div></div>`;
+  const card = (c, i) => { const cond = p.condHiddenCard(c.key), isNew = c.key === mkKey, ghost = isNew && !!mk.ghost;
+    return html`<div class=${classMap({ ecard: true, enew: ghost || (isNew && !!mk.sel), hid: cond, lift: p.editDrag === c.key })} data-key=${c.key}>
       ${c.tpl}
-      <div class="shield" @pointerdown=${ev => editDown(p, c.key, ev)} @contextmenu=${ev => ev.preventDefault()}></div>
-      <div class="ebadge">${cond ? nothing : html`<span class="grip" title=${t("Sleep om te verplaatsen")} @pointerdown=${ev => editDown(p, c.key, ev)}><ha-icon icon="mdi:drag"></ha-icon></span>`}${i > 0 ? html`<button class="mv l" title=${t("Naar voren")} @click=${() => shift(c.key, -1)}><ha-icon icon="mdi:chevron-left"></ha-icon></button>` : nothing}
+      <div class="shield" @pointerdown=${ev => editDown(p, c.key, ev)} @contextmenu=${ev => ev.preventDefault()}></div>${isNew && mk.tag ? html`<span class="etag">${mk.tag}</span>` : nothing}
+      ${ghost && mk.peek ? nothing : html`<div class="ebadge">${up.has(c.key) && !cond ? html`<span class="upnow" title=${t("Positie bepaald door een dynamische optie")}><ha-icon icon="mdi:auto-fix"></ha-icon></span>` : nothing}${cond ? nothing : html`<span class="grip" title=${t("Sleep om te verplaatsen")} @pointerdown=${ev => editDown(p, c.key, ev)}><ha-icon icon="mdi:drag"></ha-icon></span>`}${i > 0 ? html`<button class="mv l" title=${t("Naar voren")} @click=${() => shift(c.key, -1)}><ha-icon icon="mdi:chevron-left"></ha-icon></button>` : nothing}
       ${i < keys.length - 1 ? html`<button class="mv r" title=${t("Naar achteren")} @click=${() => shift(c.key, 1)}><ha-icon icon="mdi:chevron-right"></ha-icon></button>` : nothing}
-      ${cond ? html`<button class="x" title=${t("Kaart instellen")} @click=${() => p.openCardForm(c.key)}><ha-icon icon="mdi:tune"></ha-icon></button>`
+      ${ghost ? nothing : cond ? html`<button class="x" title=${t("Kaart instellen")} @click=${() => p.openCardForm(c.key)}><ha-icon icon="mdi:tune"></ha-icon></button>`
         : ownCard(p, key, c.key) ? html`<button class="x" title=${t("Verwijderen")} @click=${() => p.removeAdded(key, c.key)}><ha-icon icon="mdi:trash-can-outline"></ha-icon></button>`
-        : html`<button class="x" title=${t("Verbergen")} @click=${() => p.setHidden(key, c.key, true)}><ha-icon icon="mdi:eye-off-outline"></ha-icon></button>`}</div>
+        : html`<button class="x" title=${t("Verbergen")} @click=${() => p.setHidden(key, c.key, true)}><ha-icon icon="mdi:eye-off-outline"></ha-icon></button>`}</div>`}
       ${cond ? html`<div class="hban"><ha-icon icon="mdi:code-braces"></ha-icon>${t("Verborgen door voorwaarde")}</div>` : nothing}
-    </div>`; })];
+    </div>`; };
+  let n = 0; const out = now.map(c => isOwn.has(c.key) ? card(all[n], n++) : tmp(c)); return slot ? [...out, slot] : out;
 }
 /** buttons above the strip while editing: the hidden cards of this page and add a card */
 export function editTools(p, key) {
@@ -103,6 +135,7 @@ export function editTools(p, key) {
   return html`<div class="etools">
     <button class=${n ? "" : "none"} @click=${() => p.openPopup({ type: "hidden", key })}><ha-icon icon="mdi:eye-off-outline"></ha-icon><span>${t("Verborgen kaarten")}</span><i>${n}</i></button>
     <button class="on" @click=${() => p.openPopup({ type: "add", key })}><ha-icon icon="mdi:plus"></ha-icon><span>${t("Kaart toevoegen")}</span></button>
+    ${p.preview?._phEdit ? html`<button class="pgset" title=${t("Pagina instellen")} aria-label=${t("Pagina instellen")} @click=${() => p.openPopup({ type: "page", key })}><ha-icon icon="mdi:tune"></ha-icon></button>` : nothing}
   </div>`;
 }
 /** popup: the cards hidden on this page, each with a small preview and a button to show it again */
@@ -130,6 +163,7 @@ const stateText = s => unavailable(s) ? t("Onbereikbaar") : s.state === "on" ? t
 /** add `key` to the page, then open its card settings */
 export async function addKey(p, pageKey, key, { cardCfg = null, hideIn = null, haArea = false, configure = true } = {}) {
   if (haArea) await p.hass.callWS({ type: "config/entity_registry/update", entity_id: key, area_id: pageKey });
+  if (haArea && showsByItself(p, key)) { /* in the area is enough */ }
   else if (cardCfg) {
     // the page entry and the card's settings in one save: a template instance saved without its fields renders `$entity` once and errors (#167)
     const pc = p.pageCfg(pageKey);
@@ -150,7 +184,7 @@ async function addMade(p, pageKey, kind, item) {
 const newMade = (p, pageKey, made, gd, label, back) => { const id = (made === "groups" ? "grp" : "gr") + Date.now().toString(36);
   p.openPopup({ type: "cardcfg", key: (made === "groups" ? "group:" : "graph:") + id, form: true, gd: { ...gd, id }, adding: { page: pageKey, made, label, back } }); };
 /** an entity: its own full card editor, with where the card goes at the top */
-const addEntity = (p, pageKey, x, back) => { p.openCardForm(x.id); if (p.popup) p.popup = { ...p.popup, menu: false, adding: { page: pageKey, label: x.name, place: "hacasa", other: x.other, same: x.same, back } }; };
+const addEntity = (p, pageKey, x, back) => { p.formFor(x.id); if (p.popup) p.openPopup({ ...p.popup, menu: false, adding: { page: pageKey, label: x.name, place: "hacasa", other: x.other, same: x.same, back } }); };
 /* ---------- card types, like Home Assistant's card picker: pick a type, then configure it ---------- */
 const DOOR_DC = ["door", "garage_door", "opening", "garage"], MOTION_DC = ["motion", "occupancy", "presence"];
 const dcOf = s => s.attributes?.device_class;
@@ -172,7 +206,7 @@ export const CARD_TYPES = [
   { id: "weather", group: "panel", label: "Weer", sub: "nu en de komende dagen", icon: "mdi:weather-partly-cloudy", key: "weather" },
   { id: "agenda", group: "panel", label: "Agenda", sub: "volgende afspraken", icon: "mdi:calendar-blank-outline", key: "agenda" },
   { id: "waste", group: "panel", label: "Afval", sub: "volgende ophaaldag", icon: "mdi:trash-can-outline", key: "waste" },
-  { id: "energy", group: "panel", label: "Energie", sub: "vermogen en verbruik vandaag", icon: "mdi:flash-outline", key: "energy" },
+  { id: "energy", group: "panel", label: "Energie", sub: "verbruik, zon, accu en het net", icon: "mdi:flash-outline", key: "energy" },
   { id: "attention", group: "panel", label: "Aandacht", sub: "onbereikbaar, batterij, updates", icon: "mdi:alert-circle-outline", key: "attention" },
   { id: "homeclimate", group: "panel", label: "Thermostaat (thuis)", sub: "de hoofdthermostaat", icon: "mdi:home-thermometer-outline", key: "climate" },
   { id: "security", group: "panel", label: "Beveiliging", sub: "alarm, deuren, sloten, camera's", icon: "mdi:shield-home-outline", key: "security" },
@@ -180,7 +214,7 @@ export const CARD_TYPES = [
   { id: "todo", group: "panel", label: "Lijst", sub: "boodschappen of to-do", icon: "mdi:checkbox-marked-outline", key: "todo" },
   { id: "timers", group: "panel", label: "Timers", sub: "timer-helpers met aftelling", icon: "mdi:timer-outline", key: "timers" },
   { id: "ev", group: "panel", label: "Auto", sub: "accu, bereik, laden", icon: "mdi:car-electric-outline", key: "ev" },
-  { id: "solar", group: "panel", label: "Zon", sub: "opwek nu en vandaag", icon: "mdi:solar-power-variant-outline", key: "solar" },
+  { id: "planes", group: "panel", label: "Vliegtuigen", sub: "wat er nu overvliegt, met de route", icon: "mdi:airplane", key: "planes" },
   { id: "coversall", group: "panel", label: "Alle rolluiken", sub: "alle omhoog, stop of omlaag", icon: "mdi:window-shutter", key: "covers" },
   { id: "lightsall", group: "panel", label: "Lampen", sub: "hoeveel aan, alle uit", icon: "mdi:lightbulb-group-outline", key: "lightsall" },
   { id: "leaving", group: "panel", label: "Alles dicht?", sub: "lampen, ramen, media en apparaten die nog aan zijn", icon: "mdi:home-lock", key: "leaving" },
@@ -204,26 +238,35 @@ export function addPopup(p, pop) {
   const type = CARD_TYPES.find(x => x.id === pop.kind) || null, step = pop.step || 1;
   const stepLabels = [t("Soort"), t("Kiezen"), type?.id === "tpl" || type?.group === "own" ? t("Invullen") : t("Instellen")];
   const steps = html`<div class="steps">${stepLabels.map((l, i) => html`${i ? html`<i class="ln"></i>` : nothing}<span class=${i + 1 === step ? "on" : i + 1 < step ? "done" : ""}><i>${i + 1 < step ? "✓" : i + 1}</i>${l}</span>`)}</div>`;
-  const head = (big, sub) => html`<h2>${where}<span class="hb"><button data-close title=${t("Sluiten")}><ha-icon icon="mdi:close"></ha-icon></button></span></h2><div class="big">${big}</div><div class="sub">${sub}</div>${steps}`;
+  const side = inSide(p);   // in the studio the side panel has its own title, steps and buttons around this (addpanel.js)
+  const head = (big, sub) => side ? nothing : html`<h2>${where}<span class="hb"><button data-close title=${t("Sluiten")}><ha-icon icon="mdi:close"></ha-icon></button></span></h2><div class="big">${big}</div><div class="sub">${sub}</div>${steps}`;
   /** the row of buttons stays in view (the lists above it can be long) */
-  const foot = (...btns) => html`<div class="foot"><div class=${`modes n${btns.length}`}>${btns}</div></div>`;
+  const foot = (...btns) => side ? nothing : html`<div class="foot"><div class=${`modes n${btns.length}`}>${btns}</div></div>`;
+  const cls = side ? "popup pinline sadd" : "popup addp";
   const backBtn = to => html`<button @click=${() => upd({ step: to, gd: undefined })}>${t("Terug")}</button>`;
   const f = (lbl, ctrl, sub) => html`<label class="f" @click=${labelClick}><span>${lbl}${sub ? html`<small>${sub}</small>` : nothing}</span>${ctrl}</label>`;
   const have = new Set(p.pageCards(key).map(c => c.key));
   const roomName = a => p.rooms.find(r => r.id === a)?.name || p.hass.areas?.[a]?.name || a;
-  const entInfo = s => { const a = areaOf(p, s.entity_id); return { s, id: s.entity_id, name: s.attributes.friendly_name || s.entity_id, area: a, areaName: a ? roomName(a) : "", here: have.has(s.entity_id) || (isHome && a === key), same: a === key, other: a && a !== key && p.rooms.some(r => r.id === a) ? a : null }; };
-  const entRow = (x, ty) => html`<li class=${classMap({ tap: !x.here, dim: x.here })} @click=${() => { if (!x.here) addEntity(p, key, x, { ...pop }); }}>
+  // an entity whose device has one card for all of it (a power strip, an appliance with its meter) is on the page with that card
+  const devCards = new Set(p.rooms.flatMap(r => [...r.ents.strips.filter(x => have.has(x.id)).flatMap(x => x.switches), ...r.ents.appliances.filter(x => have.has(x.id)).flatMap(x => [x.switch, x.power, x.op])]).map(e => e?.id).filter(Boolean));
+  const entInfo = s => { const a = areaOf(p, s.entity_id); return { s, id: s.entity_id, name: s.attributes.friendly_name || s.entity_id, area: a, areaName: a ? roomName(a) : "", here: have.has(s.entity_id) || devCards.has(s.entity_id) || (isHome && a === key), same: a === key, other: a && a !== key && p.rooms.some(r => r.id === a) ? a : null }; };
+  const over = (x, on) => ev => { if (side && !x.here && ev.pointerType === "mouse") peek(p, on ? x.id : null); };
+  const entRow = (x, ty) => html`<li class=${classMap({ tap: !x.here, dim: x.here })} @pointerenter=${over(x, true)} @pointerleave=${over(x, false)} @click=${() => { if (!x.here) addEntity(p, key, x, { ...pop }); }}>
       <ha-icon icon=${x.s.attributes.icon || ty.icon}></ha-icon><div>${x.name}${x.area && x.area !== key ? html`<span class="tag">${x.areaName}</span>` : nothing}<small>${x.id}${x.here ? " · " + t("staat al op deze pagina") : ""}</small></div><span class="val">${stateText(x.s)}</span></li>`;
 
   /** a panel card by key: unhide it when it is hidden here, add it when it exists elsewhere, else say what is missing */
   const addPanel = async (k, label) => {
     const pc = p.pageCfg(key), unhide = (pc.hidden || []).includes(k), edit = () => p.openPopup({ type: "cardcfg", key: k, form: true, adding: { page: key, label, unhide, back: { ...pop } } });
     if (unhide) { edit(); return; }   // hidden here: Add shows it again
+    // calendar cards each have their own calendars: the home page's first one is "agenda", every other one gets a key of its own
+    if (k === "agenda" && !allCalendars(p.hass).length) { p.showToast(t("Geen agenda's gevonden")); return; }
+    if (k === "agenda" && (!isHome || have.has(k) || !p.home.calendars.length)) { k = newAgendaKey(); edit(); return; }
     if (have.has(k)) { p.showToast(t("Deze kaart staat al op deze pagina")); return; }
     const exists = isHome ? homeCards(p, p.home, true).some(c => c.key === k) : (p.roomCards(room, true).some(c => c.key === k) || !!findCard(p, k, key));
-    if (!exists && ["ev", "garden"].includes(k)) { edit(); return; }   // set up right here; the card appears once its entities are chosen
-    if (!exists && ["medialib", "musiclib", "photolib"].includes(k)) { p.showToast(t("Deze kaart is nog niet ingesteld: zie Instellingen → Media")); return; }   // no media source found yet
-    if (!exists) { p.showToast(t("Deze kaart is nog niet ingesteld: zie Instellingen → Startpagina")); return; }
+    if (!exists && ["waste", "energy"].includes(k) && !isAdmin() && profilesOn()) { p.showToast(t("Deze kaart is nog niet ingesteld; dat kan alleen een beheerder")); return; }   // its sensors are the whole home's
+    if (!exists && ["ev", "garden", "waste", "planes", "energy"].includes(k)) { edit(); return; }   // set up right here; the card appears once its entities are chosen
+    if (!exists && ["medialib", "musiclib", "photolib"].includes(k)) { p.showToast(t("Deze kaart is nog niet ingesteld: zie Instellingen → Verbindingen")); return; }   // no media source found yet
+    if (!exists) { p.showToast(t("Home Assistant heeft nog geen entiteiten voor deze kaart")); return; }
     edit();
   };
 
@@ -233,12 +276,19 @@ export function addPopup(p, pop) {
     const ents = q.length < 2 ? [] : Object.values(p.hass.states).map(s => ({ s, ty: CARD_TYPES.find(x => x.match?.(s)) }))
       .filter(x => x.ty && !p.hass.entities?.[x.s.entity_id]?.hidden && ((x.s.attributes.friendly_name || "").toLowerCase().includes(q) || x.s.entity_id.includes(q)))
       .sort((a, b) => (a.s.attributes.friendly_name || "").localeCompare(b.s.attributes.friendly_name || "", locale())).slice(0, 8);
+    // the studio, in a room: what belongs to it but has no card yet, first
+    const devOf = id => p.hass.entities?.[id]?.device_id, devs = new Set([...have].map(k => k.startsWith("device:") ? k.slice(7) : devOf(k)).filter(Boolean)), rank = ty => CARD_TYPES.indexOf(ty);
+    const left = !side || isHome || q ? [] : Object.values(p.hass.states).filter(s => areaOf(p, s.entity_id) === key && !have.has(s.entity_id) && !devCards.has(s.entity_id) && !p.hass.entities?.[s.entity_id]?.hidden && !p.hass.entities?.[s.entity_id]?.entity_category && !unavailable(s) && dcOf(s) !== "battery")
+      .map(s => ({ s, ty: CARD_TYPES.find(x => x.match?.(s)) })).filter(x => x.ty && !(["value", "binary"].includes(x.ty.id) && devs.has(devOf(x.s.entity_id)))).sort((a, b) => rank(a.ty) - rank(b.ty)).slice(0, 4);
     const types = GROUPS.map(([g, lbl]) => [lbl, CARD_TYPES.filter(x => x.group === g && hit(x))]).filter(([, l]) => l.length);
-    return html`<div class="popup addp nofoot">${head(t("Kaart toevoegen"), t("Welk soort kaart?"))}
+    const entList = () => html`<div class="glbl">${t("Apparaten en entiteiten")}<b>${ents.length}</b></div><ul class="ents">${ents.map(x => entRow(entInfo(x.s), x.ty))}</ul>`;
+    return html`<div class=${side ? cls : "popup addp nofoot"}>${head(t("Kaart toevoegen"), t("Welk soort kaart?"))}
       <div class="sinput"><ha-icon icon="mdi:magnify"></ha-icon><input type="search" .value=${pop.q || ""} placeholder=${t("Zoek een kaart of apparaat")} aria-label=${t("Zoek een kaart of apparaat")} autofocus @input=${ev => upd({ q: ev.target.value })}></div>
-      ${types.map(([lbl, list]) => html`<div class="glbl">${t(lbl)}</div><div class="pages types">${list.map(x => html`
+      ${left.length ? html`<div class="glbl">${t("In deze ruimte, nog zonder kaart")}</div><ul class="ents">${left.map(x => entRow(entInfo(x.s), x.ty))}</ul>` : nothing}
+      ${side && ents.length ? entList() : nothing}
+      ${types.map(([lbl, list]) => html`<div class="glbl">${t(lbl)}</div><div class="pages types">${list.map(x => side ? html`<button title=${t(x.sub)} @click=${() => pick(x)}><ha-icon icon=${x.icon}></ha-icon>${t(x.label)}</button>` : html`
         <a @click=${() => pick(x)}><ha-icon icon=${x.icon}></ha-icon><div>${t(x.label)}<small>${t(x.sub)}</small></div></a>`)}</div>`)}
-      ${ents.length ? html`<div class="glbl">${t("Apparaten en entiteiten")}<b>${ents.length}</b></div><ul class="ents">${ents.map(x => entRow(entInfo(x.s), x.ty))}</ul>` : nothing}
+      ${!side && ents.length ? entList() : nothing}
       ${q && !types.length && !ents.length ? html`<div class="sub" style="margin-top:16px">${t("Niets gevonden")}</div>` : nothing}
     </div>`;
   }
@@ -246,13 +296,13 @@ export function addPopup(p, pop) {
     // scenes / light scenes belong to a room: pick whose
     const opts = [...(type.roomKey === "scenes" ? [{ k: "scenes", label: t("Startpagina"), ok: homeCards(p, p.home, true).some(c => c.key === "scenes") }] : []), ...p.rooms.map(r => ({ k: r.id === key ? type.roomKey : `room:${r.id}:${type.roomKey}`, label: r.name, ok: p.roomCards(r, true).some(c => c.key === type.roomKey) }))]
       .map(o => ({ ...o, here: have.has(o.k) }));
-    return html`<div class="popup addp">${head(t(type.label), t("Van welke ruimte?"))}
+    return html`<div class=${cls}>${head(t(type.label), t("Van welke ruimte?"))}
       <ul class="ents">${opts.map(o => html`<li class=${classMap({ tap: o.ok && !o.here, dim: !o.ok || o.here })} @click=${() => { if (o.ok && !o.here) addPanel(o.k, t(type.label) + " · " + o.label); }}><ha-icon icon=${type.icon}></ha-icon><div>${o.label}<small>${o.here ? t("staat al op deze pagina") : o.ok ? "" : t("niets beschikbaar")}</small></div><ha-icon icon="mdi:plus"></ha-icon></li>`)}</ul>
       ${foot(backBtn(1))}</div>`;
   }
   if (type?.id === "tpl" && step === 2) {
     const list = p.config.templates || [];
-    return html`<div class="popup addp">${head(t("Kaart toevoegen"), t("Een nieuwe templatekaart, of een uit je bibliotheek"))}
+    return html`<div class=${cls}>${head(t("Kaart toevoegen"), t("Een nieuwe templatekaart, of een uit je bibliotheek"))}
       <ul class="ents"><li class="tap" @click=${() => upd({ step: 3, pick: "new", nt: { icon: "mdi:code-braces", keep: false } })}><ha-icon icon="mdi:plus-box-outline"></ha-icon><div>${t("Nieuwe templatekaart")}<small>${t("eenmalig voor deze pagina, of bewaren in je bibliotheek")}</small></div><ha-icon icon="mdi:chevron-right"></ha-icon></li></ul>
       ${list.length ? html`<div class="glbl">${t("Bibliotheek")}<b>${list.length}</b></div><ul class="ents">${list.map(tc => html`<li class="tap" @click=${() => p.openPopup({ type: "cardcfg", key: `tpl:${tc.id}:${Date.now().toString(36)}`, form: true, draft: { fields: {} }, adding: { page: key, label: tc.name || t("Template"), back: { ...pop } } })}>${anyIco(tc.icon || "mdi:code-braces")}<div>${tc.name || t("Naamloos")}<small>${tc.state || ""}</small></div><ha-icon icon="mdi:chevron-right"></ha-icon></li>`)}</ul>` : nothing}
       ${foot(backBtn(1))}</div>`;
@@ -262,12 +312,17 @@ export function addPopup(p, pop) {
     const nt = pop.nt || {}, n = patch => upd({ nt: { ...nt, ...patch } }), ok = !!(nt.name && nt.state);
     const txt = (k, ph, sub) => f(t(k === "state" ? "Tekst" : k === "label" ? "Label" : k === "visible" ? "Zichtbaar (voorwaarde)" : k === "name" ? "Naam" : k === "icon" ? "Icoon" : k), html`<input type="text" .value=${nt[k] || ""} placeholder=${ph} @change=${e => n({ [k]: e.target.value || undefined })}>`, sub);
     const place = async () => {
+      if (side) {   // one save: the library entry, the card and its place
+        const id = "tpl" + Date.now().toString(36), { keep, entity, ...def } = nt, own = `tpl:${keep ? id : "once"}:${Date.now().toString(36)}`;
+        return commitAdd(p, { id: own, draft: { once: keep ? undefined : def, fields: { entity } }, adding: { page: key, at: pop.at }, more: keep ? { templates: [...(p.userConfig?.templates || p.config.templates || []), { ...def, id, room: "none" }] } : null });
+      }
       const def = { name: nt.name, icon: nt.icon, state: nt.state, label: nt.label, visible: nt.visible, visibleInvert: nt.visibleInvert, tap: nt.tap, service: nt.service, data: nt.data, path: nt.path };
       if (nt.keep) { const id = "tpl" + Date.now().toString(36); await p.saveUser({ templates: [...(p.userConfig?.templates || p.config.templates || []), { ...def, id, room: "none" }] }); await addKey(p, key, `tpl:${id}:${Date.now().toString(36)}`, { cardCfg: { fields: { entity: nt.entity } }, configure: false }); }
       else await addKey(p, key, `tpl:once:${Date.now().toString(36)}`, { cardCfg: { once: def, fields: { entity: nt.entity } }, configure: false });
       p.popup = null; p.showToast(t("Kaart toegevoegd"), 2500, "ok");
     };
-    return html`<div class="popup addp">${head(t("Nieuwe templatekaart"), t("Tekst en label zijn Jinja-templates; Home Assistant rendert ze live"))}
+    if (side) p._addBtn = { ok, go: () => ok && place(), why: ok ? "" : t("Geef de kaart een naam en een tekst") };
+    return html`<div class=${cls}>${head(t("Nieuwe templatekaart"), t("Tekst en label zijn Jinja-templates; Home Assistant rendert ze live"))}
       <div class="form">
         ${txt("name", t("bv. Filter vervangen"))}${f(t("Icoon"), iconInput(p, nt.icon, v => n({ icon: v }), "mdi:wrench"))}
         ${f(t("Entiteit"), html`<input type="text" list="hcn-entities" .value=${nt.entity || ""} placeholder="sensor.x" @change=${e => n({ entity: e.target.value || undefined })}><datalist id="hcn-entities">${options(entityIds(p.hass))}</datalist>`, t("voor $entity in de templates, details (vasthouden) en schakelen"))}
@@ -288,7 +343,7 @@ export function addPopup(p, pop) {
       .sort((a, b) => a.name.localeCompare(b.name, locale()));
     const here = [isHome ? t("Al op de startpagina") : t("In deze ruimte"), all.filter(x => x.area === key || (x.here && !x.area))], rest = [[t("Zonder ruimte"), all.filter(x => !x.area && !x.here)], [t("In een andere ruimte"), all.filter(x => x.area && x.area !== key)]];
     const groups = (isHome ? [...rest, here] : [here, ...rest]).filter(g => g[1].length);   // a room lists its own entities first
-    return html`<div class="popup addp">${head(t(type.label), t("Kies een apparaat of entiteit"))}
+    return html`<div class=${cls}>${head(t(type.label), t("Kies een apparaat of entiteit"))}
       <div class="sinput"><ha-icon icon="mdi:magnify"></ha-icon><input type="search" .value=${pop.q || ""} placeholder=${t("Zoek op naam, id of ruimte")} autofocus @input=${ev => upd({ q: ev.target.value })}></div>
       ${groups.map(([lbl, list]) => html`<div class="glbl">${lbl}<b>${list.length}</b></div><ul class="ents">${list.slice(0, 40).map(x => entRow(x, type))}</ul>`)}
       ${!all.length ? html`<div class="sub" style="margin-top:16px">${t("Niets gevonden")}</div>` : nothing}
@@ -310,7 +365,7 @@ export function actionCardEditor(p, pop) {
     try {
       if (pop.key) await p.saveCardSettings(pop.key, { ...existing, buttons });
       else await addKey(p, pop.pageKey, newKey, { cardCfg: { buttons }, configure: false });
-      if (p.popup?.type === "actionCard" && p.popup.saving) { p.popup = null; if (!pop.key) p.showToast(t("Kaart toegevoegd"), 2500, "ok"); }
+      if (p.popup?.type === "actionCard" && p.popup.saving) { p.popup = null; if (!pop.key) p.sadd = null; if (!pop.key) p.showToast(t("Kaart toegevoegd"), 2500, "ok"); }
     } catch {
       if (p.popup?.type === "actionCard" && p.popup.saving) p.openPopup({ ...pop, buttons, newKey });
       p.showToast(t("Opslaan mislukt"));

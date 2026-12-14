@@ -1,9 +1,11 @@
 // A fake `hass` object for developing the panel outside Home Assistant.
 // A generic demo home: nine areas on three floors, five persons and a plausible set of devices per room.
+// ?planes=none | off | small | gone | jets | busy changes what flies overhead (mock-planes.js).
 // Add ?lang=nl to the page URL to see the Dutch UI; ?lib adds a Jellyfin library (JellyHA, Radarr, Sonarr: mock-jellyfin.js).
 import { addJellyfin, jellyWS, jellyService, jellyApi } from "./mock-jellyfin.js";
 import { addPhotos, photoWS } from "./mock-photos.js";
 import { LIB_ON } from "./mock-jellyfin.js";
+import { addPlanes, movePlanes } from "./mock-planes.js";
 const MOCK_USERS = [{ id: "u1", name: "Alex", is_admin: true }, { id: "u2", name: "Wall tablet", is_admin: false }, { id: "u3", name: "Sam", is_admin: false }];
 const now = () => new Date().toISOString();
 const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
@@ -42,12 +44,20 @@ export function makeHass(onChange) {
   add("media_player.sony_kd_55x85l", null, "playing", { friendly_name: "SONY KD-55X85L", app_name: "Prime Video", media_series_title: "The Boys", media_title: "S4 E3 · We'll Keep the Red Flag Flying Here", entity_picture: "/images/rooms/livingroom.png" }, { device: dS3 });
   add("media_player.speaker", "living_room", "playing", { friendly_name: "Speaker", media_title: "B2b", media_artist: "Charli xcx", media_album_name: "Brat", app_name: "Spotify", media_content_type: "music", volume_level: .35, entity_picture: "http://192.168.1.6:8095/imageproxy/mock?size=512", entity_picture_local: "/images/rooms/lounge.png", media_duration: 178, media_position: 72, media_position_updated_at: now(), supported_features: 524288 + 4096 + 4 + 32768 + 262144 + 2, shuffle: false, repeat: "off", group_members: ["media_player.speaker"], active_queue: "mock_speaker" }, { reg: { platform: "music_assistant", config_entry_id: "mock_ma" } });
   add("media_player.kitchen_speaker", "kitchen", "idle", { friendly_name: "Kitchen speaker", volume_level: .2, supported_features: 524288 }, { reg: { platform: "music_assistant", config_entry_id: "mock_ma" } });
-  addJellyfin(add); addPhotos(add);
+  addJellyfin(add, devices); addPhotos(add);
   add("media_player.bedroom_speaker", "bedroom", "idle", { friendly_name: "Bedroom speaker", volume_level: .25, supported_features: 524288 }, { reg: { platform: "music_assistant", config_entry_id: "mock_ma" } });
   if (LIB_ON) {   // ?lib: the music page with a cover that loads and a few more speakers
-    states["media_player.speaker"].attributes.entity_picture = "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#ff8a5b'/><stop offset='.55' stop-color='#d9476b'/><stop offset='1' stop-color='#3a2a6b'/></linearGradient></defs><rect width='300' height='300' fill='url(#g)'/><circle cx='198' cy='108' r='50' fill='#ffd38a'/><rect y='192' width='300' height='108' fill='rgba(30,20,70,.55)'/></svg>");
+    states["media_player.speaker"].attributes.entity_picture = "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300' viewBox='0 0 300 300'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#ff8a5b'/><stop offset='.55' stop-color='#d9476b'/><stop offset='1' stop-color='#3a2a6b'/></linearGradient></defs><rect width='300' height='300' fill='url(#g)'/><circle cx='198' cy='108' r='50' fill='#ffd38a'/><rect y='192' width='300' height='108' fill='rgba(30,20,70,.55)'/></svg>");
     add("media_player.office_speaker", null, "idle", { friendly_name: "Office", volume_level: .3, supported_features: 524288 }, { reg: { platform: "music_assistant", config_entry_id: "mock_ma" } });
     add("media_player.garden_speaker", null, "off", { friendly_name: "Garden", supported_features: 524288 }, { reg: { platform: "music_assistant", config_entry_id: "mock_ma" } });
+    const sp = states["media_player.speaker"].attributes, q = new URLSearchParams(location.search); sp.supported_features |= 1 + 16 + 32 + 16384;
+    // &spotify: Spotify Connect plays on the speaker; Music Assistant's player only knows the track and says idle. &tv: a TV app that Music Assistant calls "music"
+    // &two: a radio station on another speaker at the same time. &silent: nothing plays
+    if (q.has("spotify")) { const { active_queue, group_members, ...a } = sp; states["media_player.speaker"].state = "idle";
+      add("media_player.spotify_me", null, "playing", { ...a, friendly_name: "Spotify Me", media_title: "Babydoll (feat. Somebody Else)", media_artist: "Dominic Fike", media_album_name: "Don't Forget About Me, Demos", source: "Music Assistant Playback", app_name: undefined, media_content_id: "spotify:track:mock", volume_level: .35 }, { reg: { platform: "spotify" } }); sp.media_title = "Babydoll (feat. Somebody Else)"; sp.media_artist = "Dominic Fike"; }
+    if (q.has("tv")) add("media_player.bedroom_tv", "bedroom", "playing", { friendly_name: "Bedroom", media_title: "House of the Dragon", app_name: "HBO Max", media_content_type: "music", supported_features: 524288 + 32 + 16 }, { reg: { platform: "music_assistant", config_entry_id: "mock_ma" } });
+    if (q.has("two")) Object.assign(states["media_player.kitchen_speaker"], { state: "playing" }).attributes = { ...states["media_player.kitchen_speaker"].attributes, media_title: "NPO Radio 2 · Het Grote Ochtendprogramma met een lange naam", media_content_type: "music", active_queue: "mock_kitchen", app_name: "Music Assistant", supported_features: 524288 + 1 + 4 + 16384, media_position_updated_at: now() };
+    if (q.has("silent")) states["media_player.speaker"].state = "idle";
   }
   add("cover.blind_living_room", "living_room", "open", { friendly_name: "Blind", current_position: 100 });
   const dWin = dev("dev_window", "living_room");
@@ -159,6 +169,7 @@ export function makeHass(onChange) {
   add("sensor.network_throughput_in_eth0", null, "1.8", { friendly_name: "Network throughput in eth0", unit_of_measurement: "MB/s", device_class: "data_rate" });
   add("sensor.network_throughput_out_eth0", null, "0.3", { friendly_name: "Network throughput out eth0", unit_of_measurement: "MB/s", device_class: "data_rate" });
   add("sensor.last_boot", null, new Date(Date.now() - 36 * 3600000).toISOString(), { friendly_name: "Last boot", device_class: "timestamp" });
+  addPlanes(add);
   add("weather.home", null, "partlycloudy", { friendly_name: "Home", temperature: 14, humidity: 71, wind_speed: 17, wind_speed_unit: "km/h", attribution: "Home" });
   const d = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
   // Afvalwijzer format: state "Tomorrow, 08-10-2026", Sort_date 20261008, Days_until 1
@@ -206,6 +217,9 @@ export function makeHass(onChange) {
   const lang = new URLSearchParams(location.search).get("lang") || "en";
   // uploads into "My media" (the photo picker): kept per folder for this page load; a folder that doesn't exist yet appears with its first file
   const MOCK_UP = {};
+  // stored settings: the keys of u1 have no user id in them; a change is told to the subscriptions of this tab too
+  const uk = k => (hass.user.id === "u1" ? "mock:" : "mock:" + hass.user.id + ":") + k;
+  const stored = (k, v) => { localStorage.setItem(k, JSON.stringify(v)); dispatchEvent(Object.assign(new Event("mock-stored"), { key: k })); };
   const hass = {
     user: MOCK_USERS.find(u => u.id === localStorage.getItem("mock:user")) || MOCK_USERS[0],
     fetchWithAuth: async (url, opts = {}) => {
@@ -219,6 +233,11 @@ export function makeHass(onChange) {
     areas, devices, entities, states, floors, language: lang,
     locale: { language: lang, time_format: new URLSearchParams(location.search).get("time") || "language" },  // ?time=12 | 24 | language | system
     connection: { subscribeMessage(cb, msg) { console.log("[mock] subscribe", msg.type);
+      // stored settings, like Home Assistant: the value right away, then at every change (also from another tab, through the storage event)
+      if (/^frontend\/subscribe_(user|system)_data$/.test(msg.type)) {
+        const k = msg.type.includes("system") ? "mock:sys:" + msg.key : uk(msg.key), send = () => cb({ value: JSON.parse(localStorage.getItem(k) || "null") }), on = e => e.key === k && send();
+        if (msg.type.includes("system") && localStorage.getItem("mock:nosys")) return Promise.reject({ code: "unknown_command", message: "Unknown command." });
+        setTimeout(send, 10); addEventListener("storage", on); addEventListener("mock-stored", on); return Promise.resolve(() => { removeEventListener("storage", on); removeEventListener("mock-stored", on); }); }
       if (msg.type === "assist_pipeline/run") { const q = msg.input.text.toLowerCase(), cid = msg.conversation_id || "mock-conv";
         const reply = /licht|light|lamp/.test(q) ? "Turned on the lights in the living room." : /weer|weather/.test(q) ? "It's 14 °C and partly cloudy, rain expected around 10:00." : /fail|error/.test(q) ? null : "Sorry, I couldn't understand that";
         setTimeout(() => cb({ type: "run-start", data: { pipeline: msg.pipeline || "p1" } }), 50);
@@ -373,15 +392,15 @@ export function makeHass(onChange) {
         return Promise.resolve({ title: path === "." ? "media" : path.split("/").pop(), media_content_id: id, can_expand: true, children: [...(tree[path] || []), ...made, ...(MOCK_UP[path] || []).map(x => pic(x))] });
       }
       // settings per person: localStorage "mock:user" = "u2" logs in as someone else (u1 keeps the old keys); "mock:nosys" = HA before 2025.12
-      const uk = k => (hass.user.id === "u1" ? "mock:" : "mock:" + hass.user.id + ":") + k;
       if (msg.type === "frontend/get_user_data") return Promise.resolve({ value: JSON.parse(localStorage.getItem(uk(msg.key)) || "null") });
-      if (msg.type === "frontend/set_user_data") { localStorage.setItem(uk(msg.key), JSON.stringify(msg.value)); if (msg.key === "core") hass.userData = msg.value; return Promise.resolve({}); }
+      if (msg.type === "frontend/set_user_data") { stored(uk(msg.key), msg.value); if (msg.key === "core") hass.userData = msg.value; return Promise.resolve({}); }
       if (msg.type.endsWith("_system_data") && localStorage.getItem("mock:nosys")) return Promise.reject({ code: "unknown_command", message: "Unknown command." });
       if (msg.type === "frontend/get_system_data") return Promise.resolve({ value: JSON.parse(localStorage.getItem("mock:sys:" + msg.key) || "null") });
-      if (msg.type === "frontend/set_system_data") { if (!hass.user.is_admin) return Promise.reject({ code: "unauthorized", message: "Unauthorized" }); localStorage.setItem("mock:sys:" + msg.key, JSON.stringify(msg.value)); return Promise.resolve({}); }
+      if (msg.type === "frontend/set_system_data") { if (!hass.user.is_admin) return Promise.reject({ code: "unauthorized", message: "Unauthorized" }); stored("mock:sys:" + msg.key, msg.value); return Promise.resolve({}); }
       if (msg.type === "config/auth/list") return hass.user.is_admin ? Promise.resolve(MOCK_USERS.map(u => ({ ...u, is_active: true, system_generated: false }))).then(l => [...l, { id: "sys", name: "Supervisor", system_generated: true, is_active: true }]) : Promise.reject({ code: "unauthorized" });
       return Promise.resolve({ response: {} });
     },
   };
+  movePlanes(states, () => onChange(hass));
   return hass;
 }

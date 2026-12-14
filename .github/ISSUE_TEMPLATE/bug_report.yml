@@ -74,6 +74,12 @@ body:
     validations:
       required: true
   - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: From 3.2 on, Settings → Backup and about → Help with a problem → Create report. Copy it and paste it here. It holds versions, counts and errors, no names, entities or addresses.
+      render: text
+  - type: textarea
     id: console
     attributes:
       label: Browser console

@@ -314,5 +314,5 @@ ${phpStyles}
  *  photo as the page's photo */
 export const PHOTO_PAGE = {
   key: "fotos", icon: "mdi:image-multiple-outline", name: () => t("Foto's"),
-  ready: phoReady, inBar: p => p.config.photos?.room !== false, bg: p => phoBg(p), room: p => phoRoom(p),   // the page itself: phpage.js
+  ready: phoReady, inBar: p => p.config.photos?.room !== false, bg: p => phoBg(p), bgClass: "mublur", room: p => phoRoom(p),   // the page itself: phpage.js
 };

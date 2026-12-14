@@ -10,15 +10,15 @@
 import { INK, SURFACES as SURF } from "./tokens.js";
 
 const NOLIT = ":not(.art):not(.appart):not(.cam):not(.wxsky):not(.people):not(.security):not(.air):not(.todo):not(.timers):not(.list):not(.graph):not(.value):not(.net):not(.garden):not(.leaving):not(.climate)";
-export const SOLID = [".pill", ".logo .mark", ".menu", ".sbtn", ".pills button", ".wx .wbar", ".etools button:not(.on)", ".ppills button:not(.on)", ".quick button", ".seg.pseg", ".x", ".pp",
-  ".mltitle .pills .mldev", ".mltitle .mlfilt .mlgen:not(.on)", ".mvbar .mvsrch", ".pvtags button", ".np-back"].join(",");
+export const SOLID = [".pill", ".logo .mark", ".menu", ".sbtn", ".pills button", ".wx .wbar", ".wdb", ".etools button:not(.on)", ".ppills button:not(.on)", ".quick button", ".seg.pseg", ".x", ".pp",
+  ".pvtags button"].join(",");
 /* the big blocks of the More pages: cards on the photo, like the room cards */
-const BLOCK = [".sblk", ".kpi", ".chart", ".sechero", ".ipbox", ".ecard .hban", ".lvside", ".pvidle", ".pvnote", ".mvspk", ".mvwho"].join(",");   /* + the media pages' side panels */
+const BLOCK = [".sblk", ".kpi", ".chart", ".sechero", ".ipbox", ".ecard .hban", ".lvside", ".pvnote", ".mvspk", ".mvwho"].join(",");   /* + the media pages' side panels */
 
 export const classicStyles = `
   :host(.classic){
     --k-ink:#16171a; --k-card:#fff; --k-card2:#f2f2f4; --k-rgb:22,23,26; --k-wi:255,255,255; --k-icof:brightness(.1); --k-icoi:none;
-    --k-sh:rgba(149,157,165,calc(.2 * var(--hc-shadow-k))) 0 8px 24px; --k-shs:rgba(149,157,165,calc(.22 * var(--hc-shadow-k))) 0 3px 10px;   /* --hc-shadow-k: the theme editor's Shadow */
+    --k-sh:0 var(--hc-card-shadow-y,8px) var(--hc-card-shadow-blur,24px -10px) var(--hc-card-shadow-color,rgba(149,157,165,calc(.32 * var(--hc-shadow-k)))); --k-shs:0 var(--hc-card-shadow-y,3px) var(--hc-card-shadow-blur,10px) var(--hc-card-shadow-color,rgba(149,157,165,calc(.22 * var(--hc-shadow-k))));   /* --hc-shadow-k, --hc-card-shadow-*: the theme editor's Shadow. -10px: 10px narrower than the card, so it falls in the gap and under the card, not over the edge of the card next to it */
     --k-lit:var(--hc-lit-color,#dd8a4c); --hc-lit-ink-rgb:255,255,255; --hc-lit-icof:none; --k-sel:var(--hc-accent-color,var(--k-ink)); --k-on-sel:var(--hc-on-accent-color,var(--k-card)); --k-blue:#6f8fd6; --k-heat:#c8502e; --k-cool:#4f9fd0; --k-rain:#2f6fc4; --k-raini:#9cc7ff;
     --r:16px; --r-sm:10px; --accent:#f0a03a;
     --k-alarm:#e2553b; --k-cam:#24262a; --k-knob:#fff; --k-knob-sh:0 1px 5px rgba(0,0,0,.3); --k-glass:rgba(255,255,255,.8); --k-fade:rgba(255,255,255,.4);
@@ -26,9 +26,15 @@ export const classicStyles = `
   }
   :host(.classic.cdark){
     --k-ink:#f3f3f1; --k-card:#1b1b1d; --k-card2:#28282b; --k-rgb:255,255,255; --k-wi:29,29,31; --k-icof:none; --k-icoi:brightness(.1);
-    --k-sh:rgba(0,0,0,calc(.3 * var(--hc-shadow-k))) 0 8px 24px; --k-shs:rgba(0,0,0,calc(.25 * var(--hc-shadow-k))) 0 3px 10px;
+    --k-sh:0 var(--hc-card-shadow-y,8px) var(--hc-card-shadow-blur,24px -10px) var(--hc-card-shadow-color,rgba(0,0,0,calc(.42 * var(--hc-shadow-k)))); --k-shs:0 var(--hc-card-shadow-y,3px) var(--hc-card-shadow-blur,10px) var(--hc-card-shadow-color,rgba(0,0,0,calc(.25 * var(--hc-shadow-k))));
     --k-lit:var(--hc-lit-color,#c26f31); --hc-lit-ink-rgb:255,255,255; --hc-lit-icof:none; --k-sel:var(--hc-accent-color,var(--k-ink)); --k-on-sel:var(--hc-on-accent-color,var(--k-card)); --k-blue:#5f80c2; --k-heat:#b9482a; --k-cool:#3f86b5; --k-rain:#86b4f2; --k-raini:#2f6fc4;
   }
+  /* a photo or landscape that is not light: the pale grey shadow made it lighter around the cards, a glow instead of a shadow */
+  :host(.classic:not(.cdark):not(.lightbg)){
+    --k-sh:0 var(--hc-card-shadow-y,8px) var(--hc-card-shadow-blur,24px -10px) var(--hc-card-shadow-color,rgba(var(--hc-shadow-rgb),calc(.34 * var(--hc-shadow-k)))); --k-shs:0 var(--hc-card-shadow-y,3px) var(--hc-card-shadow-blur,10px) var(--hc-card-shadow-color,rgba(var(--hc-shadow-rgb),calc(.16 * var(--hc-shadow-k))));
+  }
+  :host(.classic) .studio{--k-sh:0 8px 24px rgba(149,157,165,.2); --k-shs:0 3px 10px rgba(149,157,165,.22)}   /* literal: the settings next to the preview keep Classic's own shadow, whatever the theme being made does */
+  :host(.classic.cdark) .studio{--k-sh:0 8px 24px rgba(0,0,0,.3); --k-shs:0 3px 10px rgba(0,0,0,.25)}   /* literal: the same */
   :host(.classic) :where(${SURF}){   /* :where: no weight, so the state rules below and Nova's own win */
     --hc-ink-rgb:var(--k-rgb); --hc-ink-inverse-rgb:var(--k-wi); --icof:var(--k-icof); ${INK}
     --fg:rgb(var(--hc-ink-rgb)); --fg-2:rgba(var(--hc-ink-rgb),.72); --fg-3:rgba(var(--hc-ink-rgb),.54);
@@ -53,8 +59,17 @@ export const classicStyles = `
   /* ===== cards ===== */
   /* lit = a device that is on (orange); cards whose "on" only means "something to see" (people home, an alarm, a list) stay white */
   :host(.classic) .card{background:var(--k-surf,var(--k-card));border-color:transparent;box-shadow:var(--k-sh);backdrop-filter:var(--k-bf,none);-webkit-backdrop-filter:var(--k-bf,none);border-radius:22px}
-  :host(.classic) .card.art,:host(.classic) .card.appart{border-color:transparent}
+  /* a player with its cover, or in the colour of its app: that shows at the left end, the rest is a plain Classic card (on a phone the card over a hint of the cover).
+     Nova's dark glass over the cover had Classic's dark text on it */
+  :host(.classic) .card.art{background-size:cover;background-position:center}
+  :host(.classic) .card.appart{background:linear-gradient(135deg,color-mix(in srgb,var(--app,#8a8f96) 70%,#1c1c1c) 0%,color-mix(in srgb,var(--app,#8a8f96) 30%,#1c1c1c) 100%)}   /* literal: the app's own colour, as in styles.js */
+  :host(.classic) .card:is(.art,.appart){border-color:transparent;background-clip:padding-box}
+  :host(.classic) .card:is(.art,.appart)::before{background:var(--k-card);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+  :host(.classic) .card.appart .appi{color:white}   /* literal: on the app's own colour */
+  @media (max-width:900px){ :host(.classic) .card:is(.art,.appart)::before{background:color-mix(in srgb,var(--k-card) 84%,transparent);backdrop-filter:blur(var(--hc-blur));-webkit-backdrop-filter:blur(var(--hc-blur))} }
   :host(.classic) .card.cam{background:var(--k-cam)}   /* the snapshot's text is white (styles.js): a dark card under it, not the white one */
+  /* Library, Music and Photos: a picture with a dark lower edge fills the card, so light text in every look; a dark card while there is no picture */
+  :host(.classic) .card.mlib:is(*,:hover){background:var(--k-cam);--hc-ink-rgb:255,255,255;--hc-ink-inverse-rgb:29,29,31;--icof:none;${INK}--fg:rgb(var(--hc-ink-rgb));--fg-2:rgba(var(--hc-ink-rgb),.72);--fg-3:rgba(var(--hc-ink-rgb),.54);color:var(--hc-ink)}
   :host(.classic) .card.on${NOLIT}{background:var(--k-lit);--hc-ink-rgb:var(--hc-lit-ink-rgb);--hc-ink-inverse-rgb:150,84,36;--icof:var(--hc-lit-icof);${INK}}
   :host(.classic) .card.cover.on${NOLIT}{background:var(--k-blue);--hc-ink-inverse-rgb:52,78,140;${INK}}
   :host(.classic) .card.climate.heating:not(.unavailable){background:var(--k-heat);--hc-ink-rgb:255,255,255;--icof:none;${INK}}
@@ -79,29 +94,23 @@ export const classicStyles = `
      live blur there; not on a photo: white over a dark photo turns grey) */
   :host(.classic.lightbg:not(.cdark):not(.calm)){--k-surf:var(--k-glass);--k-bf:blur(22px) saturate(1.5)}
   /* a soft reflection of the cards below them, like on a tabletop (Settings → Appearance → Reflection) */
-  @media (min-width:901px){ :host(.reflect) .strip .card{-webkit-box-reflect:below 6px linear-gradient(transparent calc(100% - var(--rf,34px)),rgba(0,0,0,.1) calc(100% - var(--rf,34px) * .55),rgba(0,0,0,.46))}   /* fades out before the card row ends: no hard edge */
+  @media (min-width:901px){ :host(.reflect) .strip .card{-webkit-box-reflect:below 4px linear-gradient(transparent calc(100% - var(--rf,34px)),rgba(0,0,0,.03) calc(100% - var(--rf,34px) * .75),rgba(0,0,0,.1) calc(100% - var(--rf,34px) * .48),rgba(0,0,0,.22) calc(100% - var(--rf,34px) * .2),rgba(0,0,0,.36))}   /* strongest where the card stands and gone before the row ends, along a curve: no edge to see */
+    :host(.reflect) .strip .cardrow:not(:last-child) .card{-webkit-box-reflect:initial}   /* two rows: only the bottom one stands on the table; the top row mirrored behind the cards under it */
   }
   @media (min-width:901px) and (min-height:860px){ :host(.reflect) .strip{bottom:calc(85px - 42px - 28px - 64px);padding-bottom:140px} :host(.reflect){--rf:60px} }   /* a longer reflection on a tall screen: the row reaches further down, the cards stay where they are */
 
-  /* Classic: no dark shadow at the end of the card row; the cards themselves fade out to see-through there */
+  /* Classic: no dark shadow at the ends of the card row; the cards themselves fade out to see-through there. The row runs from one
+     edge of the screen to the other and the fade lies in the page margins, so a card between the margins is never washed out */
   @media (min-width:901px){
     :host(.classic) .sfade{display:none}
-    :host(.classic) .strip{--fl:0px;--fr:90px;-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--fl),#000 calc(100% - var(--fr)),transparent);mask-image:linear-gradient(to right,transparent,#000 var(--fl),#000 calc(100% - var(--fr)),transparent)}
-    :host(.classic) .strip.atend{--fr:0px}
-    /* room on the left for the first card's shadow: the row clipped it in a straight line where the row starts */
-    :host(.classic) .strip{left:calc(var(--pad) - 32px);padding-left:32px;scroll-padding-left:32px}
-    :host(.classic) .strip.scrolled{--fl:72px}
+    :host(.classic) .strip{left:0;padding-left:var(--pad);scroll-padding-left:var(--pad);--ends:linear-gradient(to right,transparent,rgba(0,0,0,.16) calc(var(--pad) * .3),rgba(0,0,0,.6) calc(var(--pad) * .68),#000 var(--pad),#000 calc(100% - var(--pad)),rgba(0,0,0,.6) calc(100% - var(--pad) * .68),rgba(0,0,0,.16) calc(100% - var(--pad) * .3),transparent);-webkit-mask-image:var(--ends);mask-image:var(--ends)}   /* literal: a mask */
   }
   /* the card's edit badge in Classic: a solid pill */
   :host(.classic) .ecard .ebadge{background:var(--k-card);border-color:transparent;box-shadow:var(--k-shs);backdrop-filter:none;-webkit-backdrop-filter:none}
-  :host(.classic) .ecard .ebadge>.grip{color:var(--k-ink)}
+  :host(.classic) .ecard .ebadge>:is(.grip,.upnow){color:var(--k-ink)}
   :host(.classic) .ecard .ebadge>.grip:hover{background:color-mix(in srgb,var(--k-ink) 8%,transparent)}
   :host(.classic) .ecard .ebadge>button{color:var(--k-ink);--icof:var(--k-ico);background:none!important;box-shadow:none!important;border:0!important}
   :host(.classic) .ecard .ebadge>button:hover{background:color-mix(in srgb,var(--k-ink) 8%,transparent)!important}
-
-  /* the reflection is the plain mirrored card, fading out (a blurred band under it looked patchy and did not follow the
-     cards in the editor); .rblur stays in the page, unused */
-  .rblur{display:none}
 
   /* ===== built-in backgrounds (abstract.js): a lighter scrim; on a light one the text on the page turns dark ===== */
   .bg.abs::after{opacity:.45}
@@ -122,10 +131,22 @@ export const classicStyles = `
 
   /* ===== bottom bar, popups, menus, toasts ===== */
   :host(.classic) .banner{background:var(--k-card);border-top-color:var(--line);backdrop-filter:none;-webkit-backdrop-filter:none}
+  @media (max-width:900px){ :host(.classic) .banner{border-color:transparent;box-shadow:var(--k-float)} }
   :host(.classic) :is(.popup,.pmenu,.tdrop,.toast){background:var(--k-card);border-color:transparent;box-shadow:var(--k-sh),var(--k-sh-pop);backdrop-filter:none;-webkit-backdrop-filter:none}
   :host(.classic) .popup{border-radius:24px}
+  :host(.classic) .tdrop form input{background:rgba(var(--k-rgb),.06)}
   :host(.classic){--popr:24px}   /* the popup's glass layer (styles.js) follows the corners */
   :host(.classic) .popup .foot{background:color-mix(in srgb,var(--k-card) 82%,transparent)}
+  /* what floats over the cards has their colour, so a thin edge and a shadow on every side keep the two apart */
+  :host(.classic) :is(.banner,.npbar){--k-float:0 0 0 1px var(--line),0 4px 18px rgba(var(--hc-shadow-rgb),calc(.24 * var(--hc-shadow-k)))}
+  :host(.classic.cdark) :is(.banner,.npbar){--k-float:0 0 0 1px var(--line-on),0 4px 18px rgba(var(--hc-shadow-rgb),calc(.5 * var(--hc-shadow-k)))}
+  /* the floating player (nowplaying.js): a Classic card, with the soft buttons of the popups */
+  :host(.classic) :is(.npbar,.npsheet){background:var(--k-card);border-color:transparent;box-shadow:var(--k-float);backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:20px}
+  :host(.classic) .npsheet{border-radius:24px;box-shadow:var(--k-sh),var(--k-sh-pop)}
+  :host(.classic) :is(.npbar,.npsheet) :is(.np-art,.np-btn){border-radius:12px}
+  :host(.classic) .np-btn{border-color:transparent;background:rgba(var(--k-rgb),.06)}
+  :host(.classic) .np-btn:active{background:rgba(var(--k-rgb),.12)}
+  :host(.classic) .np-btn:is(.main,.main:active,.on){background:var(--k-sel);color:var(--k-on-sel)}
   /* ===== popups: Classic tiles. Nova's glass rows and buttons have a hairline border and a grey wash; Classic uses soft
      borderless tiles, ink for what is on or picked, warm orange for a lamp that is on (like the lit cards) ===== */
   :host(.classic) .popup :is(h2 .hb button,.modes button,ul>li,.climate-mode-row>button,.cnav>button,form>.f,.tbord>span,.pages>a,.tadd>button,.trow,.tb>button,.st>button.sw,label>select){border-color:transparent}
@@ -145,20 +166,16 @@ export const classicStyles = `
   :host(.classic) .popup :is(ul>li.on,.trow.on){background:var(--k-sel);color:var(--k-on-sel);--hc-ink-rgb:var(--k-wi);--icof:var(--k-icoi);--fg:var(--k-card);--fg-2:rgba(var(--k-wi),.72);--fg-3:rgba(var(--k-wi),.54);--line:rgba(var(--k-wi),.14);${INK}}
   :host(.classic) .popup ul>li.lrow.on{background:var(--k-lit);color:var(--hc-ink);--hc-ink-rgb:var(--hc-lit-ink-rgb);--icof:none;--fg:var(--hc-ink);--fg-2:rgba(var(--hc-ink-rgb),.82);--fg-3:rgba(var(--hc-ink-rgb),.64);--line:rgba(var(--hc-ink-rgb),.2);${INK}}
 
-  :host(.classic) .mltitle .mlfilt .mlgen.on{background:var(--k-sel);color:var(--k-on-sel);border-color:transparent;box-shadow:var(--k-shs)}   /* a chosen genre, sort or photo filter */
-  :host(.classic) .mltitle .pills button:is(.mlplay,.mvplay,.phplay).tap{background:var(--k-sel);color:var(--k-on-sel);--icof:var(--k-icoi)}   /* the media pages' Play (Library, Music, the Photos slideshow): Nova draws it white with dark text, which Classic turned into white on white */
 
   /* ===== weather: the card without a rim, readable rain, the popup in Classic tiles with its sky ===== */
-  :host(.classic) .card.wxsky{border-width:0!important}   /* the white card showed through its transparent border: a light rim around the sky */
-  :host(.classic) .card.wxsky :is(.c.wxc .mm:not(.dry),.snt .pp){color:var(--k-rain)}
-  :host(.classic) .popup.wxsky{isolation:isolate}   /* the sky (z-index:-1) above the popup's own background, below its content */
-  :host(.classic) .popup :is(.fc div,.wd,.wkpi>div){background:rgba(var(--k-rgb),.045);border-color:transparent}
-  :host(.classic) .popup :is(.fc.hours.h8 div.now,.wd.today){background:var(--k-sel);color:var(--k-on-sel);--icof:var(--k-icoi)}
+  :host(.classic) .card.card.wxsky:is(*,:hover){border-width:0!important;background:none!important}   /* the card shows through beside its sky, a light rim of half a pixel: the sky paints the card colour instead */
+  :host(.classic:not(.wxdc)) .card.wxsky>.sky{background-color:var(--k-surf,var(--k-card))!important}
+  :host(.classic) .card.wxsky>.sky:not(.drawn,.simple){inset:-4px}   /* its blur fades the edge */
+  :host(.classic:not(.wxdc)) .card.wxsky .snt .pp:not(.dry){color:var(--k-rain)}
+  :host(.classic.wxdc) .popup.wxsky{border-width:0}   /* the same light rim, around the sky of the popup */
+  :host(.classic) .popup :is(.fc.hours.h8,.wkpi.kc>div){background:rgba(var(--k-rgb),.045)}
   :host(.classic) .popup :is(.fc.hours.h8 div em,.wd em){color:var(--k-rain)}
-  :host(.classic) .popup :is(.fc.hours.h8 div.now em,.wd.today em){color:var(--k-raini)}
   :host(.classic) .popup .wd .range{background:rgba(var(--k-rgb),.1)}
-  :host(.classic) .popup .wd.today .range{background:rgba(var(--k-wi),.22)}
-  :host(.classic) .popup .wd.today .lo{color:rgba(var(--k-wi),.6)}
   :host(.classic) .popup .rain i{background:var(--k-blue);opacity:1}
   :host(.classic) .popup .rain i:is(:hover,.sel){background:var(--k-ink)}
   :host(.classic) .popup .rain i::after{background:var(--k-sel);color:var(--k-on-sel)}

@@ -58,10 +58,11 @@ export function shortDate(iso) {
   if (isNaN(d)) return "";
   return d.toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" });
 }
+/** a date from Home Assistant. A bare "YYYY-MM-DD" (a pickup, a to-do's due date) parses as UTC midnight, which is the evening
+ *  before west of UTC: read it as a local date. Anything with a time is read as it is */
+export const localDate = v => { const m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(v); };
 export function daysUntil(iso) {
-  // a bare "YYYY-MM-DD" parses as UTC midnight, which is the evening before west of UTC: read it as a local date
-  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  const d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(iso); if (isNaN(d)) return null;
+  const d = localDate(iso); if (isNaN(d)) return null;
   const a = new Date(); a.setHours(0, 0, 0, 0); d.setHours(0, 0, 0, 0);
   return Math.round((d - a) / DAY);
 }
@@ -94,5 +95,9 @@ let VP = null;
 export const setViewport = v => { VP = v || null; };
 export const vpW = () => VP ? VP.w : innerWidth;
 export const vpH = () => VP ? VP.h : innerHeight;
+/** a phone, not a small tablet that has the phone layout too: there the card settings are a popup (addpanel.js). By the screen, so turning it or the keyboard makes no difference */
+export const isPhone = () => innerWidth < 600 || (innerWidth <= 900 && Math.min(screen.width, screen.height) < 600);
+/** the same, or a studio preview of one */
+export const vpSmall = () => VP ? Math.min(VP.w, VP.h) < 600 : isPhone();
 /** the phone layout (max-width:900px) */
 export const vpPhone = () => VP ? VP.w <= 900 : matchMedia("(max-width:900px)").matches;

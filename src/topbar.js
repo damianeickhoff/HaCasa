@@ -6,13 +6,16 @@ import { classMap } from "lit/directives/class-map.js";
 import { t } from "./i18n.js";
 import { relTime, atHome, unavailable } from "./util.js";
 import { select, ofDomains } from "./settings.js";
+import { bellOn, bellItems, bellRows, bellStyles, kindOn, lineInBell } from "./bell.js";
 
 const tb = p => p.config.topbar || {};
 /* Home Assistant has no "read" state for its notifications any more (mark_read went in 2023), so read is kept per device:
    the ids of the ones seen, only those that still exist */
 const READ_KEY = "hcn:nread";
 const readSet = () => { try { return new Set(JSON.parse(localStorage.getItem(READ_KEY) || "[]")); } catch { return new Set(); } };
-export const unreadNotes = p => { const r = readSet(); return (p.notifications || []).filter(n => !r.has(n.notification_id)); };
+export const unreadNotes = p => { const r = readSet(); return notesOf(p).filter(n => !r.has(n.notification_id)); };
+/** Home Assistant's notifications, unless only the notification line put the bell here and that line leaves them out */
+const notesOf = p => tb(p).notifications || !lineInBell() || kindOn(p, "notifications") ? p.notifications || [] : [];
 function markRead(p, ids) {
   const live = new Set((p.notifications || []).map(n => n.notification_id)), r = [...readSet(), ...ids].filter(id => live.has(id));
   try { localStorage.setItem(READ_KEY, JSON.stringify([...new Set(r)])); } catch { /* private mode */ }
@@ -32,13 +35,14 @@ export function topPills(p) {
   const armed = alarm && alarm.state !== "disarmed" && !unavailable(alarm);
   const alarmLbl = alarm ? ({ disarmed: t("Uit"), armed_home: t("Thuis"), armed_away: t("Weg"), armed_night: t("Nacht"), armed_vacation: t("Vakantie"), arming: t("Inschakelen"), pending: t("Wachten"), triggered: t("Alarm"), unavailable: "?" }[alarm.state] || alarm.state) : null;
   const alarmCls = alarm ? ({ disarmed: "off", armed_home: "home", arming: "arming", pending: "arming", triggered: "triggered", unavailable: "off" }[alarm.state] || "armed") : "";
-  const notes = p.notifications || [], fresh = unreadNotes(p).length, drop = p.tdrop;
+  const bell = bellOn(p), notes = notesOf(p), fresh = bell ? unreadNotes(p).length + bellItems(p).now.length : 0, drop = p.tdrop;
+  if (drop !== "notif") p._bmenu = null;   // the options of a row in the bell
   const editing = !!p.edit && !p.settings, cfg = ev => { ev.stopPropagation(); p.tdrop = null; p.openPopup({ type: "topbar" }); };
   const toggle = k => ev => { if (editing) return cfg(ev); ev.stopPropagation(); p.tdrop = drop === k ? null : k; if (p.tdrop === "assist") assistOpen(p); };
   const parts = {
     people: persons.length ? html`<div class="people pill" title=${t("Wie is thuis")} @click=${ev => editing ? cfg(ev) : p.openPopup({ type: "people" })}><ha-icon icon="mdi:account-group-outline"></ha-icon><span class="pc">${persons.filter(atHome).length}<small>/${persons.length}</small></span></div>` : nothing,
     alarm: alarm ? html`<div class=${classMap({ alarm: true, pill: true, armed, [alarmCls]: true })} @click=${ev => editing ? cfg(ev) : p.openPopup({ type: "security", entity: alarm.entity_id })}><ha-icon icon=${alarm.state === "triggered" ? "mdi:shield-alert" : alarm.state === "arming" || alarm.state === "pending" ? "mdi:shield-sync" : armed ? "mdi:shield-home" : "mdi:shield-home-outline"}></ha-icon><span class="al">${alarmLbl}</span><i></i></div>` : nothing,
-    notif: c.notifications ? html`<button class=${classMap({ npill: true, pill: true, on: drop === "notif", has: fresh > 0 })} title=${t("Meldingen")} aria-expanded=${drop === "notif"} @click=${toggle("notif")}><ha-icon icon=${fresh ? "mdi:bell-badge-outline" : "mdi:bell-outline"}></ha-icon>${fresh ? html`<b>${fresh}</b>` : notes.length ? html`<b class="rd">${notes.length}</b>` : nothing}</button>` : nothing,
+    notif: bell ? html`<button class=${classMap({ npill: true, pill: true, on: drop === "notif", has: fresh > 0 })} title=${t("Meldingen")} aria-expanded=${drop === "notif"} @click=${toggle("notif")}><ha-icon icon=${fresh ? "mdi:bell-badge-outline" : "mdi:bell-outline"}></ha-icon>${fresh ? html`<b>${fresh}</b>` : notes.length ? html`<b class="rd">${notes.length}</b>` : nothing}</button>` : nothing,
     assist: c.assist ? html`<button class=${classMap({ npill: true, pill: true, on: drop === "assist" })} title=${t("Assist")} aria-expanded=${drop === "assist"} @click=${toggle("assist")}><ha-icon icon="mdi:comment-processing-outline"></ha-icon></button>` : nothing,
   };
   return html`<div class=${editing ? "npills editable" : "npills"}>${tbOrder(c).map(k => parts[k])}</div>`;
@@ -61,7 +65,7 @@ export function topbarFields(p, tbc, setTb, row) {
       return html`<button class=${on ? "on" : ""} @click=${() => { const c = chosen || everyone.map(x => x.entity_id), l = on ? c.filter(x => x !== s.entity_id) : [...c, s.entity_id]; setTb("persons", l.length === everyone.length ? undefined : l); }}>${s.attributes.friendly_name || s.entity_id}</button>`; })}</div>`, t("standaard iedereen")) : nothing}
     ${row(t("Alarm"), box(tbc.alarm !== false, v => setTb("alarm", v ? undefined : false)), t("de stand van het alarm; tik voor de bediening"))}
     ${tbc.alarm !== false ? row(t("Welk alarm"), select(hass, "alarm_control_panel", tbc.alarmEntity, v => setTb("alarmEntity", v || undefined), { empty: t("zoals de beveiligingskaart") })) : nothing}
-    ${row(t("Meldingen"), box(!!tbc.notifications, v => setTb("notifications", v || undefined)), t("de meldingen van Home Assistant, in een lijstje onder de knop; wissen kan daar ook"))}
+    ${row(t("Meldingen"), box(!!tbc.notifications, v => setTb("notifications", v || undefined)), t("de meldingen van Home Assistant, in een lijstje onder de knop. Op een telefoon staat de bel er altijd, want daar zit de meldingenregel in"))}
     ${row(t("Assist"), box(!!tbc.assist, v => setTb("assist", v || undefined)), t("praat met de assistent van Home Assistant, zoals in zijn eigen Assist-venster"))}
     ${row(t("Volgorde"), (() => { const o = tbOrder(tbc), on = { people: tbc.people !== false, alarm: tbc.alarm !== false, notif: !!tbc.notifications, assist: !!tbc.assist };
       const lbl = { people: [t("Wie is thuis"), "mdi:account-group-outline"], alarm: [t("Alarm"), "mdi:shield-outline"], notif: [t("Meldingen"), "mdi:bell-outline"], assist: [t("Assist"), "mdi:comment-processing-outline"] };
@@ -93,20 +97,21 @@ export function topDrop(p) {
 /* ---------- notifications ---------- */
 const md = text => customElements.get("ha-markdown") ? html`<ha-markdown breaks .content=${text || ""}></ha-markdown>` : html`<p>${text || ""}</p>`;
 function notifDrop(p) {
-  const list = [...(p.notifications || [])].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  const rows = bellItems(p), line = rows.now.length + rows.info.length > 0, att = lineInBell() && kindOn(p, "attention") ? p.home?.attention?.length || 0 : 0;
+  const list = [...notesOf(p)].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   const dismiss = id => p.hass.callService("persistent_notification", "dismiss", { notification_id: id });
   const read = readSet(), fresh = list.filter(n => !read.has(n.notification_id));
   const center = () => { p.tdrop = null; p.openPopup({ type: "attention" }); };
-  return html`<header><b>${t("Meldingen")}</b>${fresh.length ? html`<small>${t("{n} nieuw", { n: fresh.length })}</small>` : nothing}
-      <span class="tdact">
+  const acts = html`<span class="tdact">
         ${fresh.length ? html`<button class="lnk" title=${t("Alles gelezen")} @click=${() => markRead(p, list.map(n => n.notification_id))}><ha-icon icon="mdi:check-all"></ha-icon>${t("Gelezen")}</button>` : nothing}
         ${list.length ? html`<button class="lnk" title=${t("Alles wissen")} @click=${() => { if (list.length < 3 || confirm(t("Alle {n} meldingen wissen?", { n: list.length }))) list.forEach(n => dismiss(n.notification_id)); }}><ha-icon icon="mdi:notification-clear-all"></ha-icon>${t("Wissen")}</button>` : nothing}
-      </span></header>
-    ${list.length ? html`<div class="tdlist">${list.map(n => html`<article class=${read.has(n.notification_id) ? "" : "new"} @click=${() => { if (!read.has(n.notification_id)) markRead(p, [n.notification_id]); }}>
+      </span>`;
+  return html`<header><b>${t("Meldingen")}</b>${!line && fresh.length ? html`<small>${t("{n} nieuw", { n: fresh.length })}</small>` : nothing}${line ? nothing : acts}</header>
+    ${list.length || line ? html`<div class="tdlist">${line ? bellRows(p, rows) : nothing}${line && list.length ? html`<h4>${t("Van Home Assistant")}${acts}</h4>` : nothing}${list.map(n => html`<article class=${read.has(n.notification_id) ? "" : "new"} @click=${() => { if (!read.has(n.notification_id)) markRead(p, [n.notification_id]); }}>
         <div class="nt"><b>${n.title || t("Melding")}${read.has(n.notification_id) ? nothing : html`<i class="ndot" title=${t("Nieuw")}></i>`}</b><button class="x" title=${t("Wissen")} @click=${() => dismiss(n.notification_id)}><ha-icon icon="mdi:close"></ha-icon></button></div>
         <div class="nm">${md(n.message)}</div><small>${relTime(n.created_at)}</small></article>`)}</div>`
       : html`<div class="tdempty"><ha-icon icon="mdi:bell-check-outline"></ha-icon>${t("Geen meldingen")}</div>`}
-    <footer class="tdfoot"><button @click=${center}><ha-icon icon="mdi:bell-cog-outline"></ha-icon><span>${t("Meldingencentrum")}<small>${t("meldingen, onbereikbare apparaten, batterijen en updates")}</small></span><ha-icon class="go" icon="mdi:chevron-right"></ha-icon></button></footer>`;
+    <footer class="tdfoot"><button @click=${center}><ha-icon icon="mdi:bell-cog-outline"></ha-icon><span>${t("Meldingencentrum")}<small>${t("meldingen, onbereikbare apparaten, batterijen en updates")}</small></span>${att ? html`<b class="n">${att}</b>` : nothing}<ha-icon class="go" icon="mdi:chevron-right"></ha-icon></button></footer>`;
 }
 
 /* ---------- Assist: Home Assistant's own conversation (the same agent as its Assist dialog), as a chat ---------- */
@@ -152,7 +157,7 @@ function assistDrop(p) {
     <form @submit=${send}><input type="text" autocomplete="off" placeholder=${t("Typ een bericht")} aria-label=${t("Typ een bericht")} ?disabled=${c.busy}><button type="submit" title=${t("Versturen")} ?disabled=${c.busy}><ha-icon icon="mdi:send"></ha-icon></button></form>`;
 }
 
-export const topbarStyles = `
+export const topbarStyles = bellStyles + `
   .npills{display:flex;align-items:center;gap:8px}
   .npills>.pill{height:46px}
   .npill{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:46px;padding:0 13px;color:var(--hc-ink);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
@@ -222,7 +227,7 @@ export const topbarStyles = `
   @media (max-width:900px){
     .npill{min-width:44px;padding:0 12px}
     .npill b{font-size:13px}
-    .tdrop{position:fixed;top:calc(20px + 46px + 10px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));left:var(--pad);right:var(--pad);width:auto;max-height:calc(100% - 190px)}
-    .tdrop.assist{height:calc(100% - 190px)}
+    .tdrop{position:fixed;z-index:43;top:calc(20px + 46px + 10px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));left:var(--pad);right:var(--pad);width:auto;max-height:calc(100% - 150px - var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) - var(--sb))}
+    .tdrop.assist{height:calc(100% - 150px - var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) - var(--sb))}
   }
 `;

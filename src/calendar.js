@@ -3,8 +3,9 @@
 // column with what is on now, what is next, the calendars to hide and the event that was tapped.
 import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
-import { t, locale, timeOpts } from "./i18n.js";
+import { t, locale, timeOpts, hourLabel } from "./i18n.js";
 import { relTime, vpPhone } from "./util.js";
+import { agendaCals, agendaEvents } from "./agenda-card.js";
 
 const DAY = 86400000, HOUR_PX = 44;
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };   // by calendar date: a DST day is 23 or 25 h
@@ -52,9 +53,8 @@ export function calendarBody(p, pop) {
   const home = p.home, now = new Date(), phone = vpPhone();
   const view = pop.view || (phone ? "agenda" : "week"), off = pop.off || 0, hide = new Set(pop.hide || []);
   const set = patch => p.openPopup({ ...pop, ...patch });
-  const all = (p.events || []).filter(ev => !hide.has(ev.cal));
-  const cals = home.calendars || [];
-  const colorIds = [...new Set([...cals, ...(p.events || []).map(ev => ev.cal)])].sort();
+  const evs = agendaEvents(p, pop.key), all = evs.filter(ev => !hide.has(ev.cal)), cals = agendaCals(p, pop.key);   // pop.key: the card it was opened from, with its own calendars
+  const colorIds = [...new Set([...(home.calendars || []), ...cals, ...evs.map(ev => ev.cal)])].sort();
   const colors = new Map(colorIds.map((id, i) => [
     id, calColor(pop.calendarColors?.get(id), CAL_COLORS[i % CAL_COLORS.length]),
   ]));
@@ -90,12 +90,12 @@ export function calendarBody(p, pop) {
     const nowY = y(now);
     const dayIdx = d => Math.round((sod(d) - first) / DAY);   // rounded, so a DST hour doesn't move an event to the next column
     const spanOf = ev => { const a = Math.max(0, dayIdx(ev.start)), b = Math.min(nDays, dayIdx(ev.end) + (ev.end > sod(ev.end) ? 1 : 0)); return [a + 2, Math.max(a + 3, b + 2)]; };
-    grid = html`<div class=${classMap({ cwgrid: true, one: nDays === 1 })} style=${`--n:${nDays}`}>
+    grid = html`<div class=${classMap({ cwgrid: true, one: nDays === 1, h12: !!hourLabel(now, "") })} style=${`--n:${nDays}`}>
       <div class="chd"><div></div>${days.map((d, i) => html`<div class=${i === todayIdx ? "today" : ""}>${d.toLocaleDateString(locale(), { weekday: phone && nDays > 1 ? "narrow" : "short" }).replace(".", "")}<b>${d.getDate()}</b></div>`)}</div>
       ${allDay.length ? (() => { const rows = []; const placed = allDay.map(ev => { const [a, b] = spanOf(ev); let r = rows.findIndex(end => end <= a); if (r < 0) { r = rows.length; rows.push(0); } rows[r] = b; return { ev, a, b, r }; });
         return html`<div class="cad"><span style=${`grid-row:1/${rows.length + 1}`}>${t("hele dag")}</span>${placed.map(x => html`<div style=${`grid-column:${x.a}/${x.b};grid-row:${x.r + 1}`}>${chip(x.ev, "ad")}</div>`)}</div>`; })() : nothing}
       <div class="cbody" style=${`height:${hours.length * HOUR_PX}px`}>
-        <div class="ctimes">${hours.map(h => html`<div style=${`top:${(h - h0) * HOUR_PX}px`}>${String(h).padStart(2, "0")}</div>`)}</div>
+        <div class="ctimes">${hours.map(h => html`<div style=${`top:${(h - h0) * HOUR_PX}px`}>${hourLabel(new Date(2026, 0, 1, h), String(h).padStart(2, "0"))}</div>`)}</div>
         ${days.map((d, i) => html`<div class=${classMap({ cday: true, today: i === todayIdx })}>
           ${layout(onDay(d, timed)).map(({ ev, col, cols }) => { const top = Math.max(0, y(ev.start < d ? d : ev.start)), bottom = Math.min(hours.length * HOUR_PX, y(ev.end > addDays(d, 1) ? new Date(addDays(d, 1) - 1) : ev.end));
             return html`<div class="cslot" style=${`top:${top}px;height:${Math.max(22, bottom - top)}px;left:calc(${col / cols * 100}% + 2px);width:calc(${100 / cols}% - 4px)`}>${chip(ev)}</div>`; })}
@@ -149,8 +149,9 @@ export const calendarStyles = `
   .popup .cad>span{grid-column:1;font-size:8px;letter-spacing:1px;text-transform:uppercase;color:var(--fg-3);padding:6px 0 0 6px;line-height:1.1}
   .popup .cad>div{min-width:0;padding:0 2px}
   .popup .cbody{position:relative;display:grid;grid-template-columns:var(--tw) repeat(var(--n),minmax(0,1fr));background-image:repeating-linear-gradient(to bottom,transparent 0 ${HOUR_PX - 1}px,rgba(var(--hc-ink-rgb),.07) ${HOUR_PX - 1}px ${HOUR_PX}px)}
+  .popup .cwgrid.h12{--tw:52px}   /* "10 a. m." needs more room than "10" */
   .popup .ctimes{position:relative}
-  .popup .ctimes div{position:absolute;right:6px;font-size:10px;color:var(--fg-3);transform:translateY(-6px)}
+  .popup .ctimes div{position:absolute;right:6px;white-space:nowrap;font-size:10px;color:var(--fg-3);transform:translateY(-6px)}
   .popup .cday{position:relative;border-left:1px solid var(--hc-line-soft);min-width:0}
   .popup .cday.today{background:var(--hc-fill-1)}
   .popup .cslot{position:absolute}
@@ -187,6 +188,7 @@ export const calendarStyles = `
   @media (max-width:900px){
     .popup .cwrap,.popup .cwrap.agenda{grid-template-columns:1fr;gap:12px}
     .popup .cwgrid{--tw:28px}
+    .popup .cwgrid.h12{--tw:46px}
     .popup .chd div{font-size:8px;padding:6px 2px 5px}
     .popup .chd div b{font-size:13px;width:22px;height:22px;line-height:22px}
     .popup .cev{font-size:9px;padding:2px 3px;border-left-width:2px}

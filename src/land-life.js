@@ -3,8 +3,8 @@
 // time is cut in slots, and what comes by in a slot (often nothing) follows from its number, the scene, the hour, the season
 // and the weather. Nothing is kept in memory, so the same animal walks at the same spot on every screen, and a page switch
 // doesn't send it back to the edge.
-// e (the moment): { t seconds, scene, art (drawn), out (the baked scene), xa–xb (what is in view), alt (sun), season, fair, wet, wind, dir, shade(rgb, up, side), water }
-import { clamp, smooth, lerp, mix, rnd } from "./land-bake.js";
+// e (the moment): { t seconds, scene, out (the baked scene), xa–xb (what is in view), alt (sun), season, fair, wet, wind, dir, shade(rgb, up, side), water }
+import { clamp, smooth, lerp, mix, rnd } from "./land-kit.js";
 
 const TAU = Math.PI * 2, sin = Math.sin, cos = Math.cos;
 const css = (c, a = 1) => `rgba(${c.map(v => Math.round(clamp(v, 0, 255))).join(",")},${a})`;
@@ -149,9 +149,16 @@ function walk(tau, way, v, stops) {
 }
 /** the line ground animals walk on: screen y and size at x */
 const path = { mountains: (e, x, z) => e.out.ground(x, z), lake: (e, x, z) => ({ y: e.out.shore(x) + 10 + (1000 - z) * .05, k: 900 / z }), dunes: (e, x, z) => e.out.ground(x, z) };
+/** holidays and seasons (e.busy: [x, how far on both sides] of what stands there): stop to graze where there is room, not behind a tree or a flag.
+ *  X(d): where you are after d */
+function pause(e, stops, list, way, gap, X) {
+  if (!e.busy?.length) return stops; const room = f => Math.min(40, ...list.flatMap(([, off]) => e.busy.map(([x, w]) => Math.abs(X(f * way - off * gap) - x) - w)));
+  let last = 0; return stops.map(([f, rest]) => { f = Math.max(f, last + .05); let best = f, most = room(f); for (let i = 1; i < 13 && most < 40; i++) { const g = f + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .024, r = room(g); if (g > last + .04 && g < .94 && r > most + 4) { most = r; best = g; } } last = best; return [best, rest]; });
+}
 /** walkers side by side or behind each other; list: [draw, offset, depth, scale, options] */
-function herd(c, e, s, list, o) { if (e.page && e.out.way) return trek(c, e, s, list, o); const { v, way = e.xb - e.xa + 260 + Math.max(...list.map(x => x[1])), stops, size, z } = o;
-  const w = walk(s.tau, way, Math.max(v, way / 84), stops); if (!w) return; const r = s.r < .5 ? 1 : -1;
+function herd(c, e, s, list, o) { if (e.page && e.out.way) return trek(c, e, s, list, o); const { way = e.xb - e.xa + 260 + Math.max(...list.map(x => x[1])), size } = o, r = s.r < .5 ? 1 : -1;
+  const z = e.busy ? Math.max(o.z, e.scene === "lake" ? 1010 : 1130) : o.z;   // with decorations on the meadow they walk behind those, along the far side of it
+  const w = walk(s.tau, way, Math.max(o.v * o.z / z, way / 84), pause(e, o.stops, list, way, 1, d => r > 0 ? e.xa - 130 + d : e.xb + 130 - d)); if (!w) return;
   for (const [draw, off, dz, k, o = {}] of [...list].sort((a, b) => b[2] - a[2])) {
     const lag = Math.max(0, w.d - off), x = r > 0 ? e.xa - 130 + lag : e.xb + 130 - lag; if (x < e.xa - 160 || x > e.xb + 160) continue;
     const g = path[e.scene](e, x, z + dz), q = g.k * size * k; c.save(); c.translate(x, g.y); c.scale(q * r, -q);
@@ -161,10 +168,11 @@ function herd(c, e, s, list, o) { if (e.page && e.out.way) return trek(c, e, s, 
 /** the same walkers behind a page, where cards cover the foreground: on the scene's way further back, at the size that fits there.
  *  They go up and down with the land, and what stands in front of them hides them (land.js lays it over) */
 function trek(c, e, s, list, { v, stops, size, z }) {
-  const W = e.out.way, near = size * 900 / z, f = W.k / near, small = list[0][0] === fox ? 1.45 : 1, gap = f * (list[1]?.[0] === camel ? 1.05 : 1.6), len = W.x1 - W.x0, way = len + Math.max(...list.map(x => x[1])) * gap, rest = stops.reduce((n, x) => n + x[1], 0), w = walk(s.tau, way, Math.max(v * f * 1.15, way / (104 - rest)), stops); if (!w) return;
-  const r = s.r < .5 ? 1 : -1, far = { ...e, shade: (a, up, side) => mix(e.shade(a, up, side), e.L.haze, W.haze) };
+  const W = e.out.way, near = size * 900 / z, f = W.k / near, small = list[0][0] === fox ? 1.45 : 1, gap = f * (list[1]?.[0] === camel ? 1.05 : 1.6), len = W.x1 - W.x0, way = len + Math.max(...list.map(x => x[1])) * gap, rest = stops.reduce((n, x) => n + x[1], 0), r = s.r < .5 ? 1 : -1, up0 = e.busy && e.scene !== "dunes" ? 4 : 0;   // up0: a little higher on the hill than what stands there
+  const w = walk(s.tau, way, Math.max(v * f * 1.15, way / (104 - rest)), pause(e, stops, list, way, gap, d => r > 0 ? W.x0 + d : W.x1 - d)); if (!w) return;
+  const far = { ...e, shade: (a, up, side) => mix(e.shade(a, up, side), e.L.haze, W.haze) };
   for (const [draw, off, dz, k, o = {}] of [...list].sort((a, b) => b[2] - a[2])) {
-    const d = w.d - off * gap; if (d <= 0 || d >= len) continue; const x = r > 0 ? W.x0 + d : W.x1 - d, y = W.y(x) - dz * .035, q = W.k * k * small, up = o.alert && w.rest ? 0 : w.rest * (o.graze ?? 1) * (sin(w.r * .5 + off) > -.75 ? 1 : .15);
+    const d = w.d - off * gap; if (d <= 0 || d >= len) continue; const x = r > 0 ? W.x0 + d : W.x1 - d, y = W.y(x) - dz * .035 - up0 * smooth(0, 40, d) * smooth(0, 40, len - d), q = W.k * k * small, up = o.alert && w.rest ? 0 : w.rest * (o.graze ?? 1) * (sin(w.r * .5 + off) > -.75 ? 1 : .15);
     c.save(); if (W.fade) c.globalAlpha = smooth(0, 30, d) * smooth(0, 30, len - d); c.translate(x, y); c.scale(q * r, -q); c.rotate(-Math.atan((W.y(x + 5) - W.y(x - 5)) / 10 * r) * .55);
     draw(c, far, { d: d / q, go: w.go, graze: up, look: w.rest ? sin(w.r * .7 + off) * .8 : 0, seed: s.n + off, ...o }); c.restore();
   }
@@ -192,14 +200,14 @@ function swim(c, e, s, list, v, y0) {
 const line = (e, s, v, pad = 200) => { const d = s.tau * v - pad; return s.r < .5 ? [e.xa + d, 1] : [e.xb - d, -1]; };
 const SKY = {
   flock: { dur: 40, draw: (c, e, s) => {
-    const R = route(e, s, 90, 82, 190 + s.q * 130, 30), n = e.art ? 9 + Math.floor(s.q * 4) : 14 + Math.floor(s.q * 9), k0 = e.art ? .72 : .58, [col, far] = plumage(e);
+    const R = route(e, s, 90, 82, 190 + s.q * 130, 30), n = 9 + Math.floor(s.q * 4), k0 = .72, [col, far] = plumage(e);
     for (let i = 0; i < n; i++) {   // a loose, long group: wide in the middle, a straggler at the end
-      const u = (i + .6 * rnd(i, s.n)) / n, lag = (u + (i === n - 1 ? .22 : 0)) * n * (e.art ? .26 : .19), side = (wrap(i * .618 + s.q, 1) * 2 - 1) * (22 + 46 * sin(Math.PI * Math.min(u * 1.15, 1)) ** .8), T = s.tau - lag, [x, y] = R.at(T), [, y2] = R.at(T + .25), yaw = R.turn(T) + .28;
+      const u = (i + .6 * rnd(i, s.n)) / n, lag = (u + (i === n - 1 ? .22 : 0)) * n * .26, side = (wrap(i * .618 + s.q, 1) * 2 - 1) * (22 + 46 * sin(Math.PI * Math.min(u * 1.15, 1)) ** .8), T = s.tau - lag, [x, y] = R.at(T), [, y2] = R.at(T + .25), yaw = R.turn(T) + .28;
       fly(c, x + side * .35 * R.r + sin(T * .37 + i * 2.4) * 5, y + side * .62 + sin(T * .53 + i * 1.9) * 4, k0 + rnd(i, 3) * .1 + side * .0012, { yaw: heading(R.r, yaw), climb: -(y2 - y) / (R.v * .25), bank: cos(T * .19 + s.q * 27) * .16 - .1, ph: e.t * TAU * (3.5 + rnd(i, 4) * .5) + i * 2.1, amp: .1 + .85 * flap(T, .28, s.q * 9), col, far });
     }
   } },
   geese: { dur: 48, draw: (c, e, s) => {
-    const R = route(e, s, 120, 62, 165 + s.q * 130, 16), n = 9 + 2 * Math.floor(s.q * 3), long = 2 + Math.floor(s.q * 3), [col, far] = plumage(e, [92, 84, 76]), k0 = e.art ? .84 : .76;
+    const R = route(e, s, 120, 62, 165 + s.q * 130, 16), n = 9 + 2 * Math.floor(s.q * 3), long = 2 + Math.floor(s.q * 3), [col, far] = plumage(e, [92, 84, 76]), k0 = .84;
     for (let i = n - 1; i >= 0; i--) {   // a V with one arm longer than the other; a swell runs down both
       const arm = i ? (i <= (n - 1 - long) / 2 * 2 ? (i % 2 ? 1 : -1) : 1) : 0, j = i <= (n - 1 - long) / 2 * 2 ? Math.ceil(i / 2) : i - (n - 1 - long) / 2, back = j * 25 + (rnd(i, s.n) - .5) * 7, T = s.tau - back / R.v, [x0] = R.at(s.tau), [, y] = R.at(T), [, y2] = R.at(T + .3);
       fly(c, x0 - R.r * (back - arm * j * 2) + sin(e.t * .31 + i * 2) * 2.5, y + arm * j * 10.5 + sin(e.t * .43 + i * 1.7) * 2, k0 + arm * j * .006, { kind: "goose", bank: -.06, yaw: heading(R.r, .46), climb: -(y2 - y) / (R.v * .3), ph: e.t * TAU * 1.75 - j * .75 + rnd(i, 7) * 1.1, amp: .72 + .14 * sin(e.t * .5 + i), col, far });
@@ -207,23 +215,20 @@ const SKY = {
   } },
   eagle: { dur: 60, draw: (c, e, s) => { const a = s.tau * .42, [x0, r] = line(e, s, (e.xb - e.xa) / 62, 60), x = x0 + cos(a) * 92, y = 215 + s.q * 70 + sin(a) * 24, f = sin(s.tau * .9) > .86 ? sin(s.tau * 9) * .8 : 0; soar(c, x, y, .95 + sin(a) * .16, a * r, f, birdCol(e, [84, 64, 46])); } },
   starlings: { dur: 72, draw: (c, e, s) => {   // a ribbon of birds that follows its own path, thins and thickens, and turns over
-    const art = e.art, n = art ? 76 : 1000, r = s.r < .5 ? 1 : -1, mid = lerp(e.xa, e.xb, .3 + s.q * .4), from = r > 0 ? e.xa - 420 : e.xb + 420, to = r > 0 ? e.xb + 420 : e.xa - 420, w = e.page ? .6 : 1, o = s.q * 9, wide = Math.min(1, (e.xb - e.xa) / 1100);
+    const n = 76, r = s.r < .5 ? 1 : -1, mid = lerp(e.xa, e.xb, .3 + s.q * .4), from = r > 0 ? e.xa - 420 : e.xb + 420, to = r > 0 ? e.xb + 420 : e.xa - 420, w = e.page ? .6 : 1, o = s.q * 9, wide = Math.min(1, (e.xb - e.xa) / 1100);
     const at = t => [mid + (from - mid) * (1 - smooth(-2, 15, t)) + (to - mid) * smooth(56, 73, t) + wide * 215 * sin(t * .29 + o), (e.page ? 205 : 265) + w * (64 * sin(t * .58 + o * 2 + .5) + 14 * sin(t * .41))];   // a lying eight: it never stops or folds back on itself
-    const stretch = 2 + .55 * sin(s.tau * .21 + o), bins = [[], [], []], C = [], [tone, pale] = plumage(e, [48, 46, 54]);
+    const stretch = 2 + .55 * sin(s.tau * .21 + o), C = [], [tone, pale] = plumage(e, [48, 46, 54]);
     for (let i = 0; i <= 32; i++) C.push(at(s.tau - (i / 16) * stretch));   // the path, once; the birds look it up
     for (let i = 0; i < n; i++) {
-      const even = wrap(i * .7549 + .5, 1), p = clamp((art ? .5 + Math.asin(even * 2 - 1) / Math.PI * .98 : (rnd(i, 1) + rnd(i, 2)) / 2) + .015 * sin(s.tau * .7 + i), 0, 1), u = p * 32, j = Math.min(31, Math.floor(u)), q = p * 2 - 1, half = (art ? 104 : 84) * Math.sqrt(Math.max(.02, 1 - q * q)) * (.85 + .4 * sin(q * 2.4 + s.tau * .6));
-      const v = art ? wrap(i * .5698 + .5, 1) * 2 - 1 : (rnd(i, 3) + rnd(i, 4) - 1) * 1.2, z = (rnd(i, 5) - .5) * (art ? .5 : .7), tw = q * 1.5 + s.tau * .32, up = v * cos(tw) - z * sin(tw), out = v * sin(tw) + z * cos(tw);
-      const x = lerp(C[j][0], C[j + 1][0], u - j) + out * half * 1.15 + sin(s.tau * 1.1 + i * 2.3) * 2.5, y = lerp(C[j][1], C[j + 1][1], u - j) + up * half * .66 + sin(s.tau * 1.3 + i * 1.7) * 2.5, dark = .5 + .5 * sin(q * 5 - s.tau * 2.1 + up * 1.4);
-      if (art) { const dx = C[j][0] - C[j + 1][0], yaw = Math.acos(clamp(dx / Math.max(Math.abs(dx), 2.2 + 4.5 * stretch), -1, 1)); fly(c, x, y, .33 + rnd(i, 6) * .07, { yaw: yaw * .86 + .22, climb: clamp((C[j + 1][1] - C[j][1]) / 16, -.35, .35), bank: -.1, ph: e.t * TAU * (3.6 + rnd(i, 7) * .6) + i * 1.9, amp: .9, col: tone, far: pale }); continue; }   // drawn: fewer, and each of them a bird
-      bins[Math.min(2, Math.floor(dark * 3))].push(x, y, (1.35 + rnd(i, 6) * .65) * (.78 + dark * .34), sin(e.t * 40 + i * 1.9));
+      const even = wrap(i * .7549 + .5, 1), p = clamp(.5 + Math.asin(even * 2 - 1) / Math.PI * .98 + .015 * sin(s.tau * .7 + i), 0, 1), u = p * 32, j = Math.min(31, Math.floor(u)), q = p * 2 - 1, half = 104 * Math.sqrt(Math.max(.02, 1 - q * q)) * (.85 + .4 * sin(q * 2.4 + s.tau * .6));
+      const v = wrap(i * .5698 + .5, 1) * 2 - 1, z = (rnd(i, 5) - .5) * .5, tw = q * 1.5 + s.tau * .32, up = v * cos(tw) - z * sin(tw), out = v * sin(tw) + z * cos(tw);
+      const x = lerp(C[j][0], C[j + 1][0], u - j) + out * half * 1.15 + sin(s.tau * 1.1 + i * 2.3) * 2.5, y = lerp(C[j][1], C[j + 1][1], u - j) + up * half * .66 + sin(s.tau * 1.3 + i * 1.7) * 2.5;
+      const dx = C[j][0] - C[j + 1][0], yaw = Math.acos(clamp(dx / Math.max(Math.abs(dx), 2.2 + 4.5 * stretch), -1, 1)); fly(c, x, y, .33 + rnd(i, 6) * .07, { yaw: yaw * .86 + .22, climb: clamp((C[j + 1][1] - C[j][1]) / 16, -.35, .35), bank: -.1, ph: e.t * TAU * (3.6 + rnd(i, 7) * .6) + i * 1.9, amp: .9, col: tone, far: pale });
     }
-    if (art) return; const col = e.shade([40, 38, 44], .1); c.lineCap = c.lineJoin = "round";   // literal: drawn scene
-    bins.forEach((b, i) => { c.strokeStyle = css(mix(col, e.L.haze, [.34, .2, .08][i])); c.lineWidth = [.85, 1, 1.15][i]; c.beginPath(); for (let k = 0; k < b.length; k += 4) { const x = b[k], y = b[k + 1], l = b[k + 2], h = b[k + 3] * l * .5; c.moveTo(x - l, y - h); c.lineTo(x, y); c.lineTo(x + l, y - h); } c.stroke(); });
   } },
   bats: { dur: 34, draw: (c, e, s) => { const [col, far] = plumage(e, [26, 24, 30]), way = e.xb - e.xa + 200; for (let i = 0; i < 4; i++) { const T = s.tau * (.9 + i * .06) + i * 9, at = t => [(s.r < .5 ? e.xa - 60 : e.xb + 60) + (s.r < .5 ? 1 : -1) * (s.tau / 34 * way - i * 34) + sin(t * 1.7) * 74 + sin(t * 2.9) * 22, 330 + i * 30 + sin(t * 2.3) * 40 + sin(t * 3.7) * 14], [x, y] = at(T), [x2, y2] = at(T + .05); fly(c, x, y, .5, { kind: "bat", yaw: x2 + (s.r < .5 ? 2 : -2) > x ? .4 : Math.PI - .4, climb: clamp((y - y2) * .08, -.5, .5), ph: e.t * 44 + i, col, far }); } } },
   gulls: { dur: 46, draw: (c, e, s) => {   // each in its own wide curves, mostly gliding
-    const R = route(e, s, 120, 58, 455 + s.q * 80, 16), white = [232, 236, 240], col = css(e.shade(white, .35)), far = css(e.shade(white.map(v => v * .84), .1)), tip = css(e.shade([74, 78, 88], .2)), n = e.art ? 5 : 6;   // literal: drawn scene
+    const R = route(e, s, 120, 58, 455 + s.q * 80, 16), white = [232, 236, 240], col = css(e.shade(white, .35)), far = css(e.shade(white.map(v => v * .84), .1)), tip = css(e.shade([74, 78, 88], .2)), n = 5;   // literal: drawn scene
     for (let i = 0; i < n; i++) {
       const T = s.tau - i * 1.15 - rnd(i, s.n) * .8, w = (.3 + rnd(i, 5) * .16) * (i % 2 ? 1 : -1), q = 62 + rnd(i, 6) * 50, th = T * w + i * 2.1, [x, y] = R.at(T), vx = R.r * R.v - q * w * sin(th), vz = q * w * cos(th), A = flap(T * 1.2, .62, i * 3.7);
       fly(c, x + q * cos(th), y + (rnd(i, s.n + 2) - .5) * 130 - q * sin(th) * .4 + sin(T * .8 + i) * 8, .8 + rnd(i, 8) * .22 - sin(th) * .08, { kind: "gull", yaw: Math.atan2(-vz, vx), bank: clamp(w * 1.5, -.6, .6) * (1 - A * .5), ph: e.t * TAU * (1.9 + rnd(i, 9) * .3) + i * 2, amp: .06 + .8 * A, col, far, tip });
@@ -232,8 +237,8 @@ const SKY = {
   balloon: { dur: 150, draw: (c, e, s) => { const n = s.q > .55 ? 3 : 1; for (let i = 0; i < n; i++) balloon(c, e, lerp(e.xa - 60, e.xb + 60, wrap((s.r < .5 ? s.tau : 150 - s.tau) / 150, 1)) + i * 130 - (n - 1) * 60, 300 - i * 62 + s.q * 40 - sin(s.tau / 150 * Math.PI) * 60 + sin(e.t * .12 + i) * 6, (.95 - i * .27), s.n + i); } },
   plane: { dur: 60, draw: (c, e, s) => { const [x, r] = line(e, s, 42, 20), y = 120 + s.q * 90 - s.tau * .5, len = Math.min(340, s.tau * 42); const g = c.createLinearGradient(x, 0, x - r * len, 0), w = e.shade([250, 250, 252], .6); g.addColorStop(0, css(w, 0)); g.addColorStop(.05, css(w, .55)); g.addColorStop(1, css(w, 0)); c.strokeStyle = g; c.lineWidth = 2.6; c.beginPath(); c.moveTo(x - r * 8, y); c.lineTo(x - r * len, y + len * .012); c.stroke(); c.fillStyle = css(e.shade([232, 236, 242], .6)); ell(c, x, y, 6, 1.1); c.beginPath(); c.moveTo(x + r, y); c.lineTo(x - r * 4, y - 3.2); c.lineTo(x - r * 2.4, y); c.fill(); if (e.alt < -4 && wrap(e.t, 1.3) < .12) { c.fillStyle = "rgb(255,90,80)"; ell(c, x, y + 1, 1.8, 1.8); } } },   // literal: drawn scene
 };
-/** [the near side, the wing behind it]: two flat tones when drawn, nearly one in the distance when realistic */
-const plumage = (e, c = [58, 58, 64]) => { const n = mix(e.shade(c, .1), e.L.haze, .12); return [css(n), css(mix(n, e.L.haze, e.art ? .34 : .2))]; };   // literal: drawn scene
+/** [the near side, the wing behind it]: two flat tones */
+const plumage = (e, c = [58, 58, 64]) => { const n = mix(e.shade(c, .1), e.L.haze, .12); return [css(n), css(mix(n, e.L.haze, .34))]; };   // literal: drawn scene
 const birdCol = (e, c = [58, 58, 64]) => css(mix(e.shade(c, .1), e.L.haze, .16));
 /** the chance each visitor gets now: a list of [kind, weight]; none: what is left of 1 stays empty */
 function choose(track, e) {
@@ -250,16 +255,17 @@ const TRACK = { ground: { slot: 112, none: .36, seed: 11 }, sky: { slot: 74, non
 const ALL = { ...GROUND, ...SKY };
 export const VISITORS = { mountains: ["deer", "stag", "fox", "hare", "eagle", "geese", "flock", "starlings", "balloon"], lake: ["deer", "stag", "fox", "swans", "ducks", "eagle", "geese", "flock", "starlings", "balloon"], dunes: ["caravan", "fox", "eagle", "flock", "geese", "balloon"], city: ["gulls", "geese", "flock", "starlings", "balloon", "plane"] };
 /** who is there now on a track: { kind, tau (seconds since it came), n, r, q (its dice) } or null.
- *  often: less empty slots. show: { kind, at } brings one in right now (the settings' try-out) */
+ *  often: less empty slots; no made-up plane where the real ones fly (e.planes). show: { kind, at } brings one in right now (the settings' try-out) */
 export function visitor(track, e, { often, show } = {}) {
   if (show?.kind && (track === "ground") === !!GROUND[show.kind]) { const tau = e.t - show.at; if (tau >= 0 && tau < ALL[show.kind].dur + 60) { const n = Math.floor(show.at); return { kind: show.kind, tau: tau + 2.5, n, r: rnd(n, 1), q: rnd(n, 2) }; } }
   const T = TRACK[track], n = Math.floor(e.t / T.slot), tau = e.t - n * T.slot, dice = k => rnd(n, T.seed + k); if (dice(0) < T.none * (often ? .3 : 1)) return null;
   const list = choose(track, e), sum = list.reduce((a, x) => a + x[1], 0); if (!sum) return null;
-  let v = dice(1) * sum; const kind = list.find(x => (v -= x[1]) < 0)?.[0]; return kind ? { kind, tau, n, r: dice(2), q: dice(3) } : null;
+  let v = dice(1) * sum; const kind = list.find(x => (v -= x[1]) < 0)?.[0]; return kind && !(e.planes && kind === "plane") ? { kind, tau, n, r: dice(2), q: dice(3) } : null;
 }
 export const drawVisitor = (c, e, s) => ALL[s.kind].draw(c, e, s);
-/** gulls fly over the water, in front of the city; the others pass behind the peaks and the towers */
-export const inFront = s => s.kind === "gulls";
+/** no bird flies behind the land. "near": gulls and bats, over the water and the meadow. "far": the others, in front of the peaks and the towers,
+ *  and mirrored in the lake. Only a balloon and a plane ("") are so far away that they pass behind them */
+export const inFront = s => ["gulls", "bats"].includes(s.kind) ? "near" : ["balloon", "plane"].includes(s.kind) ? "" : "far";
 export const onWater = s => !!ALL[s.kind].water;
 export { css, ell, limb };
 

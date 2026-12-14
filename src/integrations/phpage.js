@@ -1,6 +1,6 @@
-// The Photos page (in the room bar or under More), laid out like a photo app: at the top what happened on this day in
-// earlier years (or the open album), with a small collage, the slideshow, "show on the TV" and the idle-screen settings;
-// under it Timeline / Albums / Places. The timeline groups the photos by month in rows that keep each photo's shape; a photo
+// The Photos page (in the room bar or under More), laid out like a photo app: the tabs Timeline / Albums / People / Places
+// with the filters beside them, then what happened on this day in earlier years (or the open album) as one big photo with two
+// more beside it, the slideshow, "show on the TV" and the way to the photo screensaver on it. The timeline groups the photos by month in rows that keep each photo's shape; a photo
 // opens the viewer: the photo big, what it says about itself (date, place, camera, keywords, stars) beside it, a filmstrip
 // below, and buttons to show it on a TV or use it as a room's background.
 // The photos, their folders and metadata come from photolib.js (Home Assistant's media sources, read in the browser).
@@ -10,6 +10,7 @@ import { classMap } from "lit/directives/class-map.js";
 import { t, tn, locale, timeOpts } from "../i18n.js";
 import { ico } from "../cards.js";
 import { st, set, here, photoNode, thumbUrl, photoUrl, photoMeta, photosIn, openSlides, photoName, META, metaOn, dateOf, camera, shutter, place, fromHome, metaLine, passes, pick, counted, roots, IMM, immColl } from "./photolib.js";
+import { tabs, lvScroll, topFade, soft, ONART } from "./stage.js";
 
 const POOL = 400, SHOWN = 300;
 const stop = ev => ev.stopPropagation();
@@ -74,15 +75,15 @@ function tvPill(p, x) {
   const tv = list.find(d => d.id === want) || list[0];
   const send = () => p.call("media_player", "play_media", { entity_id: tv.id, media_content_id: x.id, media_content_type: "image/jpeg" })
     .then(() => p.showToast(t("Getoond op {name}", { name: tv.name }), 2500, "ok")).catch(() => {});
-  return html`<button class="tap" @click=${ev => { stop(ev); send(); }}><ha-icon icon="mdi:cast"></ha-icon><span>${t("Op tv")}</span></button>
-    ${list.length > 1 ? html`<label class="tap mldev" @click=${stop}><ha-icon icon="mdi:television"></ha-icon><span>${tv.name}</span><ha-icon class="dd" icon="mdi:chevron-down"></ha-icon>
+  return html`<button @click=${ev => { stop(ev); send(); }}><ha-icon icon="mdi:cast"></ha-icon><span>${t("Op tv")}</span></button>
+    ${list.length > 1 ? html`<label class="mldev" @click=${stop}><ha-icon icon="mdi:television"></ha-icon><span>${tv.name}</span><ha-icon class="dd" icon="mdi:chevron-down"></ha-icon>
       <select @change=${e => { try { localStorage.setItem(TKEY, e.target.value); } catch {} p.requestUpdate(); }}>${list.map(d => html`<option value=${d.id} ?selected=${d.id === tv.id}>${d.name}</option>`)}</select></label>` : nothing}`;
 }
 function bgPill(p, x) {
   const rooms = p.rooms || []; if (!rooms.length || !x) return nothing;
   const use = id => { const r = rooms.find(y => y.id === id); if (!r) return;
     p.savePage(r.id, { ...p.pageCfg(r.id), image: x.id }).then(() => p.showToast(t("Achtergrond van {room} gewijzigd", { room: r.name }), 2500, "ok")).catch(() => {}); };
-  return html`<label class="tap mldev" @click=${stop}><ha-icon icon="mdi:image-area"></ha-icon><span>${t("Als achtergrond")}</span><ha-icon class="dd" icon="mdi:chevron-down"></ha-icon>
+  return html`<label class="mldev" @click=${stop}><ha-icon icon="mdi:image-area"></ha-icon><span>${t("Als achtergrond")}</span><ha-icon class="dd" icon="mdi:chevron-down"></ha-icon>
     <select @change=${e => { const v = e.target.value; e.target.value = ""; use(v); }}><option value="" selected disabled>${t("Kies een kamer")}</option>${rooms.map(r => html`<option value=${r.id}>${r.name}</option>`)}</select></label>`;
 }
 
@@ -114,11 +115,11 @@ function viewer(p, pv) {
   const filterKw = k => { set(p, { f: { ...(st(p).f || {}), kw: k }, tab: "time" }); closeViewer(p); };
   const lo = Math.max(0, Math.min(pv.i - 10, pv.list.length - 21)), strip = pv.list.slice(lo, lo + 21);
   return html`<div class="pvv">
-    <header class="mltitle pvtop">
-      <button class="pill tap lvback" @click=${() => closeViewer(p)}><ha-icon icon="mdi:arrow-left"></ha-icon><span>${pv.from || t("Foto's")}</span></button>
+    <header class="pvtop">
+      <button class="mback" @click=${() => closeViewer(p)}><ha-icon icon="mdi:arrow-left"></ha-icon><span>${pv.from || t("Foto's")}</span></button>
       <span class="pvcount">${t("{n} van {m}", { n: pv.i + 1, m: pv.list.length })}</span>
-      <div class="pills">${tvPill(p, x)}${bgPill(p, x)}
-        <button class="tap" @click=${() => openSlides(p, slides(pv.list), pv.i)}><ha-icon icon="mdi:play"></ha-icon><span>${t("Diavoorstelling")}</span></button></div>
+      <div class="mbtns">${tvPill(p, x)}${bgPill(p, x)}
+        <button @click=${() => openSlides(p, slides(pv.list), pv.i)}><ha-icon icon="mdi:play"></ha-icon><span>${t("Diavoorstelling")}</span></button></div>
     </header>
     <div class="pvmain">
       <div class="pvpic">${src ? html`<img src=${src} alt=${photoName(x.title)} @dblclick=${() => openSlides(p, slides(pv.list), pv.i, true)}>` : html`<span class="pvload">${t("laden…")}</span>`}
@@ -201,7 +202,7 @@ function timeline(p, M) {
   const counts = counted(M.list.map(e => monthKey(dateOf(e.m))));
   let lastDay = "";
   return html`${months.map(g => html`<section class="pvmonth">
-      <h2>${g.k ? cap1(g.d.toLocaleDateString(locale(), { month: "long", year: "numeric" })) : t("Zonder datum")}<span> · ${tn(counts.get(g.k) || g.items.length, "{n} foto", "{n} foto's")}</span></h2>
+      <h2>${g.k ? cap1(g.d.toLocaleDateString(locale(), { month: "long", year: "numeric" })) : t("Zonder datum")}<span>${tn(counts.get(g.k) || g.items.length, "{n} foto", "{n} foto's")}</span></h2>
       <div class="pvtl">${g.items.map(e => { const d = dateOf(e.m), dk = dayKey(d), lbl = dk && dk !== lastDay ? d.toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" }) : ""; if (dk) lastDay = dk;
         return tile(p, e, () => openViewer(p, M.list, M.list.indexOf(e), from), lbl); })}</div>
     </section>`)}
@@ -212,50 +213,43 @@ function places(p, M) {
   const by = new Map(); for (const e of M.all) { const k = place(e.m); if (k) (by.get(k) || by.set(k, []).get(k)).push(e); }
   const list = [...by].sort((a, b) => b[1].length - a[1].length);
   if (!list.length) return M.reading ? html`<p class="lvempty">${t("gegevens lezen…")}</p>`
-    : note("mdi:map-marker-outline", t("Nog geen plaatsen"), metaOn(p) ? t("Plaatsen komen uit de GPS-gegevens die je telefoon of camera in een foto zet. In deze foto's staan die (nog) niet.") : t("Zet in Instellingen → Media → Foto's het lezen van fotogegevens aan; dan komen plaatsen uit de GPS-gegevens van je foto's."));
+    : note("mdi:map-marker-outline", t("Nog geen plaatsen"), metaOn(p) ? t("Plaatsen komen uit de GPS-gegevens die je telefoon of camera in een foto zet. In deze foto's staan die (nog) niet.") : t("Zet in Instellingen → Verbindingen → Foto's het lezen van fotogegevens aan; dan komen plaatsen uit de GPS-gegevens van je foto's."));
   const card = (k, es) => { const im = thumbUrl(p, es[0].x), km = fromHome(p, es[0].m);
     return html`<button class="pva" @click=${() => set(p, { f: { ...M.f, place: k }, tab: "time" })}><span class="pvac">${im ? html`<img src=${im} alt="" loading="lazy" decoding="async">` : nothing}</span>
       <span class="pvat"><b>${k}</b><small>${[tn(es.length, "{n} foto", "{n} foto's"), span(es.map(e => e.m)), km].filter(Boolean).join(" · ")}</small></span></button>`; };
   return html`<div class="pvgrid">${list.map(([k, es]) => card(k, es))}</div>`;
 }
 
-/** the top: this day in earlier years (at the top of the photos, no filter), else the open album */
+/** the top: this day in earlier years (at the top of the photos), else the newest photos or the open album: one photo big with
+ *  the title and the buttons on it, the next two beside it. A folder with only folders in it has just its name */
 function hero(p, M, mem) {
-  const { s, n, f } = M, back = () => set(p, { path: s.path.slice(0, -1), sel: null, f: null, tab: null });
-  const list = mem ? mem.list : M.list, first = list[0];
-  const coll = list.slice(0, 4), extra = list.length - coll.length;
-  const show = (i = 0) => openSlides(p, slides(list), i);
-  const eyebrow = mem ? html`<span>${mem.week ? t("Deze week") : t("Op deze dag")}</span><i class="dt"></i><span>${tn(mem.ago, "{n} jaar geleden", "{n} jaar geleden")}</span>`
-    : html`<span>${M.h.depth === 0 && M.h.top ? M.h.top.title : t("Foto's")}</span>${M.albums?.length ? html`<i class="dt"></i><span>${tn(M.albums.length, "{n} album", "{n} albums")}</span>` : nothing}${M.all.length ? html`<i class="dt"></i><span>${M.filtered ? t("{n} van {m}", { n: M.list.length, m: M.all.length }) + " " + t("foto's") : tn(M.all.length, "{n} foto", "{n} foto's")}</span>` : nothing}`;
+  const { s, n } = M, list = mem ? mem.list : M.list, first = list[0], more = list.length - 3;
+  const eye = mem ? [mem.week ? t("Deze week") : t("Op deze dag"), tn(mem.ago, "{n} jaar geleden", "{n} jaar geleden")]
+    : [M.h.depth === 0 && M.h.top ? M.h.top.title : s.path.length ? t("Album") : t("Nieuwste foto's"), M.all.length ? tn(M.all.length, "{n} foto", "{n} foto's") : ""];
   const title = mem ? topPlace(mem.list) || t("Op deze dag") : M.name;
-  const sub = mem ? [longDate(dateOf(first?.m)), tn(list.length, "{n} foto", "{n} foto's"), place(first?.m)].filter(Boolean).join(" · ")
+  const sub = mem ? [longDate(dateOf(first?.m)), tn(list.length, "{n} foto", "{n} foto's")].filter(Boolean).join(" · ")
     : [span(M.all.map(e => e.m)), M.reading ? t("gegevens lezen…") : ""].filter(Boolean).join(" · ") || (n.folders.length && !M.all.length ? t("kies een map") : "");
-  return html`<section class="mltitle lvhero pvhero">
-    <div class="temp">${eyebrow}</div>
-    <h1 class=${classMap({ long: title.length > 24 })}>${title}</h1>
-    ${sub ? html`<div class="sub">${sub}</div>` : nothing}
-    ${coll.length ? html`<div class="pvcoll">${coll.map((e, k) => { const im = thumbUrl(p, e.x);
-      return html`<button style=${`--r:${shape(e.x.id).toFixed(3)}`} @click=${() => openViewer(p, list, k, title)}>${im ? html`<img src=${im} alt="" loading="lazy" decoding="async" @load=${learn(p, e.x.id)}>` : nothing}${k === coll.length - 1 && extra > 0 ? html`<b>+${extra}</b>` : nothing}</button>`; })}</div>` : nothing}
-    <div class="pills">
-      ${list.length ? html`<button class="tap phplay" @click=${ev => { stop(ev); show(); }}><ha-icon icon="mdi:play"></ha-icon><span>${t("Diavoorstelling")}</span></button>` : nothing}
-      ${mem ? html`<button class="tap" @click=${() => openViewer(p, list, 0, title)}><ha-icon icon="mdi:image-multiple-outline"></ha-icon><span>${t("Bekijk de dag")}</span></button>` : nothing}
-      ${first ? tvPill(p, first.x) : nothing}
-      ${s.path.length ? html`<button class="tap" @click=${back}><ha-icon icon="mdi:arrow-left"></ha-icon><span>${t("Terug")}</span></button>` : nothing}
-    </div>
+  const text = html`<div class="meye">${eye.filter(Boolean).map(v => html`<span>${v}</span>`)}</div>
+    <h1 class=${classMap({ mh1: true, long: title.length > 18, xlong: title.length > 36 })}>${title}</h1>
+    ${sub ? html`<div class="msub">${sub}</div>` : nothing}`;
+  if (!first) return html`<section class="psth">${text}</section>`;
+  const small = thumbUrl(p, first.x), big = photoUrl(p, first.x.id) || small;
+  return html`<section class=${classMap({ pst: true, duo: list.length > 1 })}>
+    <div class="mst pstb" style=${small ? `background-image:url("${small}")` : ""}>${big ? html`<img class="mstbg" src=${big} alt="">` : nothing}
+      <button class="pstopen" title=${t("Bekijken")} @click=${() => openViewer(p, list, 0, title)}></button>
+      <div class="mstc">${text}
+        <div class="mbtns">
+          <button class="mpri" @click=${ev => { stop(ev); openSlides(p, slides(list), 0); }}><ha-icon icon="mdi:play"></ha-icon><span>${t("Diavoorstelling")}</span></button>
+          ${tvPill(p, first.x)}${s.path.length ? nothing : saverBtn(p)}
+        </div></div></div>
+    ${list.length > 1 ? html`<div class="psts">${list.slice(1, 3).map((e, k) => { const im = thumbUrl(p, e.x);
+      return html`<button title=${e.m?.title || photoName(e.x.title)} @click=${() => openViewer(p, list, k + 1, title)}>${im ? html`<img src=${im} alt="">` : nothing}${k === 1 && more > 0 ? html`<b>+${more}</b>` : nothing}</button>`; })}</div>` : nothing}
   </section>`;
 }
-/** the idle screen, summed up, with a way to its settings */
-function idleCard(p) {
-  const ph = p.config.photos || {}, sv = saverCfg(p.config), on = sv.after > 0 && (sv.modes.includes("photos") || sv.schedule.some(x => x.mode === "photos") && sv.how === "time");
-  const n = (ph.folders?.length || (ph.folder ? 1 : 0));
-  const rows = [[t("Toont"), n ? tn(n, "{n} map", "{n} mappen") : t("alle foto's")], [t("Wisselt"), t("elke {n} s", { n: ph.interval || 8 })],
-    ...(ph.stars ? [[t("Alleen"), "★".repeat(ph.stars) + (ph.stars < 5 ? "+" : "")]] : []), ...(ph.keyword ? [[t("Trefwoord"), ph.keyword]] : [])];
-  return html`<aside class="pvidle">
-    <div class="pvidh"><span>${t("Schermbeveiliging")}</span><b class=${on ? "on" : ""}>${on ? t("Aan") : t("Uit")}</b></div>
-    <h3>${t("Diavoorstelling")}</h3>
-    <dl>${rows.map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl>
-    <button class="tap" @click=${() => { p.stab = "saver"; p.sopen = true; p._svPick = "photos"; p.nav(p.pagePath("instellingen")); }}><ha-icon icon="mdi:cog-outline"></ha-icon><span>${t("Instellingen")}</span></button>
-  </aside>`;
+/** the photos as screensaver: whether it is on, and the way to its settings */
+function saverBtn(p) {
+  const sv = saverCfg(p.config), on = sv.after > 0 && (sv.modes.includes("photos") || sv.schedule.some(x => x.mode === "photos") && sv.how === "time");
+  return html`<button class="pstsv" title=${t("Instellingen")} @click=${() => { p.stab = "saver"; p.sopen = true; p._svPick = "photos"; p.nav(p.pagePath("instellingen")); }}><ha-icon icon="mdi:monitor-shimmer"></ha-icon><span>${t("Schermbeveiliging")}</span><small>${on ? t("Aan") : t("Uit")}</small></button>`;
 }
 /** the tabs and the filters */
 function bar(p, M, tab) {
@@ -267,33 +261,38 @@ function bar(p, M, tab) {
   const rated = all.some(e => e.m?.rating);
   // at the top all four, also when one is still empty (it says what it needs); inside a folder only what is there
   const top = !M.s.path.length;
-  const tabs = [["time", t("Tijdlijn")], ...(top || M.albums?.length ? [["albums", t("Albums")]] : []),
+  const tl = [["time", t("Tijdlijn")], ...(top || M.albums?.length ? [["albums", t("Albums")]] : []),
     ...(top ? [["people", t("Mensen")]] : []), ...(top || all.some(e => place(e.m)) ? [["places", t("Locaties")]] : [])];
   // the source: which picture source of Home Assistant (media folder, Immich, Synology, Google Photos) the page shows
   const rs = roots(p) || [], cur = rs.length === 1 ? rs[0].id : M.s.path[0] || "";
   const toSrc = v => set(p, { path: v && rs.length > 1 ? [v] : [], sel: null, f: null, tab: null });
-  return html`<div class="mlfilt" @click=${stop}>
-    ${tabs.length > 1 ? html`<div class="seg pseg mlseg">${tabs.map(([k, l]) => html`<button class=${tab === k ? "on" : ""} @click=${() => set(p, { tab: k })}>${l}</button>`)}</div>` : nothing}
-    ${rs.length ? pick("mdi:image-multiple-outline", rs.length > 1 ? t("Bron") : rs[0].title, rs.length > 1 ? cur || null : null, rs.map(r => [r.id, r.title]), toSrc, rs.length > 1 ? t("Alle bronnen") : rs[0].title) : nothing}
+  const atRoot = !M.s.path.length || rs.some(r => r.id === M.s.path[0] && M.s.path.length === 1);   // deeper in: the way back says where you are
+  const picks = (rs.length && atRoot) + (years.length > 0) + (kws.length > 0) + (pls.length > 0) + !!rated;
+  const back = () => set(p, { path: M.s.path.slice(0, -1), sel: null, f: null, tab: null });
+  return html`<div class="mbar" @click=${stop}>
+    ${M.s.path.length ? html`<button class="mback" @click=${back}><ha-icon icon="mdi:arrow-left"></ha-icon><span>${M.s.path.length > 1 ? t("Terug") : t("Foto's")}</span></button>` : nothing}
+    ${tl.length > 1 ? tabs(tl, tab, k => set(p, { tab: k }), picks * 108 + (M.s.path.length ? 120 : 0)) : nothing}
+    <div class="mtools">
+    ${rs.length && atRoot ? pick("mdi:image-multiple-outline", rs.length > 1 ? t("Bron") : rs[0].title, rs.length > 1 ? cur || null : null, rs.map(r => [r.id, r.title]), toSrc, rs.length > 1 ? t("Alle bronnen") : rs[0].title) : nothing}
     ${years.length || f.year ? pick("mdi:calendar-outline", t("Jaar"), f.year, years.map(([y, c]) => [y, y, c]), val => setF("year", val), t("Alle jaren")) : nothing}
     ${kws.length || f.kw ? pick("mdi:tag-outline", t("Trefwoord"), f.kw, kws.map(([k, c]) => [k, k, c]), val => setF("kw", val), t("Alle trefwoorden")) : nothing}
     ${pls.length || f.place ? pick("mdi:map-marker-outline", t("Plaats"), f.place, pls.map(([k, c]) => [k, k, c]), val => setF("place", val), t("Alle plaatsen")) : nothing}
     ${rated || f.stars ? pick("mdi:star-outline", t("Sterren"), f.stars, [1, 2, 3, 4, 5].map(k => [String(k), "★".repeat(k) + (k < 5 ? "+" : "")]), val => setF("stars", val), t("Alle")) : nothing}
-  </div>`;
+  </div></div>`;
 }
 
 /** the page for the panel (PHOTO_PAGE.room): { body }, drawn instead of the room layout */
 export function phoRoom(p) {
   const M = model(p);
-  if (!M) return { body: html`<div class="lv"><section class="mltitle lvhero"><div class="temp"><span>${t("Foto's")}</span></div><h1>${t("Foto's")}</h1><div class="sub">${t("laden…")}</div></section></div>` };
+  if (!M) return { body: html`<div class="lv"><h1 class="mh1 long">${t("Foto's")}</h1><div class="msub">${t("laden…")}</div></div>` };
   const { s, n } = M, top = !s.path.length, tab = ["albums", "people", "places"].includes(s.tab) && (top || s.tab !== "people") ? s.tab : "time";
   const mem = top && !M.filtered && tab === "time" ? memory(M.all) : null;
   const openF = fd => set(p, { path: [...s.path, fd.id], sel: null, f: null, tab: null });
   const inst = top ? immInst(p) : null, tags = inst ? immList(p, inst, "tags") || [] : [];
   const albums = M.albums = top ? topAlbums(p, n, inst) : n.folders.filter(fd => fd.id && !isEmpty(p, fd));
-  return { body: html`<div class="lv pv">
-    <div class=${classMap({ pvhead: true, side: top })}>${hero(p, M, mem)}${top ? idleCard(p) : nothing}</div>
-    <div class="mltitle pvbar">${bar(p, M, tab)}</div>
+  return { body: html`<div class="lv pv" @scroll=${lvScroll}>
+    ${bar(p, M, tab)}
+    ${tab === "time" && !M.filtered ? hero(p, M, mem) : nothing}
     <div class="lvbody">
       ${tab === "albums" ? (albums.length || tags.length ? html`${albums.length ? html`<div class="pvgrid">${albums.map(fd => album(p, fd, () => openF(fd)))}</div>` : nothing}
           ${tags.length ? html`<h2 class="pvsec">${t("Tags")}</h2><div class="pvtags">${tags.map(x => html`<button class="tap" @click=${() => openF(x)}><ha-icon icon="mdi:tag-outline"></ha-icon><span>${x.title}</span></button>`)}</div>` : nothing}`
@@ -304,36 +303,31 @@ export function phoRoom(p) {
       : html`${albums.length && !M.filtered ? row(t("Albums"), albums.length > 6 ? html`<button class="lvall" @click=${() => set(p, { tab: "albums" })}>${t("Alle {n} albums", { n: albums.length })}</button>` : null, albums.slice(0, 20).map(fd => album(p, fd, () => openF(fd)))) : nothing}
         ${timeline(p, M)}`}
     </div>
-  </div>${p._phv ? viewer(p, p._phv) : nothing}` };
+  </div>${topFade}${p._phv ? viewer(p, p._phv) : nothing}` };
 }
-/** the page background: the photo in the viewer, else the first of this day in earlier years or of the album */
+/** the page background: the colours of the photo at the top (or in the viewer), blurred */
 export function phoBg(p) {
-  if (p._phv) { const e = p._phv.list[p._phv.i]; return e ? photoUrl(p, e.x.id) : ""; }
+  const of = e => e ? soft(p, thumbUrl(p, e.x) || photoUrl(p, e.x.id)) : "";
+  if (p._phv) return of(p._phv.list[p._phv.i]);
   const M = model(p); if (!M) return "";
-  const mem = !M.s.path.length && !M.filtered ? memory(M.all) : null, e = (mem ? mem.list : M.list)[0];
-  return e ? photoUrl(p, e.x.id) : "";
+  const mem = !M.s.path.length && !M.filtered ? memory(M.all) : null;
+  return of((mem ? mem.list : M.list)[0]);
 }
 
 export const phpStyles = `
-  .pvhead{display:grid;grid-template-columns:minmax(0,1fr);gap:32px;align-items:end}
-  .pvhead.side{grid-template-columns:minmax(0,1fr) minmax(260px,320px)}
-  .pvhero .pills{margin-top:16px}
-  .pvhero .pills .phplay{background:var(--hc-accent);color:var(--hc-on-accent)}
-  .pvhero .pills ha-icon{--mdc-icon-size:17px;width:17px;height:17px}
-  .pvcoll{display:flex;gap:10px;margin-top:22px;max-width:100%;overflow:hidden}
-  .pvcoll button{position:relative;flex:none;height:clamp(96px,10vw,140px);aspect-ratio:var(--r,1.5);padding:0;border:0;border-radius:var(--hc-radius-sm);overflow:hidden;background:var(--hc-fill-3);cursor:pointer;box-shadow:var(--hc-shadow-float)}
-  .pvcoll img{width:100%;height:100%;object-fit:cover;display:block}
-  .pvcoll b{position:absolute;inset:0;display:grid;place-items:center;background:var(--hc-scrim);color:var(--hc-ink);font-size:16px;font-weight:700}
-  .pvidle{padding:18px 20px;border:1px solid var(--hc-line);border-radius:var(--hc-radius-xl);background:var(--hc-pane);backdrop-filter:blur(var(--hc-blur-strong));-webkit-backdrop-filter:blur(var(--hc-blur-strong));color:var(--hc-ink)}
-  .pvidh{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--hc-ink-3)}
-  .pvidh b{padding:3px 8px;border-radius:999px;background:var(--hc-fill-4);color:var(--hc-ink-2);letter-spacing:.08em}
-  .pvidh b.on{background:var(--hc-accent);color:var(--hc-on-accent)}
-  .pvidle h3{margin:8px 0 12px;font-size:20px;font-weight:700}
-  .pvidle dl{margin:0 0 14px;display:grid;grid-template-columns:max-content 1fr;gap:7px 14px;font-size:14px}
-  .pvidle dt{color:var(--hc-ink-3)} .pvidle dd{margin:0;font-weight:600}
-  .pvidle button{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border:1px solid var(--hc-line);border-radius:999px;background:var(--hc-fill-3);color:var(--hc-ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
-  .pvidle button ha-icon{--mdc-icon-size:16px;width:16px;height:16px}
-  .pvbar{margin-top:22px}
+  /* one photo big, two beside it */
+  .pst{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+  .pst.duo{grid-template-columns:minmax(0,2.6fr) minmax(0,1fr)}
+  .pstb{background-size:cover;background-position:center 35%}
+  .pstopen{position:absolute;inset:0;padding:0;border:0;background:none;cursor:pointer;border-radius:inherit}
+  .pstopen:focus-visible{outline:2px solid var(--hc-ink);outline-offset:-4px}
+  .pstb .mstc{position:relative;pointer-events:none} .pstb .mbtns>*{pointer-events:auto}
+  .pstsv small{font-size:13px;font-weight:600;color:var(--hc-ink-2)}
+  .psts{display:grid;grid-auto-rows:minmax(0,1fr);gap:12px;min-height:0}
+  .psts button{position:relative;min-height:0;padding:0;border:0;border-radius:var(--hc-radius-2xl);overflow:hidden;background:var(--hc-fill-3);box-shadow:var(--hc-shadow-float);cursor:pointer;${ONART}}
+  .psts img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:fadeIn .5s ease both;transition:transform .3s var(--ease)} .psts button:hover img{transform:scale(1.02)}
+  .psts b{position:absolute;right:12px;bottom:12px;padding:6px 14px;border-radius:999px;background:var(--hc-scrim);font-size:15px;font-weight:700;backdrop-filter:blur(var(--hc-blur));-webkit-backdrop-filter:blur(var(--hc-blur))}
+  .psth{padding:8px 0 0}
   .pvppl{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:22px 14px}
   .pvpp{display:flex;flex-direction:column;align-items:center;gap:10px;padding:0;border:0;background:none;color:var(--hc-ink);font:inherit;cursor:pointer;min-width:0}
   .pvpp b{font-size:14px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -341,7 +335,7 @@ export const phpStyles = `
   .pvface img{width:100%;height:100%;object-fit:cover}
   .pvface ha-icon{--mdc-icon-size:40px;width:40px;height:40px;color:var(--hc-ink-3)}
   .pvpp:hover .pvface{transform:translateY(-2px)}
-  .pvsec{margin:30px 0 14px;font-size:20px;font-weight:600}
+  .pvsec{margin:30px 0 14px;font-size:22px;font-weight:700}
   .pvtags{display:flex;flex-wrap:wrap;gap:8px}
   .pvtags button{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px 0 11px;border:1px solid var(--hc-line);border-radius:999px;background:var(--hc-fill-2);color:var(--hc-ink);font:inherit;font-size:14px;cursor:pointer}
   .pvtags ha-icon{--mdc-icon-size:17px;width:17px;height:17px}
@@ -350,29 +344,28 @@ export const phpStyles = `
   .pvnote>span ha-icon{--mdc-icon-size:22px;width:22px;height:22px}
   .pvnote b{display:block;font-size:16px;margin-bottom:4px}
   .pvnote p{margin:0;color:var(--hc-ink-2);font-size:14px;line-height:1.5}
-  .pvbar .mlfilt{margin-top:0}
   .pvalbums{--lvw:clamp(150px,14vw,200px)}
   .pva{display:flex;flex-direction:column;gap:8px;padding:0;border:0;background:none;color:var(--hc-ink);font:inherit;text-align:left;cursor:pointer;min-width:0;scroll-snap-align:start}
   .pvac{position:relative;display:block;width:100%;aspect-ratio:1;border-radius:var(--hc-radius);overflow:hidden;background:var(--hc-fill-3);box-shadow:var(--hc-shadow-float);transition:transform .2s var(--ease)}
   .pva:hover .pvac{transform:translateY(-2px)}
   .pvac img{width:100%;height:100%;object-fit:cover;display:block;animation:mlin .6s ease both}
   .pvat{display:flex;flex-direction:column;gap:2px;min-width:0}
-  .pvat b{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .pvat small{font-size:12px;color:var(--hc-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pvat b{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pvat small{font-size:13px;color:var(--hc-ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .pvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(150px,14vw,200px),1fr));gap:18px 14px}
-  .pvmonth h2{margin:0 0 12px;font-size:19px;font-weight:700;letter-spacing:-.2px}
-  .pvmonth h2 span{font-weight:500;color:var(--hc-ink-3)}
-  .pvtl{display:flex;flex-wrap:wrap;gap:6px}
+  .pvmonth h2{display:flex;align-items:baseline;gap:12px;margin:0 0 12px;font-size:22px;font-weight:700;letter-spacing:-.015em}
+  .pvmonth h2 span{font-size:14px;font-weight:500;letter-spacing:0;color:var(--hc-ink-2)}
+  .pvtl{display:flex;flex-wrap:wrap;gap:5px}
   .pvtl::after{content:"";flex-grow:999}
-  .pvt{position:relative;flex:var(--r) 1 calc(var(--r) * 170px);aspect-ratio:var(--r);min-width:0;max-height:260px;padding:0;border:0;border-radius:var(--hc-radius-sm);overflow:hidden;background:var(--hc-fill-3);cursor:pointer}
+  .pvt{position:relative;flex:var(--r) 1 calc(var(--r) * 190px);aspect-ratio:var(--r);min-width:0;max-height:260px;padding:0;border:0;border-radius:var(--hc-radius-sm);overflow:hidden;background:var(--hc-fill-3);cursor:pointer}
   .pvt img{width:100%;height:100%;object-fit:cover;display:block;animation:mlin .6s ease both;transition:transform .3s var(--ease)}
   .pvt:hover img{transform:scale(1.03)}
-  .pvday{position:absolute;left:8px;top:8px;padding:3px 7px;border-radius:var(--hc-radius-sm);background:var(--hc-scrim);color:var(--hc-ink);font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;backdrop-filter:blur(var(--hc-blur));-webkit-backdrop-filter:blur(var(--hc-blur))}
+  .pvday{position:absolute;left:0;right:0;top:0;padding:9px 11px 24px;background:linear-gradient(to bottom,rgba(var(--hc-shade-rgb),.55),rgba(var(--hc-shade-rgb),0));text-align:left;font-size:13px;font-weight:600;${ONART}}
   .pvfav{position:absolute;right:7px;bottom:7px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--hc-scrim);color:var(--hc-warn)}
   .pvfav ha-icon{--mdc-icon-size:14px;width:14px;height:14px}
   .pvv{position:fixed;inset:0;z-index:60;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:14px;padding:calc(16px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) var(--pad) calc(14px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));background:var(--hc-pane-solid);color:var(--hc-ink);outline:none;animation:fadeIn .25s ease-out both}
   .pvtop{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-  .pvtop .pills{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
+  .pvtop .mbtns{margin:0 0 0 auto;gap:8px} .pvtop .mback{margin-left:0}
   .pvcount{font-size:13px;color:var(--hc-ink-3);font-weight:600}
   .pvmain{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:20px;min-height:0}
   .pvpic{position:relative;min-height:0;display:grid;place-items:center;border-radius:var(--hc-radius-lg);overflow:hidden;background:var(--hc-fill-2)}
@@ -386,7 +379,7 @@ export const phpStyles = `
   .pvwhere{margin:0;font-size:14px;color:var(--hc-ink-2)}
   .pvdesc{margin:6px 0 0;font-size:14px;line-height:1.45;color:var(--hc-ink-2)}
   .pvinfo section{margin-top:12px;padding-top:12px;border-top:1px solid var(--hc-line);display:flex;flex-direction:column;gap:4px}
-  .pvinfo h4{margin:0 0 4px;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--hc-ink-3)}
+  .pvinfo h4{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--hc-ink-3)}
   .pvcam{font-size:15px} .pvlens{font-size:13px;color:var(--hc-ink-2)}
   .pvchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
   .pvchips span,.pvchips button{padding:5px 10px;border-radius:999px;background:var(--hc-fill-4);color:var(--hc-ink);font:inherit;font-size:12px;font-weight:600;border:0}
@@ -398,16 +391,16 @@ export const phpStyles = `
   .pvstrip button.on{width:84px;opacity:1;box-shadow:0 0 0 2px var(--hc-ink)}
   .pvstrip img{width:100%;height:100%;object-fit:cover;display:block}
   @media (max-width:900px){
-    .pvhead.side{grid-template-columns:1fr}
-    .pvcoll button{height:84px}
+    .pst.duo{grid-template-columns:1fr} .psts{grid-auto-flow:column;grid-auto-rows:26vw;grid-auto-columns:minmax(0,1fr)} .psts button{border-radius:var(--hc-radius-lg)} .pst,.psts{gap:8px}
+    .pstb{min-height:min(52vh,400px)}
+    .pstsv small{display:none}
     .pvalbums{--lvw:42vw}
     .pvgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
     .pvt{max-height:180px}
     .pvt{flex-basis:calc(var(--r) * 110px)}
     .pvmain{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
     .pvinfo{max-height:32vh}
-    .pvtop .pills{margin-left:0}
+    .pvtop .mbtns{margin-left:0}
     .pvstrip{display:none}
   }
-  @media (max-width:600px){ .pvidle{display:none} }
 `;

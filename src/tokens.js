@@ -17,10 +17,10 @@ export const INK = `--hc-ink-c:var(--hc-ink-rgb);
 /* everything that is a surface (a card, pill, popup, pane): a theme may give it its own ink */
 export const SURFACES = [
   ".card", ".popup", ".pmenu", ".tdrop", ".toast", ".banner", ".pill", ".links", ".logo .mark", ".menu", ".sbtn",
-  ".pills button", ".wx .wbar", ".etools button", ".settings .tabs", ".settings .scontent", ".searchbar", ".sres", ".drawer", ".btabs",
+  ".pills button", ".wx .wbar", ".wdb", ".etools button", ".settings .tabs", ".settings .scontent", ".searchbar", ".sres", ".drawer", ".btabs",
   /* More pages (pages.js) and the media pages */
-  ".sblk", ".kpi", ".chart", ".sechero", ".ipbox", ".ppills button", ".quick button", ".seg.pseg", ".x", ".pp", ".np-back",
-  ".mltitle .pills .mldev", ".mltitle .mlfilt .mlgen", ".mvbar .mvsrch", ".pvtags button", ".lvside", ".pvidle", ".pvnote", ".mvspk", ".mvwho", ".ecard .hban",
+  ".sblk", ".kpi", ".chart", ".sechero", ".ipbox", ".ppills button", ".quick button", ".seg.pseg", ".x", ".pp", ".npbar", ".npsheet",
+  ".pvtags button", ".lvside", ".pvnote", ".mvspk", ".mvwho", ".ecard .hban",
   /* unsaved settings (unsaved.js): the list of changes and the question after a reload */
   ".chgpop", ".dofr"
 ].join(",");

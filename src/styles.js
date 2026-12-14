@@ -1,6 +1,12 @@
 import { css, unsafeCSS } from "lit";
 import { settingsStyles } from "./settings.js";
 import { saverSettingsStyles } from "./saver-settings.js";
+import { festStyles } from "./fest.js";
+import { landSettingsStyles } from "./land-settings.js";
+import { planesCardStyles } from "./planes-card.js";
+import { wasteCardStyles } from "./waste-card.js";
+import { planesPopStyles } from "./planes-pop.js";
+import { planesDrawStyles } from "./planes-draw.js";
 import { headerSettingsStyles } from "./header-settings.js";
 import { iconPickerStyles } from "./iconpicker.js";
 import { pageStyles } from "./pages.js";
@@ -13,6 +19,8 @@ import { graphStyles } from "./graph.js";
 import { motionStyles } from "./motion.js";
 import { nowPlayingStyles } from "./nowplaying.js";
 import { calendarStyles } from "./calendar.js";
+import { wasteFieldStyles } from "./waste-fields.js";
+import { labStyles } from "./lab.js";
 import { cards2Styles } from "./cards2.js";
 import { popup2Styles } from "./popups2.js";
 import { skyStyles } from "./sky.js";
@@ -25,10 +33,13 @@ import { liveStyles } from "./livephoto.js";
 import { weatherInfoStyles } from "./weather-info.js";
 import { situationStyles } from "./situation.js";
 import { dynStyles } from "./dynamic.js";
+import { widgetStyles } from "./widgets.js";
+import { widgetSettingsStyles } from "./widget-settings.js";
 import { topbarStyles } from "./topbar.js";
 import { classicStyles } from "./classic.js";
 import { novaLightStyles } from "./novalight.js";
 import { photoPickStyles } from "./photopick.js";
+import { addStyles } from "./addpanel.js";
 import { updateStyles } from "./updatepop.js";
 import { unsavedStyles } from "./unsaved.js";
 import { studioStyles } from "./studio.js";
@@ -46,7 +57,8 @@ const nova = css`
     --hc-lit-tinted:rgb(255 255 255 / .4); --hc-lit-follow:8%;   /* a lit card with a coloured bulb: this much of the bulb's colour over --hc-lit-tinted (0% = one fixed lit colour) */
     --hc-radius:8px; --hc-radius-sm:6px; --hc-blur:16px; --hc-gap:6px;
     --hc-shadow-rgb:0,0,0; --hc-shadow-k:1;   /* shadow colour and strength (0 = flat) */
-    --hc-shadow:0 12px 32px rgba(var(--hc-shadow-rgb),calc(.18 * var(--hc-shadow-k)));
+    --hc-shadow:0 var(--hc-card-shadow-y,12px) var(--hc-card-shadow-blur,32px) var(--hc-card-shadow-color,rgba(var(--hc-shadow-rgb),calc(.18 * var(--hc-shadow-k))));   /* cards; the --hc-card-shadow-* are a theme's own shadow (themes.js) */
+    --hc-shadow-pill:0 var(--hc-card-shadow-y,10px) var(--hc-card-shadow-blur,30px) var(--hc-card-shadow-color,rgba(var(--hc-shadow-rgb),calc(.18 * var(--hc-shadow-k))));
     --hc-shade-rgb:0,0,0; --hc-neutral-rgb:127,127,127; --hc-pane-rgb:22,23,26; --hc-pane-2-rgb:44,46,50; --hc-page:#222;   /* wells and scrims, dark panes, lifted panes, page behind the photo */
     --hc-font:"Hanken Grotesk",Roboto,system-ui,sans-serif;
     --hc-wash:radial-gradient(90% 70% at 18% 62%, rgba(20,20,22,.55) 0%, rgba(20,20,22,0) 100%),linear-gradient(to bottom, rgba(51,51,51,.62) 0%, rgba(51,51,51,.55) 50%, rgba(51,51,51,.45) 100%);
@@ -73,13 +85,14 @@ const nova = css`
   :host :where(${unsafeCSS(SURFACES)}){${unsafeCSS(INK)} ${unsafeCSS(ALIASES)}}
 
   /* photo with a slow drift; the dark wash sits only where the text is (radial, bottom-left) plus a light top/bottom gradient */
-  .bg{position:absolute;inset:var(--bgin,0);z-index:0;background:var(--bg) var(--bgpos,center center) / cover no-repeat;filter:var(--bgf,none);animation:fadeIn .5s ease-out both,kb 40s ease-in-out infinite alternate;transform-origin:60% 40%;pointer-events:none}
+  .bg{position:absolute;inset:0;z-index:0;background:var(--bg) var(--bgpos,center center) / cover no-repeat;filter:var(--bgf,none);animation:fadeIn .5s ease-out both,kb 40s ease-in-out infinite alternate;transform-origin:60% 40%;pointer-events:none}
   .bg::after{content:"";position:absolute;inset:0;background:var(--hc-wash)}
   .bg.land{overflow:hidden;animation:fadeIn .5s ease-out both}   /* a live landscape moves by itself: no slow zoom */
   .bg.out{animation:none!important;z-index:0}   /* the frozen copy of the last background, under the new one while it fades in (panel.js render); important: .plain/.grad set their own fade later */
   .bg.plain{background:radial-gradient(120% 90% at 15% 0%,#3d454d 0%,#2a2f35 55%,#1d2125 100%);animation:fadeIn .5s ease-out both}
   .bg.grad{background:linear-gradient(160deg,hsl(var(--hue,210) 26% 36%),hsl(calc(var(--hue,210) + 40) 22% 13%));animation:fadeIn .5s ease-out both}
   .bg.plain::after,.bg.grad::after{display:none}
+  .bg.ow::after{display:block!important;opacity:1!important}   /* an overlay of the page's own (livephoto.js washOf): exactly what was picked, also where the theme's is weaker or left out */
   /* the built-in pages without a photo: the plain backdrop tinted to the page, with a faint pattern that fades out of the top
      right corner (sensors: radar rings, energy: current waves, security: honeycomb, system: a blueprint grid) */
   .bg.plain.pk::before{content:"";position:absolute;inset:0;background:var(--pat);-webkit-mask:radial-gradient(75% 80% at 92% 0%,#000 0%,rgba(0,0,0,.35) 55%,transparent 80%);mask:radial-gradient(75% 80% at 92% 0%,#000 0%,rgba(0,0,0,.35) 55%,transparent 80%)}
@@ -122,7 +135,7 @@ const nova = css`
   .logo .mark img.ico{width:22px;height:22px}
   .ham{width:44px;height:44px;border:0;border-radius:50%;background:var(--hc-fill-4);backdrop-filter:blur(var(--hc-blur));color:var(--hc-ink);cursor:pointer;display:grid;place-items:center;flex:none}
   .ham ha-icon{--mdc-icon-size:20px}
-  .pill{border-radius:999px;background:var(--hc-fill-3);backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.3);-webkit-backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.3);border:1px solid var(--line);box-shadow:var(--hc-highlight),0 10px 30px rgba(var(--hc-shadow-rgb),calc(.18 * var(--hc-shadow-k)))}
+  .pill{border-radius:999px;background:var(--hc-fill-3);backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.3);-webkit-backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.3);border:1px solid var(--line);box-shadow:var(--hc-highlight),var(--hc-shadow-pill)}
   .links{position:absolute;left:50%;top:0;transform:translateX(calc(-50% + var(--shift,0px)));display:flex;gap:2px;padding:4px;max-width:calc(100% - 2 * var(--side, 280px));width:max-content;overflow:visible}   /* max-content: left:50% would otherwise halve the room it may take */
   /* one row of rooms; the ones that don't fit go under the "+N" pill (#195), "Meer" and search stay put (fitRooms() measures the wrap) */
   .links .rl{display:flex;flex-wrap:wrap;gap:2px;min-width:0;flex:0 1 auto}
@@ -145,7 +158,7 @@ const nova = css`
   /* floor navigation: one pill per floor, rooms in a dropdown (hover on desktop, tap on touch) */
   /* the pill glass sits on ::before so the dropdown (a child) is not inside a backdrop-filter and can blur on its own; z-index lifts it over the search bar */
   .links.floors{overflow:visible;position:absolute;z-index:7;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;border:0;box-shadow:none}
-  .links.floors::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--hc-fill-3);backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.3);-webkit-backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.3);border:1px solid var(--line);box-shadow:var(--hc-highlight),0 10px 30px rgba(var(--hc-shadow-rgb),calc(.18 * var(--hc-shadow-k)));z-index:-1}
+  .links.floors::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--hc-fill-3);backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.3);-webkit-backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.3);border:1px solid var(--line);box-shadow:var(--hc-highlight),var(--hc-shadow-pill);z-index:-1}
   @media (min-width:901px){ .links.floors{max-width:none} .links.floors .ovh{display:none} }   /* fitFloors() measures the room between the title and the pills */
   .links .ogs{display:flex;flex-direction:column;gap:2px;max-height:calc(100vh - 170px);overflow-y:auto}
   .links .og{display:flex;flex-direction:column;gap:2px}
@@ -184,22 +197,23 @@ const nova = css`
   .time{align-items:center;justify-content:center;white-space:nowrap}
   .time b{font-size:19px;font-weight:800;letter-spacing:-.4px}
   .time small{font-size:11px;font-weight:600;letter-spacing:1.4px;text-transform:uppercase;color:var(--fg-3);margin-top:3px}
-  .menu,.sbtn{display:none;width:46px;height:46px;border-radius:999px;background:var(--hc-fill-3);backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.3);-webkit-backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.3);border:1px solid var(--line);box-shadow:var(--hc-highlight),0 10px 30px rgba(var(--hc-shadow-rgb),calc(.18 * var(--hc-shadow-k)));place-items:center;cursor:pointer;flex:none;color:var(--hc-ink)}
+  .menu,.sbtn{display:none;width:46px;height:46px;border-radius:999px;background:var(--hc-fill-3);backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.3);-webkit-backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.3);border:1px solid var(--line);box-shadow:var(--hc-highlight),var(--hc-shadow-pill);place-items:center;cursor:pointer;flex:none;color:var(--hc-ink)}
   .menu img,.sbtn img{width:18px;height:18px}
   .sbtn.on{background:var(--hc-fill-7)}
 
   /* ===== title block: eyebrow, greeting, one line, rotating notice; weather block on the right ===== */
   .title{position:absolute;left:var(--pad);right:var(--pad);top:44%;transform:translateY(-50%);display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:end;gap:40px}
   .title>*{animation:upT .6s var(--ease) both;animation-delay:.1s}
-  .title .tl{min-width:0}
+  .title .tl{min-width:0;display:flex;flex-direction:column;gap:3px}
   @media (min-width:901px){ .title{transition:translate .25s var(--ease)} .title.editing{translate:0 -52px} }   /* room for the edit toolbar above the strip (translate stacks with the transform rules) */
   .title .temp{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:13px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--fg-2);min-height:18px}
   .title .temp .dt{margin:0 -3px}
-  .title h1{font-size:clamp(48px,6.6vw,92px);font-weight:600;letter-spacing:-3.2px;line-height:1;margin:12px 0 6px;text-shadow:0 2px 24px rgba(var(--hc-shadow-rgb),calc(.25 * var(--hc-shadow-k)))}
+  /* everything in this block starts on one line, the left edge of the logo and the cards; -.03em is the white space a large letter brings along */
+  .title h1{font-size:clamp(48px,6.6vw,92px);font-weight:600;letter-spacing:-3.2px;line-height:1;margin:12px 0 6px -.03em;text-shadow:0 2px 24px rgba(var(--hc-shadow-rgb),calc(.25 * var(--hc-shadow-k)))}
   .title .sub{font-size:19px;font-weight:400;color:var(--fg-2);max-width:48ch;line-height:1.35;min-height:22px}
   .title .sub b{font-weight:600;color:var(--hc-ink)}
-  .ticker{margin:8px 0 0 2px;height:24px;position:relative;overflow:hidden;font-size:13px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--fg-2);max-width:640px}
-  .pills{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0 2px}
+  .ticker{margin:8px 0 0;height:24px;position:relative;overflow:hidden;font-size:13px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--fg-2);max-width:640px}
+  .pills{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
   .pills button{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px 0 10px;border:1px solid var(--line);border-radius:999px;background:var(--hc-fill-2);backdrop-filter:blur(var(--hc-blur));-webkit-backdrop-filter:blur(var(--hc-blur));color:var(--fg-2);font:inherit;font-size:13px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .2s}
   .pills button.on{background:var(--hc-fill-6);color:var(--hc-ink)}
   .pills button.cond{opacity:.45;border-style:dashed}
@@ -272,14 +286,15 @@ const nova = css`
   /* desktop: a card in the row is laid out at its base size (320 × 200) and zoomed as a whole to the size the panel picked
      (--cz, from cardScale()), so text, icons and controls keep their proportions on a smaller or bigger card */
   @media (min-width:901px){ :host(:not(.in-card)) .strip .card{zoom:var(--cz,1);--u:1px;--card-w:320px;--card-h:200px} }
+  /* Settings → Appearance → Side margins (SIDE in panel.js: the same numbers). Not on a phone, which has its own small margin */
+  @media (min-width:901px){ :host(.side-narrow){--pad:4vw} :host(.side-wide){--pad:12vw} }
   .cardrow{display:contents}   /* "Rijen kaarten: 2" off, a phone, or a screen too low: one row as before */
   /* two rows of cards on a desktop screen that is tall enough: cards shrink (down to 75%) to fit under the title, the title
      sits right above them and gets smaller on lower screens */
   @media (min-width:901px) and (min-height:850px){
-    :host(.rows2) .strip{flex-direction:column;right:var(--pad)}   /* same margin left and right; --u comes from cardScale() */
-    :host(.rows2) .sfade.r{right:var(--pad)}
+    :host(.rows2) .strip{flex-direction:column}   /* the columns fill the width between the normal margins (cardScale()); what comes after them shows in the margin, as with one row */
     :host(.rows2) .strip::after{display:none}
-    :host(.rows2) .cardrow{display:flex;gap:var(--card-gap);flex:none;width:max-content}
+    :host(.rows2) .cardrow{display:flex;gap:var(--card-gap);flex:none;width:max-content;padding-right:var(--pad)}
     :host(.rows2) .sfade{height:calc(var(--card-h) * 2 + var(--card-gap) + 12px)}
     :host(.rows2) .etools{bottom:calc(85px + var(--card-h) * 2 + var(--card-gap) + 24px)}
     :host(.rows2) .title{top:auto;bottom:calc(85px + var(--card-h) * 2 + var(--card-gap) + 48px);transform:none}
@@ -287,7 +302,7 @@ const nova = css`
   }
   .strip.drag{cursor:grabbing;scroll-snap-type:none}
   /* layout: icon + corner text on top, name/state centred in what is left, caps line at the bottom */
-  .card{flex:none;width:var(--card-w);height:var(--card-h);background:var(--card);backdrop-filter:blur(var(--hc-blur)) saturate(1.2);-webkit-backdrop-filter:blur(var(--hc-blur)) saturate(1.2);border:1px solid var(--line);box-shadow:var(--hc-highlight),0 12px 32px rgba(var(--hc-shadow-rgb),calc(.18 * var(--hc-shadow-k)));--cp:22px;padding:var(--cp);display:grid;grid-template-columns:minmax(0,1fr) max-content;grid-template-rows:max-content 1fr max-content max-content 1fr 28px;grid-template-areas:"i c" ". ." "n n" "s s" ". ." "l l";scroll-snap-align:start;position:relative;border-radius:var(--r);overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;animation:rise .55s var(--ease) both;transition:transform .25s var(--ease),background .25s,border-color .25s,padding .3s}
+  .card{flex:none;width:var(--card-w);height:var(--card-h);background:var(--card);backdrop-filter:blur(var(--hc-blur)) saturate(1.2);-webkit-backdrop-filter:blur(var(--hc-blur)) saturate(1.2);border:1px solid var(--line);box-shadow:var(--hc-highlight),var(--hc-shadow);--cp:22px;padding:var(--cp);display:grid;grid-template-columns:minmax(0,1fr) max-content;grid-template-rows:max-content 1fr max-content max-content 1fr 28px;grid-template-areas:"i c" ". ." "n n" "s s" ". ." "l l";scroll-snap-align:start;position:relative;border-radius:var(--r);overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;animation:rise .55s var(--ease) both;transition:transform .25s var(--ease),background .25s,border-color .25s,padding .3s}
   .card:nth-child(2){animation-delay:60ms}.card:nth-child(3){animation-delay:120ms}.card:nth-child(4){animation-delay:180ms}.card:nth-child(5){animation-delay:240ms}.card:nth-child(n+6){animation-delay:300ms}
   @media (hover:hover){ .card:hover{transform:translateY(-3px);background-color:var(--hc-fill-5)} .card.on:hover{background-color:var(--hc-fill-8)} .card.art:hover,.card.appart:hover{background-color:transparent} }
   .card.action-card{display:block;cursor:default}
@@ -531,7 +546,7 @@ const nova = css`
   .card.group .gtiles.sz-m button ha-icon{--mdc-icon-size:24px}
   .card.group .gtiles.sz-l button ha-icon{--mdc-icon-size:28px}
   .card.group .gtiles button.on{background:var(--hc-accent);color:var(--hc-on-accent)}
-  .card.group .gtiles button.on img.ico{filter:invert(1)}
+  .card.group .gtiles button.on img.ico,.card.group.on .gtiles button.on img.ico{filter:invert(1)}   /* .on: stronger than the icon filter of a lit card */
   .card.group .gtiles button small{font-size:9px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;max-width:100%;overflow:hidden;text-overflow:ellipsis;line-height:1.2;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;text-align:center}   /* a long name takes a second line instead of being cut */
   .card.group .gtiles.sz-m button small,.card.group .gtiles.sz-l button small{font-size:10px;letter-spacing:.6px}
   .card.group .gtiles.sz-l button small{font-size:11px}
@@ -582,7 +597,7 @@ const nova = css`
   .popup{width:max-content;min-width:400px;max-width:min(620px,calc(100vw - 32px));max-height:80vh;overflow:auto;border-radius:var(--hc-radius-md);background:var(--hc-fill-3);backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.3);-webkit-backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.3);border:1px solid var(--line);box-shadow:var(--hc-highlight),0 24px 60px rgba(var(--hc-shadow-rgb),calc(.35 * var(--hc-shadow-k)));padding:28px 30px 26px;animation:upT .25s var(--ease);scrollbar-width:none}
   /* the popup fades with opacity on itself (never on a parent of a blur, see above); its glass (::after, below) too */
   @keyframes popIn{from{opacity:0;transform:translateY(8px) scale(.985)}}
-  .overlay .popup{animation:popIn .26s var(--ease) both}
+  .overlay .popup{animation:popIn .26s var(--ease) backwards}   /* not "both": an opacity animation that stays on keeps the button bar (.foot) from blurring what scrolls under it */
   /* performance mode (perf.js): the photo stands still, the row's cards show a blurred bitmap of it (--bgblur, fixed to
      the screen where the photo is: --bgat) under their tint instead of a live backdrop-filter; cards with their own full
      background keep theirs */
@@ -591,6 +606,10 @@ const nova = css`
   :host(.perf) .strip .card:not(.appart):not(.art){backdrop-filter:none;-webkit-backdrop-filter:none;background-color:transparent;background-image:linear-gradient(var(--hcn-tint),var(--hcn-tint)),var(--bgblur);background-position:var(--bgat,0 0);background-size:var(--bgsize);background-repeat:no-repeat;background-attachment:fixed}   /* tint, then perf.js: the page's wash (.bg::after) and the blurred photo; one box for all layers, so a wash of any number of gradients lines up */
   /* desktop: the cards are zoomed (--cz) and a zoomed element measures its fixed background in zoomed px, so the photo's place on the screen is divided by the zoom, or the bitmap drifts away from the photo */
   @media (min-width:901px){ :host(.perf:not(.in-card)) .strip .card:not(.appart):not(.art){background-position:calc(var(--bgx,0px) / var(--cz,1)) calc(var(--bgy,0px) / var(--cz,1));background-size:calc(var(--bgw) / var(--cz,1)) calc(var(--bgh) / var(--cz,1))} }
+  /* no bitmap in this browser (iPad, iPhone): an even see-through pane under the tint */
+  :host(.perf.flat) .strip .card:not(.appart):not(.art){background-image:linear-gradient(var(--hcn-tint),var(--hcn-tint)),linear-gradient(rgba(var(--hc-pane-rgb),.5),rgba(var(--hc-pane-rgb),.5));background-position:0 0;background-size:auto;background-attachment:scroll}
+  /* the notification line changes without sliding: every moving frame has the browser blur all the glass on the page again */
+  :host(.calm) .ticker div{transition:none}
   :host(.perf) .strip .card.on{--hcn-tint:var(--card-on)}
   :host(.perf) .strip .card.tinted{--hcn-tint:var(--tintc)}   /* a lit card's colour (cards.js lightTint) over the bitmap */
   :host(.perf) .strip .card.unavailable,:host(.perf) .strip .card.add{--hcn-tint:var(--hc-fill-1)}
@@ -623,11 +642,11 @@ const nova = css`
   .pmenu a ha-icon{--mdc-icon-size:18px;flex:none}
   .pmenu a small{display:block;font-size:11px;font-weight:500;opacity:.6;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}
   .pmenu .sep{height:1px;background:var(--line);margin:4px 8px}
-  .pmenu .who,.pmenu .cancel{display:none}
+  .pmenu .who,.pmenu .cancel,.pscrim{display:none}
   @media (max-width:900px){
     .pw{position:static;width:100%}
     .pmenu{position:fixed;top:auto;left:16px;right:16px;bottom:calc(16px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));min-width:0;animation:upT .22s var(--ease) both}
-    .pmenu::before{content:"";position:fixed;inset:-100vh 0 -100vh;background:rgba(var(--hc-pane-rgb),.5);z-index:-1}   /* scrim over the popup; a tap on it closes the sheet */
+    .pscrim{display:block;position:fixed;inset:0;z-index:2;background:rgba(var(--hc-pane-rgb),.5);animation:fadeIn .22s ease-out both}   /* over the popup, under its menu; a tap on it closes the menu (.pw). Not a ::before of the menu: that lies over the menu's own background */
     .pmenu .who{display:flex;gap:12px;align-items:center;padding:10px 12px 12px;border-bottom:1px solid var(--line);margin-bottom:4px}
     .pmenu .who ha-icon{--mdc-icon-size:24px;flex:none}
     .pmenu .who b{font-size:15px}
@@ -645,6 +664,7 @@ const nova = css`
   .popup .pv .ey{font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--fg-2);margin:0 0 8px 2px;display:flex;justify-content:space-between}
   .popup .pv .ey span{color:var(--fg-3)}
   .popup .pvc{pointer-events:none}
+  .popup .card .lbl.chips{flex-wrap:nowrap;margin-top:0}   /* a card in a popup is as on the page: not the popup's own chips */
   .popup .pvc .card{animation:none;width:var(--card-w);height:var(--card-h)}
   .popup .pv .tip{margin-top:12px;font-size:12px;line-height:1.5;color:var(--fg-3)}
   .popup .pv .tip b{color:var(--fg-2);font-weight:600}
@@ -733,6 +753,7 @@ const nova = css`
   .popup li img.ico{width:26px;height:26px}
   .popup .prow{display:grid;grid-template-columns:1fr max-content;gap:6px 12px;align-items:center;margin-top:16px;font-size:13px;font-weight:600}
   .popup .modes{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:18px}
+  .popup .modes.n1{grid-template-columns:1fr}
   .popup .modes.n2{grid-template-columns:1fr 1fr}
   .popup .modes.n3{grid-template-columns:repeat(3,1fr)}
   .popup .mart{height:170px;margin-top:16px;border-radius:var(--r-sm);background-size:cover;background-position:center}
@@ -782,12 +803,13 @@ const nova = css`
   .ecard .ebadge>button{position:static;width:28px;height:28px;border:0;border-radius:50%;background:none;color:inherit;display:grid;place-items:center;padding:0;cursor:pointer;color:var(--hc-ink)}
   .ecard .ebadge>button:hover{background:var(--hc-fill-5)}
   .ecard .ebadge>button{inset:auto}   /* not the corner offsets of the old loose buttons */
+  .ecard .ebadge>.upnow{width:28px;height:28px;display:grid;place-items:center;color:var(--hc-ink);opacity:.75}
+  .ecard .ebadge>.upnow ha-icon{--mdc-icon-size:16px}   /* first on the page for now (Dynamic, the situation) */
   .ecard .ebadge>.mv+.x{position:relative;margin-left:5px}
   .ecard .ebadge>.mv+.x::before{content:"";position:absolute;left:-4px;top:7px;bottom:7px;width:1px;background:currentColor;opacity:.25}
   .ecard>.card{pointer-events:none;animation:none;transition:transform .2s var(--ease),box-shadow .2s,background .2s}
   .ecard .shield{position:absolute;inset:0;z-index:2;cursor:grab;touch-action:pan-x;border-radius:var(--r)}
   /* while editing the cards look as they do on the page (sliders, steps, buttons); the shield above them takes every tap */
-  .ecard>.card .c,.ecard>.card .ua{visibility:hidden}                 /* the × takes the corner */
   .ecard.hid>.card{background:var(--hc-fill-1);border-style:dashed}
   .ecard.hid>.card>*{opacity:.45}
   .ecard.etemp>.card{outline:1.5px dashed var(--hc-line-on);outline-offset:-1.5px}
@@ -939,6 +961,10 @@ const nova = css`
   /* ===== tablet portrait & phone ===== */
   @media (max-width:900px){
     :host(.in-card){position:relative;height:100%;display:flex !important}   /* the card wrapper sets hacasa-nova{display:block}, which beats :host; without flex the strip never gets a bounded height and cannot scroll */
+    /* --sb: the room under what floats at the bottom (the bar, the player, the room list), on top of their own 10px. It never changes, so nothing moves
+       when there is motion: that shows in a small pill above them (.banner) */
+    /* just enough to clear the home line of an iPhone (34px) or Android (24px). Android's three buttons (48px) need all of it */
+    :host{--sai:var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));--sb:max(min(6px, 2px + var(--sai) * .2), (var(--sai) - 39px) * 6)}
     :host{--pad:20px;--u:1px;--card-h:132px;position:fixed;inset:0;height:auto;max-height:none;overflow:hidden;overscroll-behavior:none;touch-action:none;display:flex;flex-direction:column}
     .strip,.page,.settings,.popup,.nav.open .links{touch-action:pan-y}
     .links .rl{display:contents}   /* phone menu: the rooms are a plain list again */
@@ -959,7 +985,7 @@ const nova = css`
     .alarm.pill i{width:7px;height:7px}
     .links{display:none}
     /* ===== bottom bar: glass pill (home · rooms · more) + detached search; the room sheet opens above it ===== */
-    .bnav{position:fixed;left:var(--pad);right:var(--pad);bottom:calc(10px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));z-index:41;display:flex;gap:8px;align-items:flex-end;animation:upT .5s var(--ease) both}
+    .bnav{position:fixed;left:var(--pad);right:var(--pad);bottom:calc(10px + var(--sb));z-index:41;display:flex;gap:8px;align-items:flex-end;animation:upT .5s var(--ease) both}
     :host(.in-card) .bnav{position:absolute}
     .btabs{flex:1;min-width:0;display:flex;align-items:center;gap:2px;height:54px;padding:4px}
     /* icon tabs; only the active one slides open to icon + name (nav option 1 + 3) */
@@ -983,7 +1009,7 @@ const nova = css`
     .bnav .sinput button{display:none}
     .bnav .sres{margin:0 0 8px;max-height:min(50vh,420px)}
     /* room sheet (the desktop room pill, restyled) sits above the bar */
-    .nav.open .links{display:flex;flex-direction:column;align-items:stretch;gap:2px;position:fixed;top:auto;left:var(--pad);right:var(--pad);bottom:calc(78px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));transform:none;max-width:none;width:auto;height:auto;max-height:55vh;padding:6px;border-radius:var(--r);background:var(--hc-fill-5);backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.2);-webkit-backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.2);border:1px solid var(--line);box-shadow:0 14px 34px rgba(var(--hc-shadow-rgb),calc(.25 * var(--hc-shadow-k)));z-index:40;overflow:auto;animation:upT .2s var(--ease) both}
+    .nav.open .links{display:flex;flex-direction:column;align-items:stretch;gap:2px;position:fixed;top:auto;left:var(--pad);right:var(--pad);bottom:calc(78px + var(--sb));transform:none;max-width:none;width:auto;height:auto;max-height:55vh;padding:6px;border-radius:var(--r);background:var(--hc-fill-5);backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.2);-webkit-backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.2);border:1px solid var(--line);box-shadow:0 14px 34px rgba(var(--hc-shadow-rgb),calc(.25 * var(--hc-shadow-k)));z-index:40;overflow:auto;animation:upT .2s var(--ease) both}
     .nav.open .links a{height:44px;font-size:16px;padding:0 12px;border-radius:var(--r-sm);justify-content:flex-start}
     .nav.open .links a.active{background:var(--hc-fill-5)}
     .nav.open .links a.more{display:none}
@@ -1001,9 +1027,9 @@ const nova = css`
     .nav.open .links.expanded .dd{padding-left:0}
     .title{position:static;transform:none;flex:none;padding:calc(88px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) var(--pad) 18px;display:block}
     .title .temp{font-size:11px;letter-spacing:1.4px;gap:6px}
-    .title h1{font-size:clamp(40px,11vw,64px);letter-spacing:-2px}
+    .title h1{font-size:clamp(40px,11vw,64px);letter-spacing:-2px;margin:2px 0 0 -.03em}
     .title .sub{font-size:15px}
-    .ticker{height:40px;font-size:11px;letter-spacing:1.3px;max-width:none;margin-top:14px;container-type:inline-size}
+    .ticker{height:32px;font-size:11px;letter-spacing:1.3px;max-width:none;margin-top:2px;container-type:inline-size}
     .ticker div{align-items:center;line-height:1.4;white-space:normal}
     .ticker div span{min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
     .ticker .tk{height:auto}
@@ -1030,10 +1056,12 @@ const nova = css`
     .wx .t sup{font-size:16px;line-height:1.4}
     .wx .cnd{margin:0}
     .wx .hl{margin-top:2px}
-    .strip{position:static;pointer-events:auto;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:var(--card-gap);padding:4px var(--pad) calc(90px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));scroll-snap-type:none;scrollbar-width:none}
+    .strip{position:static;pointer-events:auto;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:var(--card-gap);padding:4px var(--pad) calc(106px + var(--sb));scroll-snap-type:none;scrollbar-width:none}
     .strip::after{display:none}
     .etools{position:static;padding:8px var(--pad) 6px;flex:none}
     .etools button{height:34px;padding:0 14px 0 10px;font-size:10px}
+    .etools .pgset{flex:none;width:34px;padding:0;justify-content:center}
+    @media (max-width:380px){ .etools{gap:5px} .etools button:not(.pgset){padding:0 11px 0 8px;gap:5px;letter-spacing:.3px} }
     .popup .hgrid{grid-template-columns:1fr 1fr}
     .sfade{display:none}
     .card{--cp:14px;width:auto;height:var(--card-h);padding:var(--cp);grid-template-rows:max-content 1fr max-content max-content 1fr 24px}
@@ -1135,16 +1163,32 @@ const nova = css`
     .popup .pages{grid-template-columns:1fr}
     .popup .form .f,.popup.wide .form .f{grid-template-columns:1fr;gap:6px}
     .popup.wide{width:calc(100% - 32px);max-width:none}
-    .banner{position:absolute;padding:14px}
+    /* motion on a phone: a small pill above the bar (and above the floating player), tap = that room */
+    .banner{left:50%;right:auto;bottom:calc(72px + var(--sb));box-sizing:border-box;max-width:calc(100% - 2 * var(--pad));height:30px;padding:0 13px 0 10px;border:1px solid var(--line);border-radius:999px;font-size:12px;line-height:1.2;font-weight:600;letter-spacing:0;text-transform:none;gap:6px;
+      background:rgba(var(--hc-pane-rgb),.72);box-shadow:0 4px 14px rgba(var(--hc-shadow-rgb),calc(.16 * var(--hc-shadow-k)));opacity:0;visibility:hidden;transform:translate(-50%,8px);transition:opacity .3s var(--ease),transform .3s var(--ease),visibility 0s .3s}
+    .banner.show{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .3s var(--ease),transform .3s var(--ease)}
+    .banner.go{cursor:pointer}
+    .banner.nobnav{bottom:calc(10px + var(--sb))}
+    :host(.np) .banner{bottom:calc(146px + var(--sb))}
+    :host(.np) .banner.nobnav{bottom:calc(82px + var(--sb))}
+    .banner img.ico{width:15px;height:15px;flex:none}
+    .banner span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .empty{position:static;padding:0 var(--pad) 40px}
     .page,.settings{position:static;flex:1;min-height:0;overflow:auto;padding-top:calc(88px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));padding-bottom:calc(90px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))}
   }
   @media (min-width:600px) and (max-width:900px){ .strip{grid-template-columns:1fr 1fr 1fr} .popup .pvc .card{width:min(100%, calc((100vw - 52px) / 3))} }
+  @media (max-width:900px){ .strip:has(>.ecard){row-gap:34px;padding-top:30px} .ecard .ebadge{top:-28px;right:8px} }   /* small cards: the buttons sit above the card, not over its text */
   ${unsafeCSS(pageStyles)}
   ${unsafeCSS(extraStyles)}
   ${unsafeCSS(extra2Styles)}
   ${unsafeCSS(settingsStyles)}
   ${unsafeCSS(saverSettingsStyles)}
+  ${unsafeCSS(festStyles)}
+  ${unsafeCSS(landSettingsStyles)}
+  ${unsafeCSS(planesCardStyles)}
+  ${unsafeCSS(wasteCardStyles)}
+  ${unsafeCSS(planesPopStyles)}
+  ${unsafeCSS(planesDrawStyles)}
   ${unsafeCSS(topbarStyles)}
   ${unsafeCSS(iconPickerStyles)}
   ${unsafeCSS(featureStyles)}
@@ -1153,6 +1197,8 @@ const nova = css`
   ${unsafeCSS(nowPlayingStyles)}
   ${unsafeCSS(graphStyles)}
   ${unsafeCSS(calendarStyles)}
+  ${unsafeCSS(wasteFieldStyles)}
+  ${unsafeCSS(labStyles)}
   ${unsafeCSS(cards2Styles)}
   ${unsafeCSS(popup2Styles)}
   ${unsafeCSS(napStyles)}
@@ -1166,7 +1212,9 @@ const nova = css`
   ${unsafeCSS(weatherInfoStyles)}
   ${unsafeCSS(situationStyles)}
   ${unsafeCSS(dynStyles)}
+  ${unsafeCSS(widgetStyles)}
+  ${unsafeCSS(widgetSettingsStyles)}
   ${unsafeCSS(headerSettingsStyles)}
 `;
 // Classic theme (classic.js) and Nova light (novalight.js): themes on the tokens, after Nova
-export const styles = unsafeCSS(nova.cssText + classicStyles + novaLightStyles + studioStyles + photoPickStyles + updateStyles + unsavedStyles + themeStyles);   // studio.js: settings next to the page
+export const styles = unsafeCSS(nova.cssText + classicStyles + novaLightStyles + studioStyles + addStyles + photoPickStyles + updateStyles + unsavedStyles + themeStyles);   // studio.js: settings next to the page

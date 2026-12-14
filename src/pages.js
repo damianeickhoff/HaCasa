@@ -10,11 +10,14 @@ import { spark } from "./extras3.js";
 import { name, deviceName } from "./model.js";
 import { pendingUpdates, installUpdate } from "./features.js";
 import { pickNet, netCard, etaText } from "./extras3.js";
+import { enCfg } from "./cards2.js";
+import { labPages, labUrls, labPage } from "./lab.js";
 import { MEDIA_PAGE } from "./integrations/medialib.js";
 import { MUSIC_PAGE } from "./integrations/musiclib.js";
 import { PHOTO_PAGE } from "./integrations/photolib.js";
 
 export const PAGES = {
+  ...labPages,
   automatiseringen: { label: t("Automatiseringen"), sub: t("aan, uit en fouten"), icon: "mdi:robot-outline", ha: "/config/automation/dashboard" },
   sensoren: { label: t("Sensoren"), sub: t("batterijen, updates, per ruimte"), icon: "mdi:radar", ha: "/config/entities" },
   energie: { label: t("Energie"), sub: t("verbruik en opwek"), icon: "mdi:lightning-bolt-outline", ha: "/energy" },
@@ -44,6 +47,7 @@ const card = (p, { n, s, lbl = "", icon, on = false, dim = false, tap = null, ho
   </div>`;
 
 export function renderPage(p, key) {
+  if (key in labPages) return labPage(p, key);
   const def = PAGES[key];
   const page = { automatiseringen: automations, sensoren: sensors, energie: energy, beveiliging: security, systeem: system }[key](p);
   return html`<section class="page">
@@ -101,7 +105,7 @@ function energy(p) {
   const eh = p.energyHist || {}; if (en.today && (!eh.at || Date.now() - eh.at > 10 * 60000)) p.loadEnergyToday();
   const use = eh.use || [], sun = eh.sun || [], max = Math.max(...use.map(r => r.v || 0), ...sun.map(r => r.v || 0), 0.001);
   // consumers only, as in the energy popup: not the house meter, the solar or the home battery set under Settings → Energy, nothing at or below 0 W
-  const ecfg = p.config.home?.energy || {}, skip = new Set([en.power?.entity_id, ecfg.solar, ecfg.batteryPower].filter(Boolean));
+  const ecfg = enCfg(p), skip = new Set([en.power?.entity_id, ecfg.solar, ecfg.batteryPower].filter(Boolean));
   const watts = Object.values(st).filter(s => domain(s.entity_id) === "sensor" && s.attributes.unit_of_measurement === "W" && num(s.state) > 0 && !skip.has(s.entity_id) && !p.hass.entities?.[s.entity_id]?.hidden).sort((a, b) => num(b.state) - num(a.state));
   const nowH = p.netHist?.[en.power?.entity_id];
   const kpis = [
@@ -421,7 +425,7 @@ export const PAGE_ALIAS = { cameras: "beveiliging" };
 /** built-in pages live under /<panel>/-/<name> (#147): a room's address is a slug, which never is "-", so a room called
     "Cameras" or "Energie" can't collide with a page any more. The names in the address are English; the Dutch keys
     (which the settings use) and the old addresses without "-" keep working, as long as no room has that name */
-export const PAGE_URL = { automatiseringen: "automations", sensoren: "sensors", energie: "energy", beveiliging: "security", systeem: "system", mediatheek: "media", muziek: "music", fotos: "photos", instellingen: "settings" };
+export const PAGE_URL = { ...labUrls, automatiseringen: "automations", sensoren: "sensors", energie: "energy", beveiliging: "security", systeem: "system", mediatheek: "media", muziek: "music", fotos: "photos", instellingen: "settings" };
 const FROM_URL = Object.fromEntries(Object.entries(PAGE_URL).map(([k, v]) => [v, k]));
 /** the page key for a name in an address: English, Dutch or an old alias; null when it is no page */
 export const pageKey = name => { const k = FROM_URL[name] || PAGE_ALIAS[name] || name; return PAGES[k] || k === "instellingen" ? k : null; };

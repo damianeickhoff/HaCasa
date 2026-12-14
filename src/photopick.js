@@ -9,7 +9,7 @@ import { t } from "./i18n.js";
 import { photoNode, photoThumb, photoDrop, photoName } from "./integrations/photolib.js";
 import { slug, roomSlug } from "./util.js";
 import { ROOM_PHOTO, HOME_PHOTO } from "./pagebg.js";
-import { SCENES, LOOKS, isLand, landId, landKind } from "./saver-land.js";
+import { isLand } from "./saver-land.js";
 import { ABSTRACTS, GRADIENTS, isAbstract, abstractUrl, abstractThumb, abstractName } from "./abstract.js";
 
 const ROOT = "media-source://media_source", LOCAL = ROOT + "/local/.", KEY = "hacasa:photoDir", REFRESH = 12 * 3600e3;
@@ -44,7 +44,7 @@ export function photoField(p, value, set, placeholder, open, none = t("Standaard
   const abs = isAbstract(value), med = isMedia(value);
   const src = abs ? abstractThumb(value) : med ? mediaUrl(p, value) : value && !value.includes("{") ? value : "";
   const name = abs ? abstractName(value) : med ? photoName(decodeURIComponent(value.split("/").pop() || "")) : value ? photoName(value.split("/").pop() || value) : none;
-  const from = isLand(value) ? t("levend landschap") + " · " + landKind(value) : abs ? t("achtergrond van HaCasa") : med ? t("uit Mijn media") : value ? value : placeholder ? placeholder : t("nog niets gekozen");
+  const from = isLand(value) ? t("levend landschap") : abs ? t("achtergrond van HaCasa") : med ? t("uit Mijn media") : value ? value : placeholder ? placeholder : t("nog niets gekozen");
   return html`<div class=${classMap({ phf: true, none: !value })}>
     <button class="pht" title=${t("Kiezen")} @click=${open} style=${src ? `background:url("${src}") center / cover no-repeat` : ""}>${src ? nothing : html`<ha-icon icon="mdi:image-plus-outline"></ha-icon>`}</button>
     <span class="phm"><b>${name}</b><small title=${from}>${from}</small></span>
@@ -127,13 +127,12 @@ export function photoPicker(p, pop) {
   const title = !n ? t("Mijn media") : (n.title === "media" || n.title === "My media") ? t("Mijn media") : n.title || (here.startsWith(ROOT + "/") && !here.endsWith("/.") ? lastName(here) : t("Mijn media"));
   return html`<div class="popup wide phpk"><h2>${t("Foto kiezen")}<span class="hb"><button title=${t("Sluiten")} @click=${back}><ha-icon icon="mdi:close"></ha-icon></button></span></h2>
     ${(() => {   // what is there already, in tabs: the photos of the rooms, HaCasa's own abstract colour fields and plain gradients
-      const tabs = [["rooms", t("Kamers")], ["abs", t("Abstract")], ["grad", t("Verlopen")], ["land", t("Landschap")]];
-      const sub = { rooms: t("foto's uit /config/www/images/rooms, ruimtefoto's uit Home Assistant en wat je pagina's al gebruiken"), abs: t("rustige, abstracte achtergronden; licht of donker"), grad: t("effen kleurverlopen, donker en licht"), land: t("leven mee met de zon, de maan en het weer bij jou thuis, en af en toe komt er een dier langs") };
-      const cur = pop.htab || (!isAbstract(pop.cur) ? "rooms" : isLand(pop.cur) ? "land" : GRADIENTS().some(g => "hacasa:" + g.id === pop.cur) ? "grad" : "abs"), rp = cur === "rooms" ? roomPhotos(p) : null;
+      const tabs = [["rooms", t("Kamers")], ["abs", t("Abstract")], ["grad", t("Verlopen")]];
+      const sub = { rooms: t("foto's uit /config/www/images/rooms, ruimtefoto's uit Home Assistant en wat je pagina's al gebruiken"), abs: t("rustige, abstracte achtergronden; licht of donker"), grad: t("effen kleurverlopen, donker en licht") };
+      const cur = pop.htab || (!isAbstract(pop.cur) || isLand(pop.cur) ? "rooms" : GRADIENTS().some(g => "hacasa:" + g.id === pop.cur) ? "grad" : "abs"), rp = cur === "rooms" ? roomPhotos(p) : null;
       return html`<div class="phsec phhead"><span>${t("Achtergronden")}<small>${sub[cur]}</small></span>
         <span class="phtabs" role="tablist">${tabs.map(([k, l]) => html`<button role="tab" aria-selected=${k === cur ? "true" : "false"} class=${k === cur ? "on" : ""} @click=${() => p.openPopup({ ...pop, htab: k })}>${l}</button>`)}</span></div>
-    ${cur === "land" ? LOOKS().map(([look, l]) => html`<div class="phlk">${l}</div><div class="phabs phland">${Object.entries(SCENES()).map(([k, name]) => { const id = landId(look, k); return html`<button class=${classMap({ phph: true, on: id === pop.cur })} title=${name} @click=${() => pop.pick(id)}><span style=${`background-image:url("${abstractThumb(id)}")`}></span><i>${name}</i></button>`; })}</div>`)
-      : !rp ? html`<div class="phabs">${(cur === "grad" ? GRADIENTS() : ABSTRACTS()).map(a => { const id = "hacasa:" + a.id; return html`<button class=${classMap({ phph: true, on: id === pop.cur })} title=${a.name} @click=${() => pop.pick(id)}><span style=${`background-image:url("${abstractThumb(id)}")`}></span><i class=${a.tone}>${a.name}</i></button>`; })}</div>`
+    ${!rp ? html`<div class="phabs">${(cur === "grad" ? GRADIENTS() : ABSTRACTS()).map(a => { const id = "hacasa:" + a.id; return html`<button class=${classMap({ phph: true, on: id === pop.cur })} title=${a.name} @click=${() => pop.pick(id)}><span style=${`background-image:url("${abstractThumb(id)}")`}></span><i class=${a.tone}>${a.name}</i></button>`; })}</div>`
       : rp.list.length ? html`<div class="phgrid">${rp.list.map(x => html`<button class=${classMap({ phph: true, on: x.url === pop.cur })} title=${x.url} @click=${() => pop.pick(x.url)}><span style=${`background-image:url("${p.bgVer(x.url)}")`}></span><i>${x.name}</i></button>`)}</div>`
       : html`<div class="phload">${rp.busy ? t("Laden…") : t("Nog geen kamerfoto's gevonden. Zet ze in /config/www/images/rooms met de naam van de ruimte, bv. woonkamer.jpg, of upload er hieronder een.")}</div>`}`; })()}
     <div class="phsec">${title}<small>${t("Foto's uit de mediamap van Home Assistant (/media). Een upload komt in de map die open is.")}</small></div>
@@ -183,10 +182,6 @@ export const photoPickStyles = `
   .phpk .phtabs button.on{background:var(--hc-accent);color:var(--hc-on-accent)}
   .phpk .phabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
   @media (max-width:600px){ .phpk .phabs{grid-template-columns:repeat(3,minmax(0,1fr))} }
-  .phpk .phabs.phland{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .phpk .phlk{margin:12px 2px 6px;font-size:12.5px;font-weight:600;color:var(--hc-ink-2)}
-  .phpk .phlk::first-letter{text-transform:uppercase}
-  @media (max-width:600px){ .phpk .phabs.phland{grid-template-columns:repeat(2,minmax(0,1fr))} }
   .phpk .phabs .phph{aspect-ratio:16 / 10}
   .phpk .phabs .phph i{padding:14px 8px 6px;background:none;text-shadow:0 1px 6px rgba(var(--hc-shadow-rgb),calc(.25 * var(--hc-shadow-k)))}
   .phpk .phabs .phph i.light{color:#2a2b2e;text-shadow:none}   /* literal: label on a light background thumbnail */

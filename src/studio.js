@@ -3,10 +3,14 @@
 // the layout you get. It reads the unsaved settings (the draft) and shows its page in edit mode (or, with Preview, exactly as the screen would show it); what it would
 // save or open goes to this panel instead.
 import { dynPage } from "./dynamic.js";
+import { landTryKey } from "./land-settings.js";
+import { widgetKey } from "./widgets.js";
+import { festTryKey } from "./fest.js";
 import { html, nothing } from "lit";
 import { t } from "./i18n.js";
 import { TAG } from "./util.js";
 import { renderSettings } from "./settings.js";
+import { addTrial, markOf, learnKey, savePageFrom, fullPop, closeAdd, leaveCard } from "./addpanel.js";
 import { isAdmin, profilesOn, viewing, people, hasProfile } from "./profiles.js";
 
 /** whose dashboard the editor shows and changes (an admin only, with settings per person): you, or someone else */
@@ -32,7 +36,7 @@ function whoBanner(p) {
 
 /** a setting (field label or group title) → the part of the page it changes, lit up while the pointer is on it */
 const HL = () => ({
-  [t("Bovenbalk")]: ".nav", [t("Titel")]: ".nav .logo", [t("Kamers in de navigatie")]: ".nav .links", [t("Kamers")]: ".nav .links", [t("Rijen kaarten")]: ".strip", [t("Kop, titel en foto")]: ".title",
+  [t("Bovenbalk")]: ".nav", [t("Titel")]: ".nav .logo", [t("Kamers in de navigatie")]: ".nav .links", [t("Kamers")]: ".nav .links", [t("Rijen kaarten")]: ".strip", [t("Zijmarges")]: ".strip", [t("Kop, titel en foto")]: ".title",
   [t("Regel onder de begroeting")]: ".title", [t("Snelle acties")]: ".quick", [t("Bewegingsbalk")]: ".banner",
   [t("Zwevende mediaspeler")]: ".np,.npbar", [t("Op telefoon")]: ".bnav",
 });
@@ -71,10 +75,14 @@ function sheetFor(pv, W, H) {
 }
 
 /** the page shown next to the settings: the one the settings were opened from, or the one picked above it */
-/** does this page show its cards in another order than the edit order (dynamic order or temporary cards)? */
-const dynOrdered = (p, key) => { const pv = p._pv; return !!pv && ["activeFirst", "usual", "temp"].some(f => dynPage(pv, f, key)); };
+/** can this page change its order by itself (Dynamic, or the situation on the home page)? Then the cards are in the order of right now */
+const dynOrdered = (p, key) => { const pv = p._pv; return !!pv && ((key === "home" && !!(p.draft || p.config).situations) || ["activeFirst", "usual", "temp"].some(f => dynPage(pv, f, key))); };
 export const studioKey = p => { const k = p.pvPage || p._backKey || "home"; return k === "home" || p.rooms?.some(r => r.id === k) ? k : "home"; };
 export const studioOn = p => !p.hashMode;
+/** editing a page on a phone: the page itself with the bar (undo, changes, Cancel, Done) under it. Its settings, and whatever
+ *  a tap on the page opens, come as a popup over it; closing that popup leads back to the page */
+export const phSheet = p => !!p._phEdit && !!p.sopen;
+export function closeSheet(p) { p.sopen = false; p.spage = null; p.stab = null; p.thEd = null; p.sq = ""; p.sgrpOpen = null; p.chgOpen = false; p._festTry = p._festFrom = null; p.requestUpdate(); }
 
 /** the page shown in the preview: a pill that opens a list of the home page and the rooms */
 function pagePicker(p, key, sel) {
@@ -85,22 +93,23 @@ function pagePicker(p, key, sel) {
 }
 
 export function renderStudio(p) {
-  const key = studioKey(p), sel = k => { p.pvPage = k; p.shl = null; if (p.spage) p.spage = { type: "page", key: k }; };
-  return html`<div class="studio">
+  const key = studioKey(p), sel = k => { p.pvPage = k; p.shl = null; if (p.sadd && !p.sadd.editing) { p.openPopup({ type: "add", key: k }); return; } if (p.sadd) closeAdd(p); if (p.spage) p.spage = { type: "page", key: k }; };
+  return html`<div class=${"studio" + (p._phEdit ? " phed" : "") + (phSheet(p) ? " sheet" : "")}>
     <div class="stage">
       <div class="sttop">
         <div class="stpage">${pagePicker(p, key, sel)}</div>
-        <div class="stdev" title=${t("Bewerken: je eigen volgorde, om kaarten te schikken. Voorbeeld: precies wat het scherm nu toont, met de dynamische volgorde en tijdelijke kaarten")}>${[["", t("Bewerken"), "mdi:pencil-outline"], ["live", t("Voorbeeld"), "mdi:eye-outline"]].map(([k, l, i]) => html`<button class=${(p.pvLive ? "live" : "") === k ? "on" : ""} @click=${() => { p.pvLive = !!k; p.shl = null; p.requestUpdate(); }}><ha-icon icon=${i}></ha-icon>${l}</button>`)}</div>
+        <div class="stdev" title=${t("Bewerken: de pagina zoals die nu is, om kaarten te schikken. Voorbeeld: precies wat het scherm nu toont, zonder knoppen")}>${[["", t("Bewerken"), "mdi:pencil-outline"], ["live", t("Voorbeeld"), "mdi:eye-outline"]].map(([k, l, i]) => html`<button class=${(p.pvLive ? "live" : "") === k ? "on" : ""} @click=${() => { p.pvLive = !!k; p.shl = null; p.requestUpdate(); }}><ha-icon icon=${i}></ha-icon>${l}</button>`)}</div>
         ${whoPicker(p)}
         <div class="stdev">${[["", t("Computer"), "mdi:monitor"], ["tablet", t("Tablet"), "mdi:tablet"], ["phone", t("Telefoon"), "mdi:cellphone"]].map(([k, l, i]) => html`<button class=${(p.pvDev || "") === k ? "on" : ""} @click=${() => { p.pvDev = k; p.shl = null; }}><ha-icon icon=${i}></ha-icon>${l}</button>`)}</div>
         ${whoBanner(p)}
       </div>
       <div class="sframe"></div>
-      <span class="stinfo">${t("{w} × {h}, verkleind tot {n}%", { w: p._pvSize?.w || p.clientWidth, h: p._pvSize?.h || p.clientHeight, n: Math.round((p._pvScale || 1) * 100) })}${!p.pvLive && dynOrdered(p, key) ? " · " + t("in je eigen volgorde; Voorbeeld toont de dynamische") : ""}</span>
+      <span class="stinfo">${t("{w} × {h}, verkleind tot {n}%", { w: p._pvSize?.w || p.clientWidth, h: p._pvSize?.h || p.clientHeight, n: Math.round((p._pvScale || 1) * 100) })}${!p.pvLive && dynOrdered(p, key) ? " · " + t("in de volgorde van nu") : ""}</span>
       ${p.bgChip ? html`<button class="stbg" style=${`left:${p.bgChip.x}px;top:${p.bgChip.y}px`} @pointerenter=${() => { p._chipIn = true; }} @pointerleave=${() => { p._chipIn = false; p.shl = null; p.bgChip = false; }}
         @click=${() => { p._chipIn = false; p.shl = null; p.bgChip = false; pageGrp(p, "bg"); }}><ha-icon icon="mdi:image-edit-outline"></ha-icon>${t("Achtergrond")}</button>` : nothing}
       ${p.shl ? html`<div class=${p.shl.zone ? "shl zone" : "shl"} style=${`left:${p.shl.x}px;top:${p.shl.y}px;width:${p.shl.w}px;height:${p.shl.h}px`}><i>${p.shl.label}</i></div>` : nothing}
     </div>
+    ${phSheet(p) ? html`<div class="shsc" @click=${() => closeSheet(p)}></div>` : nothing}
     <div class="spanel" @pointerover=${e => hover(p, e)} @pointerleave=${() => { p.shl = null; }}>${renderSettings(p)}</div>
   </div>`;
 }
@@ -123,8 +132,10 @@ function hover(p, e) {
 /** where a tap on this spot of the preview goes in the settings: null for the cards and tools (they work as on the page) */
 function zoneOf(p, e) {
   const path = e.composedPath(), has = c => path.some(x => x.classList?.contains(c)), el = c => path.find(x => x.classList?.contains(c));
+  if (p.sadd && !p.sadd.editing) return null;   // adding a card: a stray tap on the page must not throw it away
   if (["ecard", "etools", "overlay", "ipick", "pills", "strip", "ebar", "popup"].some(has) || has("bottom") || has("bnav")) return null;
   if (has("nav")) return { el: el("nav"), label: t("Bovenbalk") + " → " + t("Weergave"), go: () => jumpTo(p, "look", t("Bovenbalk")) };
+  if (has("wdg") || has("wx")) return { el: el("wdg") || el("wx"), label: t("Widget"), go: () => pageGrp(p, "widget") };
   if (has("title")) return { el: el("title"), label: t("Kop en titel") + " → " + t("Pagina-instellingen"), go: () => pageGrp(p, "head") };
   return { el: null, label: t("Pagina-instellingen"), go: () => pageGrp(p, null) };
 }
@@ -164,15 +175,21 @@ export function syncPreview(p) {
   if (!pv) {
     pv = p._pv = document.createElement(TAG); pv.preview = p;
     for (const m of ["saveUser", "savePage", "saveCardSettings", "saveGlobal", "openPopup", "openCardForm", "pickIcon", "showToast"]) pv[m] = (...a) => p[m](...a);
+    pv.savePage = (...a) => savePageFrom(p, ...a);
+    { const { setHidden, removeAdded } = pv;   // a card that goes while its settings are open takes them along
+      pv.setHidden = (page, k, on) => { if (on) leaveCard(p, page, k); return setHidden.call(pv, page, k, on); };
+      pv.removeAdded = (page, k) => { leaveCard(p, page, k); return removeAdded.call(pv, page, k); }; }
     pv.go = pv.goPath = pv.nav = () => {};
     pv.addEventListener("click", e => pick(p, e), true);
     pv.addEventListener("pointermove", e => zoneHover(p, e));
     pv.addEventListener("pointerleave", () => setTimeout(() => { if (!p._chipIn && (p.shl?.zone || p.bgChip)) { p.shl = null; p.bgChip = false; } }, 60));
-    // popups and the icon picker belong to this panel but show inside the preview (scaled with it, only the page behind
-    // them blurred); on a phone the preview is behind the settings sheet, so there they stay on this panel
-    for (const k of ["popup", "iconPick"]) Object.defineProperty(pv, k, { configurable: true, get: () => innerWidth > 900 ? p[k] : null, set: v => { p[k] = v; } });
+    // popups belong to this panel but show inside the preview (scaled with it, only the page behind them blurred). The ones
+    // that need the room, and the icon picker, stay on this panel, over everything; on a phone, where the preview is behind
+    // the settings sheet, they all do
+    Object.defineProperty(pv, "popup", { configurable: true, get: () => innerWidth > 900 && !fullPop(p.popup) ? p.popup : null, set: v => { p.popup = v; } });
+    Object.defineProperty(pv, "iconPick", { configurable: true, get: () => null, set: v => { p.iconPick = v; } });
   }
-  { const k = [p.stab, p._svPick, p._svTime, p._svWx, p._svShow?.at].join("|"); if (pv._svKey !== k) { pv._svKey = k; pv.requestUpdate(); } }   // the screensaver tab shows the screensaver (saver.js)
+  { const k = [p.stab, p._svPick, landTryKey(p), festTryKey(p), widgetKey(p)].join("|"); if (pv._svKey !== k) { pv._svKey = k; pv.requestUpdate(); } }   // the screensaver tab shows the screensaver (saver.js), and a landscape the time and weather being tried
   if (pv._fwPop !== pv.popup || pv._fwIcon !== pv.iconPick) { const was = pv._fwPop; pv._fwPop = pv.popup; pv._fwIcon = pv.iconPick; pv.requestUpdate("popup", was); }
   // the scale sits on a wrapper: the preview resets its own transform when it switches views (panel.js updated())
   let box = frame.firstElementChild; if (!box) { box = document.createElement("div"); frame.appendChild(box); }
@@ -194,14 +211,36 @@ export function syncPreview(p) {
   if (pv.style.height !== H + "px") pv.style.height = H + "px";
   const key = studioKey(p), room = key === "home" ? null : p.rooms.find(r => r.id === key);
   if (p._pvRouteKey !== key + "|" + (p.route?.prefix || "")) { p._pvRouteKey = key + "|" + (p.route?.prefix || ""); p._pvRoute = { prefix: p.route?.prefix || "", path: room ? "/" + encodeURIComponent(room.slug) : "/" }; }
-  Object.assign(pv, { hass: p.hass, panel: p.panel, narrow: p.narrow, route: p._pvRoute, config: p.draft || p.config, userConfig: p.userConfig, now: p.now,
-    notifications: p.notifications, events: p.events, birthdayEvents: p.birthdayEvents, wx: p.wx, templates: p.templates, edit: !p.pvLive, editKey: key });
+  if (pv.editOrder && (pv.editKey !== key || pv.edit === !!p.pvLive)) pv.editOrder = null;   // another page, or Preview and back: the order of right now again
+  // a card being added stands on the page already: the preview runs on the settings as they would be with it (addpanel.js)
+  const tr = addTrial(p), mark = markOf(p, tr), mk = mark ? [mark.page, mark.key, mark.tag, mark.ghost, mark.sel, p.sadd?.adding?.at, p.pvDev].join("|") : "";
+  if (tr?.config && pv.config !== tr.config && !pv.editDrag) pv.editOrder = null;
+  Object.assign(pv, { hass: p.hass, panel: p.panel, narrow: p.narrow, route: p._pvRoute, config: tr?.config || p.draft || p.config, userConfig: p.userConfig, now: p.now,
+    notifications: p.notifications, events: p.events, cardEvents: p.cardEvents, birthdayEvents: p.birthdayEvents, wx: p.wx, templates: tr?.templates || p.templates, edit: !p.pvLive, editKey: key });
+  pv.classList.toggle("phed", !!p._phEdit);
+  pv._mark = mark; pv.classList.toggle("marked", phone && !!mark);   // on a phone the sheet covers the cards: the title makes room, so the card shows above it
+  if (pv._markKey !== mk) { pv._markKey = mk; pv.requestUpdate(); if (tr || mark?.sel) pv.updateComplete.then(() => { const low = () => phone ? p.renderRoot.querySelector(".studio .spanel")?.getBoundingClientRect().top ?? innerHeight : 0; learnKey(p, pv, tr); showMark(pv, s, low()); setTimeout(() => showMark(pv, s, low()), 600); }); }   // again when the row has settled: a card that just came or went stops a scroll halfway
+}
+/** scroll the preview to the card being added, or the place it goes: the row sideways, the page itself on a phone; s = the preview's scale, low = where the sheet over a phone's page starts */
+function showMark(pv, s, low) {
+  const el = pv.shadowRoot?.querySelector(".ecard.enew,.ecard.eslot"); if (!el) return;
+  const a = el.getBoundingClientRect(), can = (n, ax) => /auto|scroll/.test(getComputedStyle(n)["overflow" + ax]), off = (lo, hi, LO, HI, pad) => hi > HI - pad ? hi - HI + pad : lo < LO + pad ? lo - LO - pad : 0;
+  let x = 0, y = 0;
+  for (let n = el.parentElement; n && !(x && y); n = n.parentElement) {
+    const b = n.getBoundingClientRect(), by = {};
+    if (!x && n.scrollWidth > n.clientWidth + 2 && can(n, "X")) { x = 1; by.left = off(a.left, a.right, b.left, b.right, 40 * s) / s; }
+    if (!y && n.scrollHeight > n.clientHeight + 2 && can(n, "Y")) { y = 1; by.top = low ? a.top - b.top - Math.max(22, (low - b.top - a.height) / 2) : off(a.top, a.bottom, b.top, b.bottom, 110 * s) / s; }   // 110: clear of the bar at the bottom
+    if (Math.abs(by.left || 0) > 2 || Math.abs(by.top || 0) > 2) n.scrollBy({ ...by, behavior: "smooth" });
+  }
 }
 export function dropPreview(p) { if (p._pv) { p._pv.remove(); p._pv = null; } p.shl = null; }
 
 export const studioStyles = `
   :host(.pv){background:#222}
   :host(.pv) .ebar{display:none!important}
+  :host(.pv.phed) :is(.bnav,.banner,.npbar){display:none}   /* editing on a phone: the bar with Cancel and Done is there */
+  :host(.pv.marked) :is(.nav,.title,.etools){display:none}
+  :host(.pv.marked) .strip{padding-top:22px;padding-bottom:70vh}
   .studio{position:absolute;inset:0;z-index:2;display:flex;background:#141518}
   .studio .stage{flex:1;min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px 24px}
   .studio .sttop{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 10px;max-width:100%}
@@ -296,6 +335,16 @@ export const studioStyles = `
   .studio .settings.side .sbar .dconf .dcb button.go:hover{background:var(--hc-ink)}
   .studio .settings.side .sbar .dmenu small{display:block;margin-top:3px;font-size:12px;font-weight:500;color:var(--hc-ink-3);line-height:1.35}
   .studio .settings.side .sbar .dirty,.studio .settings.side .sbar .ok{white-space:nowrap}
+  /* a phone: undo, the changes, Cancel and Done with its arrow on one line; the list of changes gives way first */
+  @media (max-width:600px){
+    .studio .settings.side .sbar{gap:6px}
+    .studio .settings.side .sbar>button,.studio .settings.side .sbar .dsplit>button:not(.dmore){padding:0 12px;letter-spacing:.4px;flex:none}
+    .studio .settings.side .sbar>button.und{padding:0}
+    .studio .settings.side .sbar>button.chgb{flex:0 1 auto;min-width:0;overflow:hidden}
+    .studio .settings.side .sbar .sp{flex:1 0 0}
+    .studio .settings.side .sbar .dsplit{flex:none}
+  }
+  @media (max-width:380px){ .studio .settings.side .sbar{gap:4px} .studio .settings.side .sbar>button,.studio .settings.side .sbar .dsplit>button:not(.dmore){padding:0 10px;font-size:11px;letter-spacing:0} .settings button.chgb .car{display:none} }
   :host(.classic) .studio{background:var(--k-card2)}
   :host(.classic) .studio .settings.side.page{background:color-mix(in srgb,var(--k-card2) 70%,var(--k-card));border-left-color:rgba(var(--k-rgb),.08)}
   :host(.classic) .studio .stpbtn{background:var(--k-card);color:var(--k-ink);box-shadow:var(--k-sh)}
@@ -327,5 +376,19 @@ export const studioStyles = `
     .studio .spanel{position:absolute;left:0;right:0;bottom:0;width:auto;height:58%;z-index:3}
     .studio .settings.side.page{padding:16px 14px 0;border-left:0;border-radius:22px 22px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.45)}
     .studio .settings.side .phead{display:none}
+    .studio.phed .spanel{height:auto}
+    .studio.phed .settings.side.page{-webkit-mask-image:none;mask-image:none;height:auto;overflow:visible;padding-top:0;border-radius:var(--hc-radius-2xl) var(--hc-radius-2xl) 0 0;box-shadow:var(--hc-shadow-modal)}
+    .studio.phed:not(.sheet) .settings.side .sbody{display:none}
+    .studio.phed .settings.side .sbar{margin-top:0;padding-bottom:calc(6px + var(--sb))}
+    .studio .shsc{position:absolute;inset:0;z-index:4;background:rgba(var(--hc-pane-rgb),.55);backdrop-filter:blur(var(--hc-blur));-webkit-backdrop-filter:blur(var(--hc-blur));animation:fadeIn .26s ease-out both}
+    .studio.sheet .spanel{left:16px;right:16px;top:calc(44px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));bottom:calc(16px + var(--sb));z-index:5;animation:popIn .26s var(--ease) backwards}
+    .studio.sheet .settings.side.page{height:100%;box-sizing:border-box;overflow:hidden;padding-top:18px;border-radius:var(--hc-radius-2xl)}
+    .studio.sheet .settings.side .sbar{padding:12px 0 14px}
+    .studio.sheet .settings.side .scontent{padding:4px 4px 0;border:0;border-radius:0;background:none;box-shadow:none}   /* one surface: the popup itself */
+    :host(.classic) .studio.sheet .settings.side.page{background:var(--k-card)}
+    .studio .settings.side .shx{position:absolute;top:16px;right:16px;z-index:2;width:36px;height:36px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:var(--hc-fill-3);color:var(--hc-ink);cursor:pointer}
+    :host(.classic) .studio .settings.side .shx{background:rgba(var(--k-rgb),.06);color:var(--k-ink)}
+    .studio .settings.side .shx ha-icon{--mdc-icon-size:19px}
+    .studio.sheet .settings.side .shead{padding-right:46px}
   }
 `;

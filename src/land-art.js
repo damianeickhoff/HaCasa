@@ -1,9 +1,9 @@
-// The live landscapes in their second look: an illustration. Flat shapes in a few quiet colours, stacked from far to near,
-// each a little less hazy than the one behind it, instead of land-bake.js's worked-out terrain. Calmer behind cards and text.
-// The sky, the light, the weather and the animals are the same ones (land.js); only what the land is made of differs.
-// A scene gives the same things as a baked one (far, near, trees, water, the ground to walk on), but its layers are painted:
+// What the live landscapes are made of: an illustration. Flat shapes in a few quiet colours, stacked from far to near,
+// each a little less hazy than the one behind it: calm behind cards and text.
+// The sky, the light and the weather come from land.js, the animals from land-life.js.
+// A scene gives its layers (far, near), its trees, the water and the ground to walk on. A layer is painted:
 // { w, h, top, paint(g, m) } draws in the light of the moment m, in the scene's own units.
-import { H, MID, clamp, smooth, lerp, mix, rnd, noise, shoreY, edge, pine, cover, bank, ridge } from "./land-bake.js";
+import { H, MID, clamp, smooth, lerp, mix, rnd, noise, shoreY, edge, pine, cover, bank, ridge } from "./land-kit.js";
 import { css, ell } from "./land-life.js";
 
 const SNOW = [238, 242, 250], mul = (a, k) => a.map(v => v * k);
@@ -46,15 +46,19 @@ function mountain(g, m, [x, y, w, foot, dep, seed], rock, line) {
 
 /** a big pine close by, in two halves: the side of the light and the other. Its own little canvas, its foot at 0,0 */
 function bigPine(s, t) {
-  const W = t * .62; return { W, t, w: Math.round(W * s), h: Math.round(t * s), local: true, paint(g, m) {
-    const lit = m.L.d[0] >= 0 ? 1 : -1, sn = white(m), tiers = [[.08, .36, 1], [.25, .36, .84], [.43, .33, .66], [.62, .35, .45]], w = W * .46;   // literal: drawn scene
+  const W = t * .62; return { W, t, w: Math.round(W * s), h: Math.round(t * s), local: true, paint: (g, m) => drawPine(g, m, t) };
+}
+/** that pine, its foot at 0,0 and t high: the decorated trees of Christmas are the same ones (fest-land.js) */
+export function drawPine(g, m, t) {
+    const W = t * .62, lit = m.L.d[0] >= 0 ? 1 : -1, sn = white(m), tiers = [[.08, .36, 1], [.25, .36, .84], [.43, .33, .66], [.62, .35, .45]], w = W * .46;   // literal: drawn scene
     g.fillStyle = css(ink(m, [94, 74, 60], 0, .2)); g.fillRect(-t * .02, -t * .12, t * .04, t * .13);
     for (const [b, h, q] of tiers) for (const d of [-1, 1]) {
       const on = d === lit, c = ink(m, mul([62, 94, 82], 1 + b * .3), .02, on ? .5 : .28, d * .5), top = -t * Math.min(.995, b + h), y = -t * b; g.fillStyle = css(on ? c : mul(c, .82)); g.beginPath(); g.moveTo(0, top); g.lineTo(d * w * q, y); g.quadraticCurveTo(d * w * q * .5, y + t * .022, 0, y + t * .012); g.fill();
       if (sn > .1) { g.fillStyle = css(ink(m, mul(SNOW, on ? 1 : .86), .02, .5, d * .4)); g.globalAlpha = Math.min(1, sn * 1.5); g.beginPath(); g.moveTo(0, top); g.lineTo(d * w * q * .72, lerp(top, y, .72)); g.lineTo(d * w * q * .42, lerp(top, y, .6)); g.lineTo(d * w * q * .26, lerp(top, y, .78)); g.lineTo(0, lerp(top, y, .58)); g.fill(); g.globalAlpha = 1; }
     }
-  } };
 }
+/** a small one far away, as they stand in the rows of trees. Its foot at x,y, t high */
+export function farPine(g, m, x, y, t, dep) { g.fillStyle = css(ink(m, mix(PINE, SNOW, white(m) * .7), dep)); g.beginPath(); pine(g, x, y, t); g.fill(); }
 const GRASS = [[158, 162, 138], [132, 164, 112], [122, 154, 102], [176, 152, 100]], PINE = [66, 100, 88], LEAF = [[130, 124, 110], [130, 168, 104], [112, 150, 96], [206, 142, 82]], ROCK = [124, 136, 158];
 /** tufts and some flowers, sparse */
 function tufts(g, m, vw, f, n, seed) {
@@ -94,7 +98,7 @@ function skyline(g, m, list, base, { seed, dep, col, win }) {
   }
 }
 
-/** the scenes: (vw, s, season) => steps that fill out, like BAKE */
+/** the scenes: (vw, s, season) => steps that fill out, one at a time so a slow tablet stays responsive */
 export const ART = {
   mountains: (vw, s, season) => {
     const x0 = MID - vw / 2, x1 = MID + vw / 2, line = [600, 455, 392, 425][season];

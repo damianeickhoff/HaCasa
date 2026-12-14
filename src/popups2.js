@@ -8,8 +8,9 @@ import { domain, num, isOn, unavailable, relTime, sinceText, icon } from "./util
 import { name, deviceName } from "./model.js";
 import { label, mediaView, canPower, condText, condIcon, condSvg, ico, cardCfg, lightCaps, dot } from "./cards.js";
 import { liveTick } from "./cards2.js";
-import { energyFlow } from "./cards2.js";
+import { energyFlow, enCfg } from "./cards2.js";
 import { calendarBody, whenText } from "./calendar.js";
+import { agendaEvents } from "./agenda-card.js";
 import { outsideSources, warnBlock, pollenToday, kleenexPollen, uvAqi, POLLEN_WORD, UV_WORD, AQI_WORD } from "./weather-info.js";
 import { sky, wxIcon, feelsLike, precipUnit, precipText, nightAt, nightCond, condNow } from "./sky.js";
 
@@ -85,24 +86,24 @@ export function weatherPopup(p, pop, ui) {
     sun ? { v: hm(sun.attributes.next_setting), u: "", n: t("Zonsondergang") } : null,
     a.visibility != null ? { v: a.visibility, u: a.visibility_unit || "km", n: t("Zicht") } : null,
   ].filter(Boolean).slice(0, 9);
-  const head = html`<div class="wxhd"><div><b>${Math.round(num(a.temperature) ?? 0)}°${dot()}${condText(condNow(p, w))}</b><span>${[feels != null ? t("Voelt als {v}", { v: Math.round(feels) + "°" }) : null, rainLine(rain) || null].filter(Boolean).map((x, i) => html`${i ? dot() : nothing}${x}`)}${pop.loading && !feels ? t("Laden…") : nothing}</span></div></div>`;
+  const head = html`<div class="wxhd"><div class="wt"><strong>${Math.round(num(a.temperature) ?? 0)}<sup>°</sup></strong><div><b>${condText(condNow(p, w))}</b>${feels != null ? html`<span>${t("Voelt als {v}", { v: Math.round(feels) + "°" })}</span>` : nothing}</div></div>${rainLine(rain) ? html`<p>${rainLine(rain)}</p>` : pop.loading ? html`<p>${t("Laden…")}</p>` : nothing}</div>`;
+  const chance = list => list.some(f => f.precipitation_probability != null), wet = f => prob(f) ? html`<em class=${parseFloat(prob(f)) ? "" : "no"}>${prob(f)}</em>` : html`<em></em>`;
   // opened from the warning line: scroll to that part once and let it light up
   if (pop.focus && !SCROLLED.has(pop)) { SCROLLED.add(pop); setTimeout(() => { const el = p.renderRoot.querySelector(`.popup [data-sec="${pop.focus}"]`); if (!el) return; el.scrollIntoView({ block: "center", behavior: "smooth" }); el.classList.add("secflash"); setTimeout(() => el.classList.remove("secflash"), 1600); }, 350); }
   return ui.wrap(t("Weer"), html`${pop.form ? nothing : html`<div class="skybg">${sky(p, w.state, "popup")}</div>`}${head}`, "", html`
     ${warnBlock(p, src)}
-    ${rain?.pts.some(v => isWet(v, rain)) ? html`<div class="prow" style="margin-top:4px"><span>${rain.minute ? t("Komende 2 uur") : t("Komende uren")}</span><b>${rain.unit}/h</b></div>
+    ${rain?.pts.some(v => isWet(v, rain)) ? html`<div class="prow"><span>${rain.minute ? t("Komende 2 uur") : t("Komende uren")}</span><b>${rain.unit}/h</b></div>
       <div class="rain">${rain.pts.map((v, i) => { const at = hm(Date.now() + (i + .5) * rain.minutes / rain.pts.length * 60000); return html`<i class=${pop.rainSel === i ? "sel" : ""} style=${`height:${Math.max(4, v / rmax * 100)}%`} data-tip=${`${at} · ${fmt(v, rain.unit === "in" ? 2 : 1)} ${rain.unit}/h`} @click=${() => p.openPopup({ ...pop, rainSel: pop.rainSel === i ? undefined : i })}></i>`; })}</div>
       <div class="bars-x">${[0, .25, .5, .75, 1].map(f => html`<span>${f ? hm(Date.now() + f * rain.minutes * 60000) : t("nu")}</span>`)}</div>` : nothing}
-    ${hourly.length ? html`<div class="prow"><span>${t("Per uur")}</span><b>${hourly.some(f => f.precipitation_probability != null) ? t("kans op neerslag") : ""}</b></div>
-      <div class="fc hours h8">${hourly.map((f, i) => html`<div class=${i === 0 ? "now" : ""}>${new Date(f.datetime).toLocaleTimeString(locale(), timeOpts({ hour: "2-digit" }))}${wxi(nightCond(f.condition, nightAt(p.hass, f.datetime, f.is_daytime)))}<b>${Math.round(f.temperature)}°</b>${prob(f) ? html`<em>${prob(f)}</em>` : nothing}</div>`)}</div>` : nothing}
-    ${dfc.length ? html`<div class="prow"><span>${t("Deze week")}</span><b>${Math.round(lo)}° … ${Math.round(hi)}°</b></div>
+    ${hourly.length ? html`<div class="prow"><span>${t("Per uur")}</span><b>${chance(hourly) ? t("kans op neerslag") : ""}</b></div>
+      <div class="fc hours h8">${hourly.map((f, i) => html`<div class=${i === 0 ? "now" : ""}>${i === 0 ? t("Nu") : new Date(f.datetime).toLocaleTimeString(locale(), timeOpts({ hour: "2-digit" }))}${wxi(nightCond(f.condition, nightAt(p.hass, f.datetime, f.is_daytime)))}<b>${Math.round(f.temperature)}°</b>${wet(f)}</div>`)}</div>` : nothing}
+    ${dfc.length ? html`<div class="prow"><span>${t("Deze week")}</span><b>${chance(dfc) ? t("kans op neerslag") : `${Math.round(lo)}° … ${Math.round(hi)}°`}</b></div>
       <div class="wk">${dfc.map(f => { const d = new Date(f.datetime), isT = d.toDateString() === todayKey, l = num(f.templow), h = num(f.temperature);
-        return html`<div class=${classMap({ wd: true, today: isT })}><span>${isT ? t("Vandaag") : d.toLocaleDateString(locale(), { weekday: "short" }).replace(".", "")}</span>${wxIcon(f.condition, 22)}<span class="lo">${l != null ? Math.round(l) + "°" : ""}</span><div class="range"><i style=${`left:${((l ?? h) - lo) / span * 100}%;width:${Math.max(4, ((h ?? l) - (l ?? h)) / span * 100)}%`}></i></div><span class="hi">${h != null ? Math.round(h) + "°" : ""}</span><em>${prob(f)}</em></div>`; })}</div>` : nothing}
+        return html`<div class=${classMap({ wd: true, today: isT })}><span>${isT ? t("Vandaag") : d.toLocaleDateString(locale(), { weekday: "short" }).replace(".", "")}</span>${wxIcon(f.condition, 22)}<span class="lo">${l != null ? Math.round(l) + "°" : ""}</span><div class="range"><i style=${`left:${((l ?? h) - lo) / span * 100}%;width:${Math.max(4, ((h ?? l) - (l ?? h)) / span * 100)}%`}></i></div><span class="hi">${h != null ? Math.round(h) + "°" : ""}</span>${wet(f)}</div>`; })}</div>` : nothing}
     ${!hourly.length && !dfc.length ? html`<div class="sub">${pop.loading ? t("Laden…") : t("Geen verwachting beschikbaar")}</div>` : nothing}
     ${pollen.length ? html`<div class="prow"><span>${t("Pollen")}</span><b>${t("vandaag")} · ${t("morgen")}</b></div>
       <div class="pollen" data-sec="pollen">${pollen.map(x => html`<span>${x.name}</span><b class=${x.today >= 1.5 ? "hot" : ""}>${x.today > 0 ? POLLEN_WORD(x.today) : "–"}</b><em>${x.tomorrow > 0 ? POLLEN_WORD(x.tomorrow) : "–"}</em>`)}</div>` : nothing}
-    ${kpis.length || kpollen.length ? html`<div class=${kpollen.length ? "wkpi kc" : "wkpi"}>${kpis.map(k => html`<div data-sec=${`kpi-${k.k}`}><b>${k.v}<small>${k.u}</small></b><span>${k.n}</span></div>`)}
-      ${kpollen.map((card, index) => html`<div class="pollen-card" data-sec=${index === 0 && !pollen.length ? "pollen" : `pollen-k${index}`}>
+    ${kpollen.length ? html`<div class="wkpi kc">${kpollen.map((card, index) => html`<div class="pollen-card" data-sec=${index === 0 && !pollen.length ? "pollen" : `pollen-k${index}`}>
         <div class="pollen-summary"><b class=${card.today >= 1.5 ? "hot" : ""}>${POLLEN_WORD(card.today)}</b><span class="pollen-title">${t("Pollen")} · ${card.name}</span>
           <p class="pollen-forecast">${t("morgen")}: <em class=${card.tomorrow >= 1.5 ? "hot" : ""}>${POLLEN_WORD(card.tomorrow)}</em></p>
         </div>
@@ -110,13 +111,13 @@ export function weatherPopup(p, pop, ui) {
           <small class="pollen-days">${t("vandaag")} · ${t("morgen")}</small>
           ${card.details.map(detail => html`<p class="pollen-detail"><strong title=${detail.name}>${detail.name}</strong><small aria-label=${`${detail.name}: ${t("vandaag")} ${POLLEN_WORD(detail.today)}, ${t("morgen")} ${POLLEN_WORD(detail.tomorrow)}`}><em class=${detail.today >= 1.5 ? "hot" : ""}>${POLLEN_WORD(detail.today)}</em> · <em class=${detail.tomorrow >= 1.5 ? "hot" : ""}>${POLLEN_WORD(detail.tomorrow)}</em></small></p>`)}
         </div>` : nothing}
-      </div>`)}
-    </div>` : nothing}`, "wxsky");
+      </div>`)}</div>` : nothing}
+    ${kpis.length ? html`<div class=${`wkpi n${kpis.length}`}>${kpis.map(k => html`<div data-sec=${`kpi-${k.k}`}><b>${k.v}<small>${k.u}</small></b><span>${k.n}</span></div>`)}</div>` : nothing}`, "wxsky");
 }
 
 /* =========================================================== energy =========================================================== */
 export function energyPopup(p, pop, ui) {
-  const hass = p.hass, en = p.home.energy, cfg = p.config.home?.energy || {}, price = num(cfg.price), f = energyFlow(p);
+  const hass = p.hass, en = p.home.energy, cfg = enCfg(p), price = num(cfg.price), f = energyFlow(p);
   if ((en.today || cfg.solarToday) && pop.hourly === undefined) p.loadHourly(pop);
   const r = (s, u) => s ? `${fmt(num(s.state))} ${u}` : "–", today = num(en.today?.state), solarToday = num(hass.states[cfg.solarToday]?.state);
   const node = (v, lbl, cls = "") => html`<div class=${`node ${cls}`}><b>${v != null ? `${fmt(Math.abs(v), 0)} W` : "–"}</b><small>${lbl}</small></div>`;
@@ -191,7 +192,7 @@ export function mediaPopup(p, pop, ui) {
 
 /* =========================================================== agenda =========================================================== */
 export function agendaPopup(p, pop, ui) {
-  const evs = p.events || [], now = new Date(), next = evs.find(ev => ev.end > now), week = evs.filter(ev => ev.end > now && ev.start < new Date(now.getTime() + 7 * 86400000));
+  const evs = agendaEvents(p, pop.key), now = new Date(), next = evs.find(ev => ev.end > now), week = evs.filter(ev => ev.end > now && ev.start < new Date(now.getTime() + 7 * 86400000));
   return ui.wrap(t("Agenda"), next ? next.summary : t("Niets gepland"), next ? `${whenText(next)} · ${tn(week.length, "{n} afspraak deze week", "{n} afspraken deze week")}` : t("Komende week"), calendarBody(p, pop), "wide cal");
 }
 
@@ -213,51 +214,60 @@ export const popup2Styles = `
   .popup li.on .st .sw{background:rgba(var(--hc-shade-rgb),.25);border-color:transparent}
   .popup li.on .st .sw.on{background:var(--hc-ink);color:var(--hc-ink-inverse)}
   /* weather: rain bars, eight hours, a day per row with its temperature range, small tiles */
-  .popup .rain{display:flex;align-items:flex-end;gap:2px;height:44px;margin-top:10px;padding:0 1px}
-  .popup .rain i{flex:1;border-radius:2px 2px 0 0;background:var(--hc-open);opacity:.85}
-  .popup .wxhd{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:14px}
-  .popup .wxhd b{display:block;font-size:36px;font-weight:700;letter-spacing:-.8px;line-height:1.1}
-  .popup .wxhd{letter-spacing:0}
-  .popup .wxhd b .dt{margin:0 10px;vertical-align:6px;width:5px;height:5px}
-  .popup .wxhd span{display:block;font-size:14px;font-weight:500;letter-spacing:0;line-height:1.5;color:var(--fg-2);margin-top:8px}
-  .popup .wxhd span .dt{margin:0 8px;vertical-align:3px}
-  .popup .wxhd>.wxe{font-size:56px;line-height:1;flex:none}
-  .popup .wxe{font-style:normal;display:inline-block}
-  .popup .fc div .wxe{display:block;font-size:22px;line-height:1;margin:6px auto}
-  .popup .wd .wxe{font-size:18px;line-height:1;text-align:center}
+  .popup .rain{display:flex;align-items:flex-end;gap:4px;height:64px;padding:0 1px}
+  .popup .rain i{flex:1;border-radius:3px 3px 0 0;background:var(--hc-open);opacity:.85}
+  .popup .wxhd{position:relative;letter-spacing:0;font-weight:500}
+  .popup .wt{display:flex;align-items:flex-end;gap:16px;min-width:0}
+  .popup .wt strong{flex:none;font-size:78px;font-weight:600;letter-spacing:-4px;line-height:.8;white-space:nowrap}
+  .popup .wt strong sup{font-size:30px;letter-spacing:0;vertical-align:top;line-height:1;font-weight:500;opacity:.8;margin-left:2px}
+  .popup .wt>div{min-width:0}
+  .popup .wt b{display:block;font-size:23px;font-weight:700;letter-spacing:-.3px;line-height:1.1;overflow-wrap:break-word}
+  .popup .wt span{display:block;margin-top:4px;font-size:14px;line-height:1.2;color:var(--fg-2)}
+  .popup .wxhd p{margin:12px 0 0;font-size:15px;font-weight:600;line-height:1.3}
+  .popup.wxsky>.big{margin:16px 0 26px}
+  .popup.wxsky{width:min(570px,calc(100vw - 32px))}
+  .popup.wxsky>.big+.sub{margin:0}
+  .popup.wxsky>.sub~.sub{margin:20px 0 0}
+  .popup.wxsky .prow{margin:26px 0 10px;font-size:15px}
+  .popup.wxsky>.big+.sub+.prow{margin-top:0!important}
+  .popup.wxsky .prow>span{font-weight:700}
+  .popup.wxsky .prow>b{font-size:13px;font-weight:500;color:var(--fg-3)}
   .popup .fc.hours.h8 div em{color:color-mix(in srgb, var(--hc-open) 77%, white);opacity:1}
-  .popup .rain{overflow:visible;margin-top:34px}
   .popup .rain i{cursor:pointer;position:relative}
   .popup .rain i:hover,.popup .rain i.sel{background:var(--hc-ink)}
   .popup .rain i::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%) translateY(4px);padding:5px 9px;border-radius:var(--hc-radius-sm);background:var(--hc-ink);color:var(--hc-ink-inverse);font-size:11px;font-weight:700;letter-spacing:0;white-space:nowrap;box-shadow:0 4px 14px rgba(var(--hc-shadow-rgb),calc(.35 * var(--hc-shadow-k)));opacity:0;pointer-events:none;transition:opacity .12s,transform .12s;z-index:2}
   .popup .rain i::before{content:"";position:absolute;left:50%;bottom:calc(100% + 3px);transform:translateX(-50%);border:5px solid transparent;border-top-color:var(--hc-ink);border-bottom:0;opacity:0;pointer-events:none;transition:opacity .12s;z-index:2}
   .popup .rain i:hover::after,.popup .rain i.sel::after,.popup .rain i:hover::before,.popup .rain i.sel::before{opacity:1;transform:translateX(-50%)}
-  .popup .rain i:first-child::after{left:0;transform:none}
-  .popup .rain i:last-child::after{left:auto;right:0;transform:none}
+  .popup .rain i:nth-child(-n+5)::after{left:0;transform:none}   /* near an end the label stays inside the popup */
+  .popup .rain i:nth-last-child(-n+5)::after{left:auto;right:0;transform:none}
   .popup .seek{position:relative;overflow:visible}
   .popup .seek i{position:relative}
   .popup .seek i::after{content:"";position:absolute;right:-6px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:var(--hc-ink);box-shadow:0 1px 4px rgba(var(--hc-shadow-rgb),calc(.4 * var(--hc-shadow-k)))}
   .popup .modes.icons button{padding:11px 0}
   .popup .modes.icons button ha-icon{--mdc-icon-size:22px;display:block;margin:0 auto}
   .popup.lights{max-width:min(760px,calc(100vw - 32px));width:min(760px,calc(100vw - 32px))}
-  .popup .fc.hours.h8{grid-template-columns:repeat(8,1fr);margin-top:8px}
-  .popup .fc.hours.h8 div{padding:8px 0}
-  .popup .fc.hours.h8 div.now{background:var(--hc-fill-6)}
+  .popup .fc.hours.h8{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0;margin:0;padding:6px 4px;border-radius:var(--r-sm);background:var(--hc-fill-1);overflow:visible}
+  .popup .fc.hours.h8>div{padding:8px 0;border:0;background:none;font-weight:500;color:var(--fg-2)}
+  .popup .fc.hours.h8>div.now{font-weight:700;color:var(--hc-ink)}
+  .popup .fc.hours.h8>div b{color:var(--hc-ink)}
   .popup .fc div img.ico{width:24px;height:24px;display:block;margin:5px auto}
-  .popup .wk{display:flex;flex-direction:column;gap:3px;margin-top:8px}
-  .popup .wd{display:grid;grid-template-columns:62px 24px 36px 1fr 36px 44px;align-items:center;gap:8px;font-size:12px;font-weight:600;padding:6px 10px;border-radius:var(--r-sm);background:var(--hc-fill-1)}
-  .popup .wd.today{background:var(--hc-fill-5)}
+  .popup .wk{display:flex;flex-direction:column}
+  .popup .wd{display:grid;grid-template-columns:62px 24px 36px 1fr 36px 44px;align-items:center;gap:8px;min-height:44px;padding:0 2px;font-size:15px;font-weight:500}
+  .popup .wd+.wd{border-top:1px solid var(--line)}
+  .popup .wd.today>span:first-child{font-weight:700}
   .popup .wd img.ico{width:22px;height:22px}
   .popup .wd .lo,.popup .wd .hi{text-align:right;font-weight:700}
   .popup .wd .lo{color:var(--fg-3)}
   .popup .wd .range{height:5px;border-radius:3px;background:var(--hc-fill-4);position:relative}
   .popup .wd .range i{position:absolute;top:0;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--hc-open),var(--hc-warn))}
-  .popup .wd em{font-style:normal;font-size:10px;color:color-mix(in srgb, var(--hc-open) 77%, white);text-align:right}
-  .popup .wkpi{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:14px}
-  .popup .wkpi div{padding:10px 12px;border-radius:var(--r-sm);background:var(--hc-fill-2);border:1px solid var(--line)}
+  .popup .wd em{font-style:normal;font-size:11px;font-weight:600;color:color-mix(in srgb, var(--hc-open) 77%, white);text-align:right}
+  .popup :is(.fc.hours.h8,.wd) em.no{opacity:.55}
+  .popup .wkpi:not(.kc){--n:4;display:flex;flex-wrap:wrap;justify-content:center;gap:20px 0;margin-top:26px;padding-top:24px;border-top:1px solid var(--line)}   /* the figures: equal columns, a shorter last row in the middle */
+  .popup .wkpi:is(.n3,.n5,.n6,.n9){--n:3}
+  .popup .wkpi:not(.kc)>div{box-sizing:border-box;flex:none;width:calc(100% / var(--n));min-width:0;padding:0 4px;display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:4px;text-align:center;border-radius:var(--hc-radius-sm)}
   .popup .wkpi b{display:block;font-size:18px;font-weight:700;letter-spacing:-.3px;white-space:nowrap}
   .popup .wkpi b small{font-size:11px;font-weight:600;color:var(--fg-3);margin-left:4px;letter-spacing:0}
-  .popup .wkpi span{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--fg-3);font-weight:700}
+  .popup .wkpi:not(.kc) span{font-size:13px;font-weight:500;color:var(--fg-3)}
   /* energy: the flow block and bars with the solar share */
   .popup .flow{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:6px 8px;margin-top:16px;align-items:center}
   .popup .node{border-radius:var(--r-sm);background:var(--hc-fill-2);border:1px solid var(--line);padding:12px 8px;text-align:center;min-width:0}
@@ -287,15 +297,19 @@ export const popup2Styles = `
   .popup li.mrow .st .sw{margin-left:4px}
   .popup.cal{max-width:min(1040px,calc(100vw - 32px));width:min(1040px,calc(100vw - 32px))}
   @media (max-width:900px){
-    .popup .wkpi{grid-template-columns:1fr 1fr}
-    .popup .wd{grid-template-columns:52px 22px 30px 1fr 30px 36px;gap:6px;font-size:11px}
-    .popup .fc.hours.h8{grid-template-columns:repeat(4,1fr)}
-    .popup .fc.hours.h8 div:nth-child(n+5){display:none}
     .popup .flow{grid-template-columns:1fr 1fr 1fr;gap:4px}
     .popup .node b{font-size:15px}
     .popup .mart.sq{width:64px;height:64px}
     .popup.cal,.popup.lights{width:calc(100% - 32px);max-width:none}
-    .popup .wxhd b{font-size:28px}
-    .popup .wxhd>.wxe{font-size:44px}
+  }
+  @media (max-width:600px){
+    .popup .wt{gap:11px}
+    .popup .wt strong{font-size:64px}
+    .popup .wt b{font-size:19px}
+    .popup .wkpi:not(.kc){--n:3}
+    .popup .wkpi:is(.n2,.n4){--n:2}
+    .popup .wkpi b{font-size:17px}
+    .popup .wd{grid-template-columns:52px 22px 30px 1fr 30px 36px;gap:6px;font-size:14px}
+    .popup .fc.hours.h8>div:nth-child(n+5){display:none}
   }
 `;

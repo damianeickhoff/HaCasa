@@ -8,6 +8,7 @@ import { PAGES } from "./pages.js";
 import { CATEGORIES } from "./settings.js";
 import { relTime } from "./util.js";
 import { loadedPersonal, leaves, onto } from "./profiles.js";
+import { jhAccounts } from "./integrations/medialib.js";
 
 const isObj = x => x && typeof x === "object" && !Array.isArray(x);
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -26,21 +27,23 @@ export function diffList(a, b, path = [], out = []) {
 const LABELS = () => ({
   theme: t("Thema"), themeCss: t("Eigen thema"), themeKeep: t("Bewaard thema"), themeMode: t("Kleurmodus"), language: t("Taal"), font: t("Lettertype"), title: t("Titel"), rooms: t("Kamers"),
   pages: t("Pagina's"), cards: t("Kaarten"), home: t("Startpagina"), topbar: t("Bovenbalk"), wxStyle: t("Weerstijl"), wxSky: t("Weerlucht"), timeFormat: t("Tijdnotatie"),
-  modes: t("Modi"), photos: t("Foto's"), music: t("Muziek"), media: t("Media"), perfMode: t("Prestatiemodus"), dyn: t("Dynamisch"),
-  groups: t("Groepen"), graphs: t("Grafieken"), attention: t("Aandacht"), roomImage: t("Standaardachtergrond"), pageBg: t("Standaardachtergrond"), homeImage: t("Foto startpagina"), imageNight: t("Nachtfoto"), nightBy: t("Wisselen bij"), times: t("Per tijdstip"), bgMode: t("Soort achtergrond"), bgBlur: t("Foto vervagen"), noMotion: t("Beweging"),
+  modes: t("Modi"), photos: t("Foto's"), music: t("Muziek"), media: t("Media"), jellyfin: t("Jellyfin-account"), planes: t("Vliegtuigen"), perfMode: t("Prestatiemodus"), dyn: t("Dynamisch"),
+  fest: t("Feestdagen en seizoenen"), groups: t("Groepen"), graphs: t("Grafieken"), attention: t("Aandacht"), roomImage: t("Standaardachtergrond"), pageBg: t("Standaardachtergrond"), homeImage: t("Foto startpagina"), imageNight: t("Nachtfoto"), nightBy: t("Wisselen bij"), times: t("Per tijdstip"), bgMode: t("Soort achtergrond"), bgBlur: t("Foto vervagen"), noMotion: t("Beweging"),
   devices: t("Apparaten"), pills: t("Statuspillen"), more: t("Meer-menu"), pageModes: t("Extra pagina's"), navMode: t("Navigatie"), phoneNav: t("Telefoon"),
-  image: t("Achtergrond"), greeting: t("Begroeting"), lowBattery: t("Batterij bijna leeg"), weather: t("Weer"), situations: t("Situaties"), reflect: t("Reflectie"), cardRows: t("Kaartrijen"),
+  image: t("Achtergrond"), greeting: t("Begroeting"), lowBattery: t("Batterij bijna leeg"), weather: t("Weer"), situations: t("Situaties"), reflect: t("Reflectie"), cardRows: t("Kaartrijen"), sideMargin: t("Zijmarges"),
   templates: t("Templatekaarten"), idleMinutes: t("Schermbeveiliging"), saver: t("Schermbeveiliging"), after: t("Starten na"), wake: t("Wakker worden"), night: t("Nacht"), overlay: t("Over elke modus"), schedule: t("Schema"), hidden: t("Verborgen kaarten"), order: t("Volgorde"), dim: t("Helderheid"),
-  bgPos: t("Uitsnede"), bgMove: t("Bewegende achtergrond"), lines: t("Eigen regels"), add: t("Toegevoegde kaarten"), keep: t("Toegevoegde kaarten"), ticker: t("Meldingenregel"),
+  bgPos: t("Uitsnede"), bgMove: t("Bewegende achtergrond"), wash: t("Overlay"), washColor: t("Kleur van de overlay"), washA: t("Dekking van de overlay"), lines: t("Eigen regels"), add: t("Toegevoegde kaarten"), keep: t("Toegevoegde kaarten"), ticker: t("Meldingenregel"),
+  widgets: t("Widget"), wxMobile: t("Widget op telefoon"), list: t("Op deze pagina"), auto: t("Vanzelf de juiste"), where: t("Vanzelf op"), phone: t("Ook op telefoons"),
+  hideWarn: t("Weerwaarschuwing"), hideUv: t("UV-index"), hideAqi: t("Luchtkwaliteit buiten"),
   energy: t("Energie"), calendars: t("Agenda's"), waste: t("Afval"), quick: t("Snelle acties"), doorbell: t("Deurbel / camera-popup"),
 });
 const words = k => { const s = String(k).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); };
 const label = k => LABELS()[k] || words(k);
-const pageLabel = (p, k) => k === "home" ? t("Startpagina") : PAGES[k]?.label || p.hass?.areas?.[k]?.name || p.rooms?.find(r => r.id === k)?.name || k;
+const pageLabel = (p, k) => k === "home" ? t("Startpagina") : (PAGES[k] && t(PAGES[k].label)) || p.hass?.areas?.[k]?.name || p.rooms?.find(r => r.id === k)?.name || k;
 const entName = (p, id) => p.hass?.states?.[id]?.attributes?.friendly_name || id;
 
 /** where a setting lives in Settings: its section (tab), the group in it (to open and flash) and, for a page, the page */
-const LOOK = { theme: "Uiterlijk", themeCss: "Uiterlijk", themeKeep: "Uiterlijk", themeMode: "Uiterlijk", font: "Uiterlijk", wxStyle: "Uiterlijk", wxSky: "Uiterlijk", reflect: "Uiterlijk", perfMode: "Uiterlijk", noMotion: "Uiterlijk", pageWeather: "Uiterlijk", cardRows: "Uiterlijk", title: "Uiterlijk",
+const LOOK = { theme: "Uiterlijk", themeCss: "Uiterlijk", themeKeep: "Uiterlijk", themeMode: "Uiterlijk", font: "Uiterlijk", reflect: "Uiterlijk", perfMode: "Uiterlijk", noMotion: "Uiterlijk", pageWeather: "Uiterlijk", cardRows: "Uiterlijk", sideMargin: "Uiterlijk", title: "Uiterlijk",
   language: "Taal en tijd", timeFormat: "Taal en tijd", topbar: "Bovenbalk", navMode: "Bovenbalk", navExpand: "Bovenbalk", maxRooms: "Bovenbalk", rooms: "Bovenbalk",
   phoneNav: "Op telefoon", bottomTabs: "Op telefoon" };
 const SAVER = { after: "Wanneer", where: "Wanneer", busy: "Wanneer", modes: "Wat er te zien is", how: "Wat er te zien is", mode: "Wat er te zien is", every: "Wat er te zien is", shuffle: "Wat er te zien is", schedule: "Wat er te zien is", overlay: "Over elke modus", wake: "Wakker worden", night: "Nacht" };
@@ -51,6 +54,7 @@ function whereOf(path) {
   if (a === "pages") return { tab: "rooms", page: b };
   if (a === "idleMinutes") return { tab: "saver", grp: "Wanneer" };
   if (a === "saver") return { tab: "saver", grp: SAVER[b] };
+  if (a === "fest") return { tab: "fest" };
   if (a in LOOK) return { tab: "look", grp: LOOK[a] };
   if (a === "more") return { tab: "rooms", grp: "Meer-menu" };
   if (a === "pageModes" || a === "media" && b === "off") return { tab: "rooms", grp: "Extra pagina's" };
@@ -62,10 +66,12 @@ function whereOf(path) {
   if (a === "modes") return { tab: "dev", grp: "Modi" };
   if (a === "noPresets" || a === "defaults") return { tab: "dev", grp: "Kaartstandaarden" };
   if (a === "mediaIdleImage") return { tab: "dev", grp: "Mediakaarten" };
+  if (a === "jellyfin") return { tab: "rooms", grp: "Jellyfin-account" };
   if (a === "media") return { tab: "conn", grp: "Mediatheek" };
   if (a === "music") return { tab: "conn", grp: "Muziek" };
   if (a === "photos") return { tab: "conn", grp: "Foto's" };
   if (a === "cards") return { tab: "cards", grp: "Gewijzigde kaarten" };
+  if (a === "wxStyle" || a === "wxSky") return { tab: "cards", grp: "Kaarten van het paneel" };
   if (a === "templates") return { tab: "cards", grp: "Templatekaarten" };
   if (a === "groups" || a === "graphs") return { tab: "cards" };
   return { tab: "look" };
@@ -83,6 +89,7 @@ function shown(p, v) {
   if (typeof v === "number") return v.toLocaleString(locale());
   const short = s => s.length > 34 ? s.slice(0, 32) + "…" : s;
   if (typeof v === "string" && /^\s*\/\*\s*HaCasa theme/i.test(v)) return short(v.match(/^\s*name:\s*(.+?)\s*$/im)?.[1] || t("Mijn thema"));   // a theme file: its name
+  const acc = typeof v === "string" && jhAccounts(p).find(a => a.id === v); if (acc) return short(acc.name);
   if (typeof v === "string") { if (p.hass?.states?.[v]) return short(entName(p, v)); if (v.startsWith("hacasa:")) return short(v.slice(7)); return short(v.startsWith("media-source://") || v.startsWith("/") ? decodeURIComponent(v.split("/").pop()) : v); }
   if (Array.isArray(v)) { if (!v.length) return t("leeg"); const s = v.every(x => typeof x === "string") ? v.map(x => p.hass?.states?.[x] ? entName(p, x) : x).join(", ") : ""; return s && s.length <= 34 ? s : t("{n} items", { n: v.length }); }
   return t("{n} instellingen", { n: Object.keys(v).length });
@@ -100,7 +107,7 @@ function grouped(p, list) {
   for (const c of list) {
     const w = whereOf(c.path), cat = cats.find(x => x.id === w.tab) || cats[0];
     const id = w.page ? "page:" + w.page : w.tab + "|" + (w.grp || "");
-    if (!out.has(id)) out.set(id, { id, order: cats.indexOf(cat) + (w.page ? .5 : 0), icon: w.page ? "mdi:file-document-outline" : cat.icon,
+    if (!out.has(id)) out.set(id, { id, order: (cat.in ? cats.findIndex(x => x.id === cat.in) + .5 : cats.indexOf(cat)) + (w.page ? .5 : 0), icon: w.page ? "mdi:file-document-outline" : cat.icon,
       title: w.page ? pageLabel(p, w.page) : cat.label, sub: w.page ? t("Pagina-instellingen") : w.grp ? t(w.grp) : "", w, items: [] });
     out.get(id).items.push(c);
   }
@@ -108,7 +115,8 @@ function grouped(p, list) {
 }
 /** open the place in Settings where a change was made */
 function goTo(p, w) {
-  p.chgOpen = false; p.sq = ""; p.sopen = true;
+  p.chgOpen = false; p.sq = ""; p.sopen = true; p.sadd = null;
+  if (w.tab === "fest") p._festFrom = null;
   if (w.page) { p.spage = { type: "page", key: w.page }; }
   else { p.spage = null; p.stab = w.tab; if (w.grp) p._sflash = t(w.grp); }
   p.requestUpdate();

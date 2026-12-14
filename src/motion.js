@@ -115,6 +115,7 @@ export const motionStyles = `
   .ghost.pop-out .overlay::after{animation:popOut .22s var(--ease) both,fadeOut .2s ease-in both}
   .ghost.pop-out .overlay .popup{animation:popOut .22s var(--ease) both,fadeOut .2s ease-in both}
   .ghost.menu-out{z-index:51}
+  .ghost.menu-out .pscrim{animation:fadeOut .18s ease-out both}
   .ghost.menu-out .pmenu{animation:menuOut .15s var(--ease) both,fadeOut .15s ease-out both}
   @media (max-width:900px){ .ghost.menu-out .pmenu{animation:popOut .18s var(--ease) both,fadeOut .18s ease-out both} }
 

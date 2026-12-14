@@ -1,55 +1,65 @@
 // Popup renderers. `pop` is the panel's open popup descriptor {type, ...}; `p` the panel.
 import { airflowControls } from "./climate-airflow.js";
 import { t, locale, timeOpts } from "./i18n.js";
+import { TICKER_KINDS } from "./bell.js";
 import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
-import { icon, isOn, unavailable, num, relTime, shortDate, domain, atHome, labelClick } from "./util.js";
+import { icon, isOn, unavailable, num, relTime, shortDate, domain, atHome, labelClick, localDate } from "./util.js";
 import { name, deviceName } from "./model.js";
 import { mlibHelp } from "./integrations/medialib.js";
 import { muSpeakers, muPlaylists } from "./integrations/musiclib.js";
 import { PAGES, SENSOR_PAGE_SETTINGS, SENSOR_PAGE_DOMAINS, sensorPageDefaultIds, libHidden } from "./pages.js";
-import { bgEditor, bgLookFields, bgMoveField, liveEditor } from "./livephoto.js";
-import { BG_KEYS, pageBg, pageMode, defaultBg, defaultList } from "./pagebg.js";
+import { bgEditor, bgLookFields, bgMoveField, washFields, liveEditor } from "./livephoto.js";
+import { BG_KEYS, pageBg, pageMode, toKind, defaultBg, defaultList } from "./pagebg.js";
 import { isAbstract } from "./abstract.js";
 import { isLand } from "./saver-land.js";
+import { planesPopup } from "./planes-pop.js";
 import { bgTile, photoPicker } from "./photopick.js";
 import { updatePopup } from "./updatepop.js";
 import { leavingPopup, coversPopup, nightDefault } from "./situation.js";
 import { keypad, bars } from "./extras.js";
 import { eventDate, eventWhen, timeline, applianceState } from "./extras2.js";
-import { wasteColor, wasteWhen, condText, condIcon, condSvg, label, camStream, attFilter, ATT_FILTERS, mediaView , lightCaps, batteryOf, groupMembers, groupKind, groupCaps, cardType, anyIco, cardCfg, guardSwitch, groupCard } from "./cards.js";
+import { wasteWhen, condText, condIcon, condSvg, label, camStream, attFilter, ATT_FILTERS, mediaView , lightCaps, batteryOf, groupMembers, groupKind, groupCaps, cardType, anyIco, cardCfg, guardSwitch, groupCard } from "./cards.js";
 import { roomPresets, snapshot, applyPreset, presetMatches, installUpdate, pendingUpdates } from "./features.js";
 import { modeList, toggleMode } from "./extras3.js";
 import { field, text, select, check, condFields } from "./settings.js";
 import { dynPageTab } from "./dyn-settings.js";
+import { widgetTab } from "./widget-settings.js";
 import { pillEditor, pillList, pillMatches } from "./pills.js";
 import { headerSensorFields } from "./header-settings.js";
 import { globalKeyOf, globalCardFields } from "./card-globals.js";
 import { dragRows } from "./drag.js";
+import { isAgenda } from "./agenda-card.js";
 import { defaultsForm, DEFAULT_TYPES } from "./defaults.js";
 import { LANGUAGES } from "./i18n.js";
 import { fetchHistory } from "./extras2.js";
 import { washDataButtons, washDataRows } from "./integrations/washdata.js";
 import { actionCardEditor, addPopup, hiddenPopup, canEdit, isBuiltin, TPL_ASK, groupCandidates, hoursLabel, addKey } from "./edit.js";
-import { templateOf, pressDir, lightState, addedCard, climateCard, climateModeLabel } from "./cards.js";
+import { wasteList } from "./waste.js";
+import { binColor } from "./waste-art.js";
+import { wasteOutItems } from "./waste-card.js";
+import { homeCards, templateOf, pressDir, lightState, addedCard, climateCard, climateModeLabel } from "./cards.js";
 import { GRAPH_HOURS, graphCard } from "./graph.js";
 import { topbarPopup } from "./topbar.js";
 import { iconInput } from "./iconpicker.js";
+import { inSide, placeRow, commitAdd, isLoose, resetCard } from "./addpanel.js";
 import { options, entityIds, numericIds, serviceNames } from "./lists.js";
 import { lightsPopup, weatherPopup, energyPopup, mediaPopup, agendaPopup } from "./popups2.js";
-import { securityPopup, todoPopup, airPopup, evPopup, timersPopup, gardenPopup, panelCardFields, personTravel } from "./cards2.js";
+import { securityPopup, todoPopup, airPopup, evPopup, timersPopup, gardenPopup, panelCardFields, personTravel, evReady, energyReady, gardenReady } from "./cards2.js";
 
 const WHITE_SWATCH = "#fff";   // literal: the "white" swatch of a light is the colour white
 const hueSwatch = h => `background:hsl(${h} 90% 55%)`;   // literal: a hue swatch is that colour
 const COLOR_EXAMPLE = "#ffb46e, #f27a5c, #7fb6ff, #9fcf8a";   // literal: example colours in a placeholder
-const entityOf = pop => pop.type === "cardcfg" ? pop.key : pop.e?.id || pop.s?.entity_id || pop.st?.id || pop.a?.id || (pop.type === "weather" ? CUR?.p?.home?.weather?.entity_id : null) || null;
+export const entityOf = pop => pop.type === "cardcfg" ? pop.key : pop.e?.id || pop.s?.entity_id || pop.st?.id || pop.a?.id || (pop.type === "weather" ? CUR?.p?.home?.weather?.entity_id : null) || null;
 /** the page card a popup belongs to: groups and light scenes by their key, the panel's own cards (agenda, waste, …) by type */
-const PANEL_POPUPS = ["agenda", "attention", "waste", "energy", "weather", "climate", "security", "people", "timers", "ev", "garden", "air"];
+const PANEL_POPUPS = ["agenda", "attention", "waste", "energy", "weather", "climate", "security", "people", "timers", "ev", "garden", "air", "planes"];
 /** the helpers the 3.2 popups (popups2.js, cards2.js) draw with */
 const UI = () => ({ wrap, li, modes, range });
 const cardKeyOf = (p, pop) => {
   if (pop.type === "group" && pop.g) return "group:" + pop.g.id;
   if (pop.type === "presets") return "presets";
+  if (pop.type === "agenda" && pop.key) return pop.key;   // which of the calendar cards it was opened from
+  if (pop.type === "planes") return "planes";   // also opened from the landscape, on a page without the card
   const keys = p.pageCards(p.room?.id || "home").map(c => c.key), id = entityOf(pop);
   return id && keys.includes(id) ? id : PANEL_POPUPS.includes(pop.type) && keys.includes(pop.type) ? pop.type : null;
 };
@@ -61,9 +71,9 @@ const hbtns = (p, pop) => html`<span class="hb">${hasMenu(p, pop) ? html`<button
 function optionsMenu(p, pop) {
   const id = entityOf(pop), ck = cardKeyOf(p, pop), dev = !id ? null : id.startsWith("device:") ? id.slice(7) : p.hass.entities?.[id]?.device_id;
   const pageKey = p.room?.id || "home", card = ck && p.pageCards(pageKey).find(c => c.key === ck), onPage = !!card;
-  const settings = id ? () => p.openPopup({ ...pop, menu: false, form: true }) : () => p.openCardForm(ck);   // panel cards: the card settings by key (a group also edits its members there)
+  const settings = () => p.openCardForm(pop.type === "weather" ? "weather" : id ? pop : ck);   // panel cards: the card settings by key (a group also edits its members there)
   const item = (mdi, lbl, sub, go) => html`<a @click=${ev => { ev.stopPropagation(); go(); }}><ha-icon icon=${mdi}></ha-icon><span>${lbl}${sub ? html`<small>${sub}</small>` : nothing}</span></a>`;
-  return html`<div class="pmenu" @click=${ev => { ev.stopPropagation(); if (ev.target === ev.currentTarget) p.openPopup({ ...pop, menu: false }); }}>
+  return html`<div class="pscrim"></div><div class="pmenu" @click=${ev => { ev.stopPropagation(); if (ev.target === ev.currentTarget) p.openPopup({ ...pop, menu: false }); }}>
     <div class="who">${anyIco(cardCfg(p, id || "").icon || pop.e?.state?.attributes?.icon || pop.g?.icon || "mdi:tune-variant")}<div><b>${id ? label(p, pop.e || { id, state: p.hass.states[id] }) : card?.label || pop.g?.name || ck}</b><small>${p.room?.name || t("Thuis")} · ${id || ck}</small></div></div>
     ${item("mdi:tune", t("Kaart instellen"), id ? t("naam, weergave, gedrag, knoppen") : ck?.startsWith("group:") ? t("naam, onderdelen, voorwaarde") : t("voorwaarde"), settings)}
     ${id ? item("mdi:open-in-new", t("Openen in Home Assistant"), id.startsWith("device:") ? t("apparaatpagina") : id, () => { p.popup = null; id.startsWith("device:") ? p.goPath(`/config/devices/device/${dev}`) : p.moreInfo(id); }) : nothing}
@@ -89,7 +99,6 @@ const wrap = (title, big, sub, body, cls = "") => {
 };
 /** a switch whose device also has a power sensor or an operation-state sensor can be shown as an appliance (bezig / klaar) */
 const applianceCapable = (p, id) => { const dev = p.hass.entities?.[id]?.device_id; return !!dev && Object.values(p.hass.entities).some(e => e.device_id === dev && e.entity_id !== id && (p.hass.states[e.entity_id]?.attributes.device_class === "power" || p.hass.states[e.entity_id]?.attributes.unit_of_measurement === "W" || e.translation_key === "operation_state" || /_operation_state$/.test(e.entity_id))); };
-const TICKER_KINDS = () => ({ home: { update: t("HaCasa-updates"), energy: t("Energie"), waste: t("Afval"), agenda: t("Agenda"), notifications: t("Meldingen"), attention: t("Aandacht"), doors: t("Open deuren"), weather: t("Weer"), modes: t("Modi"), appliances: t("Huishoudapparaten") }, room: { lights: t("Lampen"), doors: t("Open deuren/ramen"), motion: t("Beweging"), media: t("Media"), battery: t("Batterij laag"), appliances: t("Huishoudapparaten") } });
 /** the sensors of a room that can show up in its ticker (#202): doors, windows, motion, batteries and players */
 const tickerSensors = r => { const e = r?.ents; if (!e) return []; const seen = new Set(); return [...e.doors, ...e.windows, ...e.motion, ...e.battery, ...e.media].filter(x => x?.id && !seen.has(x.id) && seen.add(x.id)); };
 /** sensible wizard defaults: what the panel already detected */
@@ -100,7 +109,7 @@ function wizardDefaults(p) {
 }
 /** the draft's state / subtitle / bottom templates for the card form's preview, each rendered once by Home Assistant;
     a field without a template is null (the card's own text), one still rendering or in error is left out (the saved result shows) */
-function previewTemplates(p, id, draft) {
+export function previewTemplates(p, id, draft) {
   if (p._pvTplFor !== id) { p._pvTplFor = id; p._pvTpl = new Map(); }
   const out = {}, conn = p.hass?.connection;
   for (const [field, key] of [["state", "tplState"], ["label", "tplSub"], ["foot", "tplFoot"]]) {
@@ -120,6 +129,8 @@ function previewTemplates(p, id, draft) {
   }
   return out;
 }
+/** the form of a card being added or changed, for the studio's side panel (addpanel.js): without a preview, the page next to it has the card */
+export const addForm = (p, pop) => cardForm(p, pop);
 function cardForm(p, pop) {
   const id = entityOf(pop), cur = (p.config.cards || {})[id] || {}, draft = pop.draft || { ...cur };
   const upd = patch => p.openPopup({ ...pop, draft: { ...draft, ...patch } });
@@ -142,10 +153,15 @@ function cardForm(p, pop) {
   // live preview: the real card, rendered with the draft (cardCfg reads p._preview while it renders; a group or graph card reads the definition draft gd too)
   const pageKey = p.room?.id || "home";
   let preview = null;
+  const editing = !adding && pop.editing, side = !!(adding || editing) && inSide(p), loose = side && isLoose(p, pop);   // editing: what you change is in the draft at once (addpanel.js)
+  if (!side || loose) {
   p._preview = { id, draft, gd, tpl: previewTemplates(p, id, draft) };
+  const home = p.home, gh = draft._g?.home, sts = p.hass.states; if (id === "waste" && gh) p.home = { ...home, waste: wasteList(p.hass, { ...p.config.home, ...gh }) };   // the sensors as chosen here, not saved yet
+  if (id === "energy" && gh?.energy) { const en = gh.energy; p._preview.energy = en; p.home = { ...home, energy: { power: sts[en.power], today: sts[en.today], returned: sts[en.returned], gas: sts[en.gas] } }; }
   // the card on this page, else in any room, else wherever it lives (the home page, or an entity card built on the spot)
-  try { preview = (p.pageCards(pageKey).find(c => c.key === id) || p.rooms.flatMap(r => p.roomCards(r, true)).find(c => c.key === id) || addedCard(p, id, pageKey))?.tpl || null; } catch (e) { preview = null; } finally { p._preview = null; }
+  try { preview = (p.pageCards(pageKey).find(c => c.key === id) || p.rooms.flatMap(r => p.roomCards(r, true)).find(c => c.key === id) || addedCard(p, id, pageKey) || homeCards(p, p.home, true).find(c => c.key === id))?.tpl || null; } catch (e) { preview = null; } finally { p._preview = null; p.home = home; }
   if (adding && gd) { p._preview = { id, draft, gd, tpl: {} }; try { preview = (grp ? groupCard(p, gd) : graphCard(p, gd)) || null; } catch (e) { preview = null; } finally { p._preview = null; } }   // not stored yet, so not on any page
+  }
   const changed = Object.keys(draft).filter(k => draft[k] !== undefined && k !== "noAppliance" && k !== "_g").length;
   const gkey = globalKeyOf(p, id, pop);   // the panel-wide settings only this card uses (weather sources, scenes …)
   const sh = (lbl, cnt) => html`<div class="sh">${lbl}${cnt ? html`<span class="cnt">${cnt}</span>` : nothing}</div>`;
@@ -177,18 +193,23 @@ function cardForm(p, pop) {
   // adding: where the card goes (an entity from another room, or moving it in Home Assistant), and what Add still needs
   const placeGrp = () => {
     const a = adding, home = a.page === "home", where = home ? t("Startpagina") : (p.rooms.find(r => r.id === a.page)?.name || a.page), otherName = a.other ? (p.rooms.find(r => r.id === a.other)?.name || a.other) : null;
-    const set = patch => p.openPopup({ ...pop, adding: { ...a, ...patch } }), canHa = !home && canEdit(p) && !a.same;
+    const set = patch => p.openPopup({ ...pop, adding: { ...a, ...patch } }), canHa = !home && canEdit(p) && !a.same && !builtin && !inst && !!p.hass.entities?.[id];   // only an entity has a room in Home Assistant, and only one with a registry entry (a YAML template sensor can do without)
     if (!canHa && !a.other) return nothing;
-    return html`<div class="grp">${sh(t("Plaatsen"))}
+    return html`<div class="grp">${side ? nothing : sh(t("Plaatsen"))}
       ${canHa ? row(t("Waar"), html`<div class="seg">${[["hacasa", t("Alleen in HaCasa")], ["ha", t("Ruimte in Home Assistant wijzigen")]].map(([v, l]) => html`<button class=${a.place === v ? "on" : ""} @click=${() => set({ place: v })}>${l}</button>`)}</div>`,
         a.place === "ha" ? t("Verplaatst de entiteit naar {room} — ook in andere dashboards, automatiseringen en spraakassistenten.", { room: where }) : otherName ? t("De kaart komt in {room}. In Home Assistant blijft de entiteit in {other}.", { room: where, other: otherName }) : t("De kaart komt in {room}; in Home Assistant verandert niets.", { room: where })) : nothing}
       ${a.other && a.place !== "ha" ? row(t("Verbergen in {room}", { room: otherName }), html`<input type="checkbox" .checked=${!!a.hideOther} @change=${e => set({ hideOther: e.target.checked || undefined })}>`, t("anders staat hij in beide")) : nothing}
     </div>`;
   };
   const needsEnt = inst && !once && /\$entity(?!\w)/.test([tc?.state, tc?.label, tc?.visible, tc?.data, tc?.path].join(" "));
-  const addWhy = !adding ? "" : grp && !(gd.name && gd.members?.length) ? t("Geef de groep een naam en kies de onderdelen") : grf && !gd.entity ? t("Kies een sensor") : needsEnt && !draft.fields?.entity ? t("Kies een entiteit") : "";
+  /** a panel card that would stay away from the page without its sensors */
+  const needsSensor = () => { const g = draft._g?.home, en = g?.energy, has = x => !!p.hass.states[x];
+    return id === "energy" ? !(en ? has(en.power) || has(en.solar) : energyReady(p))
+      : id === "waste" ? !(g ? wasteList(p.hass, { ...p.config.home, ...g }) : p.home.waste).length : id === "ev" ? !evReady(p) && !draft.battery : id === "garden" ? !gardenReady(p) && !draft.zones?.length : false; };
+  const addWhy = !adding ? "" : grp && !(gd.name && gd.members?.length) ? t("Geef de groep een naam en kies de onderdelen") : grf && !gd.entity ? t("Kies een sensor") : needsEnt && !draft.fields?.entity ? t("Kies een entiteit") : needsSensor() ? (id === "garden" ? t("Kies een entiteit") : t("Kies een sensor")) : "";
   const addNow = async () => {
     if (addWhy || p.notLoaded()) return;
+    if (side) return commitAdd(p, { id, draft, gd, adding });
     const a = acts.filter(x => x && x.label && x.service), { _g, ...rest } = draft, cfg = { ...rest, actions: a.length ? a : undefined }, has = Object.values(cfg).some(v => v !== undefined);
     if (_g) await p.saveGlobal(_g);
     if (adding.unhide) { await p.setHidden(adding.page, id, false); if (has) await p.saveCardSettings(id, cfg); }
@@ -196,17 +217,26 @@ function cardForm(p, pop) {
     else await addKey(p, adding.page, id, { cardCfg: has ? cfg : null, haArea: adding.place === "ha" && adding.page !== "home", hideIn: adding.hideOther && adding.place !== "ha" ? adding.other : null, configure: false });
     p.popup = null; p.showToast(t("Kaart toegevoegd"), 2500, "ok");
   };
-  return html`<div class="fwrap">
-    <div class="pv">
+  // the less used ones: in the side panel they sit under "More options"
+  const rShow = builtin || inst ? nothing : row(t("Tonen"), html`<div class="chips">${[["hideName", t("Naam")], ...(dom === "climate" ? [] : [["hideSub", t("Ondertitel")]]), ["hideState", t("Staat in de hoek")]].map(([k, l]) => html`<button class=${!draft[k] ? "on" : ""} @click=${() => upd({ [k]: draft[k] ? undefined : true })}>${l}</button>`)}${battery ? html`<button class=${draft.showBattery ? "on" : ""} @click=${() => upd({ showBattery: draft.showBattery ? undefined : true })}>${t("Batterij")}</button>` : nothing}</div>`);
+  const rShowOn = row(t("Tonen op"), seg("showOn", [{ v: "all", l: t("overal"), icon: "mdi:devices" }, { v: "phone", l: t("telefoon"), icon: "mdi:cellphone" }, { v: "desktop", l: t("tablet en computer"), icon: "mdi:monitor" }], "all"), t("telefoon = de telefoonweergave, tot 900 pixels breed"));
+  const rColor = dom === "light" ? opt("noColor", t("Kleur tonen"), t("kaart kleurt mee met de lamp")) : nothing;
+  const rNight = p.config.situations && p.config.nightDim !== false ? row(t("’s Nachts"), seg("night", [{ v: "show", l: t("tonen"), icon: "mdi:weather-night" }, { v: "hide", l: t("verbergen"), icon: "mdi:eye-off-outline" }], nightDefault(id) ? "show" : "hide"), t("op de startpagina, als die ’s nachts gedimd is")) : nothing;
+  // "More options" folds the less used ones. Changing a card: open when one of them is set, or when there is nothing else
+  const extra = ["hideName", "hideSub", "hideState", "showBattery", "showOn", "night", "noColor", "tap", "hold", "confirm", "measureOnly", "tplState", "tplSub", "tplFoot", "tplVisible", "visEntity"].some(k => draft[k]) || acts.length > 0;
+  const noteOnly = builtin && !gd && !gkey && !["ev", "garden", "todo", "people"].includes(id) && !isAgenda(id), more = pop.more ?? (!!editing && (extra || noteOnly || !!p._cfgMore));
+  if (side) p._addBtn = { ok: !addWhy, go: addNow, why: addWhy, none: !!adding && needsSensor() };   // none: no card to see yet
+  return html`<div class=${side ? "popup pinline sadd" : "fwrap"}>
+    ${side && !loose ? nothing : html`<div class=${loose ? "pv loose" : "pv"}>
       <div class="ey">${t("Voorbeeld")}<span>${t("live")}</span></div>
       <div class="pvc">${preview || html`<div class="sub">${t("Geen voorbeeld voor deze kaart")}</div>`}</div>
       ${hasPress ? html`<div class="tip">${t("Tikken")}: <b>${PRESS[draft.tap || tapDef]}</b> · ${t("Vasthouden")}: <b>${PRESS[draft.hold || holdDef]}</b></div>` : nothing}
-      <div class="prow"><span>${t("Afwijkend van Kaartstandaarden")}</span><b>${changed}</b></div>
-    </div>
+      ${loose ? nothing : html`<div class="prow"><span>${t("Afwijkend van Kaartstandaarden")}</span><b>${changed}</b></div>`}
+    </div>`}
     <div class="form">
-      ${adding && !gd && !inst ? placeGrp() : nothing}
-      <div class="grp">${sh(t("Weergave"))}
-        ${builtin && !gd && !gkey && !["ev", "garden", "todo", "people"].includes(id) ? row(t("Kaart van het paneel"), html`<span class="note">${t("Naam en inhoud volgen de instellingen van het paneel; hieronder kun je de kaart op voorwaarde verbergen.")}</span>`) : nothing}
+      ${adding && !gd && !inst && !side ? placeGrp() : nothing}
+      <div class="grp">${side ? nothing : sh(t("Weergave"))}
+        ${noteOnly ? row(t("Kaart van het paneel"), html`<span class="note">${t("Naam en inhoud volgen de instellingen van het paneel; hieronder kun je de kaart op voorwaarde verbergen.")}</span>`) : nothing}
         ${builtin ? panelCardFields(p, id, draft, upd, row) : nothing}
         ${gkey ? globalCardFields(p, gkey, draft, upd, row) : nothing}
         ${grp ? html`${row(t("Naam"), html`<div class="two"><input type="text" .value=${gd.name || ""} @change=${e => gupd({ name: e.target.value || undefined })}>${iconInput(p, gd.icon, v => gupd({ icon: v }), "mdi:shape-outline")}</div>`)}
@@ -217,17 +247,17 @@ function cardForm(p, pop) {
         ${grf ? html`${row(t("Sensor"), html`<input type="text" list="hcn-numeric" .value=${gd.entity || ""} placeholder="sensor.x" @change=${e => gupd({ entity: e.target.value || undefined })}><datalist id="hcn-numeric">${options(numericIds(p.hass))}</datalist>`)}
           ${row(t("Naam"), html`<input type="text" .value=${gd.name || ""} placeholder=${p.hass.states[gd.entity]?.attributes.friendly_name || ""} @change=${e => gupd({ name: e.target.value || undefined })}>`, t("leeg = naam van de sensor"))}
           ${row(t("Periode"), html`<div class="seg">${GRAPH_HOURS.map(n => html`<button class=${(+gd.hours || 24) === n ? "on" : ""} @click=${() => gupd({ hours: n })}>${hoursLabel(n)}</button>`)}</div>`)}` : nothing}
-        ${!builtin || ["ev", "garden", "todo"].includes(id) ? row(t("Naam"), html`<div class="two">${inp("name", inst ? (tc?.name || "") : st?.attributes.friendly_name || (id.startsWith("device:") ? deviceName(p.hass, id.slice(7)) : ""))}${iconInput(p, draft.icon, v => upd({ icon: v }), inst ? (tc?.icon || "mdi:code-braces") : (st?.attributes.icon || "mdi:lightbulb-outline"))}</div>`, inst ? t("leeg = zoals in de template") : t("leeg = naam en icoon uit Home Assistant")) : nothing}
+        ${!builtin || isAgenda(id) || ["ev", "garden", "todo", "planes"].includes(id) ? row(t("Naam"), html`<div class="two">${inp("name", inst ? (tc?.name || "") : st?.attributes.friendly_name || (id.startsWith("device:") ? deviceName(p.hass, id.slice(7)) : ""))}${iconInput(p, draft.icon, v => upd({ icon: v }), inst ? (tc?.icon || "mdi:code-braces") : (st?.attributes.icon || "mdi:lightbulb-outline"))}</div>`, inst ? t("leeg = zoals in de template") : t("leeg = naam en icoon uit Home Assistant")) : nothing}
         ${inst ? html`${row(t("Entiteit"), html`<input type="text" list="hcn-entities" .value=${draft.fields?.entity || ""} placeholder="sensor.x" @change=${e => upd({ fields: { ...(draft.fields || {}), entity: e.target.value || undefined } })}>`, t("voor $entity in de templates, details (vasthouden) en schakelen"))}
           ${TPL_ASK.filter(([k]) => askList.includes(k)).map(([k, l]) => row(t(l), html`<input type="text" .value=${draft.fields?.[k] || ""} placeholder=${tc?.[k] || ""} @change=${e => upd({ fields: { ...(draft.fields || {}), [k]: e.target.value || undefined } })}>`, once ? t("Jinja, live gerenderd") : t("door de template gevraagd")))}` : nothing}
-        ${dom === "binary_sensor" ? row(t("Soort"), seg("kind", [{ v: "door", l: t("Deur"), icon: "mdi:door" }, { v: "window", l: t("Raam"), icon: "mdi:window-closed-variant" }, { v: "motion", l: t("Beweging"), icon: "mdi:motion-sensor" }, { v: "binary", l: t("Algemeen"), icon: "mdi:checkbox-blank-circle-outline" }], pop.kind || "binary"), t("bepaalt icoon en teksten; zichtbaar na opslaan")) : nothing}
-        ${builtin || inst ? nothing : row(t("Tonen"), html`<div class="chips">${[["hideName", t("Naam")], ...(dom === "climate" ? [] : [["hideSub", t("Ondertitel")]]), ["hideState", t("Staat in de hoek")]].map(([k, l]) => html`<button class=${!draft[k] ? "on" : ""} @click=${() => upd({ [k]: draft[k] ? undefined : true })}>${l}</button>`)}${battery ? html`<button class=${draft.showBattery ? "on" : ""} @click=${() => upd({ showBattery: draft.showBattery ? undefined : true })}>${t("Batterij")}</button>` : nothing}</div>`)}
-        ${row(t("Tonen op"), seg("showOn", [{ v: "all", l: t("overal"), icon: "mdi:devices" }, { v: "phone", l: t("telefoon"), icon: "mdi:cellphone" }, { v: "desktop", l: t("tablet en computer"), icon: "mdi:monitor" }], "all"), t("telefoon = de telefoonweergave, tot 900 pixels breed"))}
+        ${dom === "binary_sensor" ? row(t("Soort"), seg("kind", [{ v: "door", l: t("Deur"), icon: "mdi:door" }, { v: "window", l: t("Raam"), icon: "mdi:window-closed-variant" }, { v: "motion", l: t("Beweging"), icon: "mdi:motion-sensor" }, { v: "binary", l: t("Algemeen"), icon: "mdi:checkbox-blank-circle-outline" }], pop.kind || "binary"), side ? "" : t("bepaalt icoon en teksten; zichtbaar na opslaan")) : nothing}
+        ${side ? nothing : rShow}
+        ${side ? nothing : rShowOn}
         ${bottomOpts ? row(t("Onderaan"), seg("bottom", bottomOpts, bottomDef), dom === "climate" ? t("naast de doeltemperatuur; op telefoons alleen dit") : t("wat de kaart onderaan toont")) : nothing}
         ${(dom === "light" || dom === "binary_sensor") && bottom === "today" ? row(t("Weergave"), seg("todayStyle", [{ v: "", l: t("balkjes per uur") }, { v: "text", l: t("tekst") }], "")) : nothing}
         ${(dom === "light" || gkind === "light") && bottom === "colors" && caps.rgb ? row(t("Kleuren"), html`<input type="text" .value=${(draft.colors || []).join(", ")} placeholder=${COLOR_EXAMPLE} @change=${e => { const l = e.target.value.split(",").map(x => x.trim()).filter(x => /^#[0-9a-f]{6}$/i.test(x)); upd({ colors: l.length ? l : undefined }); }}>`, t("hex-kleuren, gescheiden door komma's")) : nothing}
-        ${dom === "light" ? opt("noColor", t("Kleur tonen"), t("kaart kleurt mee met de lamp")) : nothing}
-        ${p.config.situations && p.config.nightDim !== false ? row(t("’s Nachts"), seg("night", [{ v: "show", l: t("tonen"), icon: "mdi:weather-night" }, { v: "hide", l: t("verbergen"), icon: "mdi:eye-off-outline" }], nightDefault(id) ? "show" : "hide"), t("op de startpagina, als die ’s nachts gedimd is")) : nothing}
+        ${side ? nothing : rColor}
+        ${side ? nothing : rNight}
         ${dom === "cover" && (p.hass.states[id]?.attributes?.supported_features & 4) ? row(t("Bediening"), seg("coverCtl", [{ v: "", l: t("Beide") }, { v: "buttons", l: t("Knoppen") }, { v: "slider", l: t("Schuifregelaar") }], ""), t("knoppen: omhoog, stop en omlaag onderaan; schuifregelaar: de positie aan de rand")) : nothing}
         ${dom === "media_player" ? opt("noArt", t("Albumhoes tonen"), t("als achtergrond tijdens afspelen")) : nothing}
         ${dom === "media_player" ? row(t("Gekoppelde speler"), select(p.hass, "media_player", draft.link, v => upd({ link: v || undefined }), { empty: t("automatisch"), filter: s => s.entity_id !== id }), t("titel en hoes van deze speler, bijv. de Chromecast van dezelfde tv")) : nothing}
@@ -252,10 +282,14 @@ function cardForm(p, pop) {
         ` : nothing}
         ${dom === "camera" ? row(t("Live beeld"), html`<input type="checkbox" .checked=${!!draft.live} @change=${e => upd({ live: e.target.checked || undefined })}>`, t("stream op de kaart i.p.v. een foto elke 10 s")) : nothing}
         ${dom === "switch" ? row(t("Vermogenssensor"), select(p.hass, "sensor", draft.power, v => upd({ power: v || undefined }), { empty: t("automatisch (zelfde apparaat)"), filter: s => s.attributes.unit_of_measurement === "W" }), t("maakt er een stekkerkaart van (watt, verbruik, timer)")) : nothing}
-        ${dom === "switch" && (applianceCapable(p, id) || draft.power) ? row(t("Apparaatfuncties"), html`<input type="checkbox" .checked=${!cur.noAppliance} @change=${e => p.setApplianceMode(id, e.target.checked)}>`, t("bezig / klaar op basis van het vermogen")) : nothing}
-        ${appliance ? row(t("Apparaatfuncties"), html`<input type="checkbox" .checked=${!pop.a.plain} @change=${e => p.setApplianceMode(pop.a.key, e.target.checked)}>`, pop.a.op ? t("bezig / klaar volgens het apparaat zelf") : t("bezig / klaar op basis van het vermogen")) : nothing}
+        ${!adding && dom === "switch" && (applianceCapable(p, id) || draft.power) ? row(t("Apparaatfuncties"), html`<input type="checkbox" .checked=${!cur.noAppliance} @change=${e => p.setApplianceMode(id, e.target.checked)}>`, t("bezig / klaar op basis van het vermogen")) : nothing}
+        ${appliance && !adding ? row(t("Apparaatfuncties"), html`<input type="checkbox" .checked=${!pop.a.plain} @change=${e => p.setApplianceMode(pop.a.key, e.target.checked)}>`, pop.a.op ? t("bezig / klaar volgens het apparaat zelf") : t("bezig / klaar op basis van het vermogen")) : nothing}
         ${appliance && pop.a.power ? row(t("Drempel (W)"), html`<input type="number" .value=${String(draft.threshold ?? 5)} @change=${e => upd({ threshold: e.target.value === "" || +e.target.value === 5 ? undefined : +e.target.value })}>`, t("boven = bezig")) : nothing}
       </div>
+      ${side ? html`${adding ? html`<div class="grp">${placeRow(p, pop, row)}</div>${!gd && !inst ? placeGrp() : nothing}` : nothing}
+        <button class="morebtn" aria-expanded=${more ? "true" : "false"} @click=${() => { if (editing) p._cfgMore = !more; p.openPopup({ ...pop, more: !more }); }}><span>${t("Meer opties")}<small>${hasPress ? t("wat een tik doet, actieknoppen, wanneer hij zichtbaar is") : t("wanneer hij zichtbaar is")}</small></span><ha-icon icon=${more ? "mdi:chevron-up" : "mdi:chevron-down"}></ha-icon></button>` : nothing}
+      ${side && !more ? nothing : html`
+      ${side ? html`<div class="grp">${rShow}${rShowOn}${rColor}${rNight}</div>` : nothing}
       ${hasPress ? html`<div class="grp">${sh(t("Gedrag"))}
         ${row(t("Tikken"), seg("tap", [...(canToggle ? [{ v: "toggle", l: t("schakelen") }] : []), { v: "popup", l: t("details openen") }, { v: "more", l: t("Home Assistant-dialoog") }, { v: "none", l: t("niets") }], tapDef))}
         ${dom === "switch" || (appliance && pop.a.switch) ? row(t("Alleen meten"), html`<input type="checkbox" .checked=${!!draft.measureOnly} @change=${e => upd({ measureOnly: e.target.checked || undefined })}>`, t("geen schakelknop en de kaart schakelt nooit, voor bijv. een koelkast")) : nothing}
@@ -283,15 +317,16 @@ function cardForm(p, pop) {
           ${hasTpl ? row(t("Onderaan (template)"), inp("tplFoot", ""), t("vervangt de keuze hierboven")) : nothing}
           <div class="sh" style="margin-top:14px">${t("Zichtbaar")}</div>
           ${condFields(draft, upd, visMode, (v, ch) => p.openPopup({ ...pop, visMode: v, draft: { ...draft, ...ch } }), row, t("een verborgen kaart vind je terug in de bewerkmodus"))}` : nothing}
-        <datalist id="hcn-entities">${options(entityIds(p.hass))}</datalist>
-      </div>
+      </div>`}
+      ${editing && side && Object.keys(cur).some(k => cur[k] !== undefined && !["once", "fields", "noAppliance"].includes(k)) ? html`<div class="pgreset"><button @click=${() => resetCard(p, pop, cur)}><ha-icon icon="mdi:restore"></ha-icon>${t("Deze kaart herstellen")}</button></div>` : nothing}
+      <datalist id="hcn-entities">${options(entityIds(p.hass))}</datalist>
     </div>
   </div>
-  <div class="foot"><div class="modes n2">
+  ${side ? nothing : html`<div class="foot"><div class="modes n2">
     ${adding ? html`<button class="on" ?disabled=${!!addWhy} @click=${addNow}>${t("Toevoegen")}</button><button @click=${() => p.openPopup(adding.back)}>${t("Terug")}</button>` : html`
-    <button class="on" @click=${async () => { const a = acts.filter(x => x && x.label && x.service), { _g, ...rest } = draft; await saveMade(); if (_g) await p.saveGlobal(_g); p.saveCardSettings(id, { ...rest, actions: a.length ? a : undefined }); }}>${t("Opslaan")}</button>
+    <button class="on" @click=${async () => { const a = acts.filter(x => x && x.label && x.service), { _g, ...rest } = draft; await saveMade(); if (_g) await p.saveGlobal(_g); p.saveCardSettings(id, { ...rest, actions: a.length ? a : undefined }); }}>${p._studioLive ? t("Klaar") : t("Opslaan")}</button>
     <button @click=${() => { if (confirm(t("Weet je het zeker?"))) p.saveCardSettings(id, null); }}>${t("Herstel")}</button>`}
-  </div>${addWhy ? html`<div class="fnote">${addWhy}</div>` : nothing}</div>`;
+  </div>${addWhy ? html`<div class="fnote">${addWhy}</div>` : nothing}</div>`}`;
 }
 
 /** Home Assistant's <ha-camera-stream>, true once it is there. HA loads it with its picture cards, so ask for one and render again when it arrives. */
@@ -479,7 +514,8 @@ export function renderPopup(p, pop) {
     }
     case "waste":
       return wrap(t("Afval"), home.waste[0] ? `${home.waste[0].label} ${wasteWhen(home.waste[0])}` : t("Geen data"), t("Ophaaldagen"), html`
-        <ul>${home.waste.map((w, i) => li("mdi:trash-can-outline", html`<i class="dot" style="background:${wasteColor(w.label)}"></i>${w.label}`, wasteWhen(w), { on: i === 0, sub: w.days > 7 && w.date ? new Date(w.date).toLocaleDateString(locale(), { weekday: "long" }) : "" }))}</ul>`);
+        ${wasteOutItems(p, home.waste) ? modes(wasteOutItems(p, home.waste), "n2") : nothing}
+        <ul>${home.waste.map((w, i) => li("mdi:trash-can-outline", html`<i class="dot" style="background:${binColor(w)}"></i>${w.label}`, wasteWhen(w), { on: i === 0, sub: w.days > 7 && w.date ? localDate(w.date).toLocaleDateString(locale(), { weekday: "long" }) : "" }))}</ul>`);
     case "people":
       return wrap(t("Wie is thuis"), t("{n} van {m}", { n: home.home, m: home.persons.length }), home.persons.filter(atHome).map(s => s.attributes.friendly_name).join(", ") || t("Niemand thuis"), html`
         <ul>${home.persons.map(s => li("mdi:account-outline", s.attributes.friendly_name, atHome(s) ? t("Thuis") : s.state === "not_home" ? t("Weg") : s.state, { on: atHome(s), sub: personTravel(p, s) || relTime(s.last_changed), img: s.attributes.entity_picture || null }))}</ul>`);
@@ -595,7 +631,7 @@ export function renderPopup(p, pop) {
       const evIds = [...new Set([...(camRoom?.ents.motion.map(e => e.id) || []), ...((bell?.camera === s.entity_id && bell.triggers) || []).filter(id => domain(id) === "binary_sensor")])];
       if (evIds.length && pop.events === undefined && !pop.menu && !pop.form) p.loadCamEvents(pop, evIds);
       const body = pop.menu ? html`<ul class="menu-list">
-          ${li("mdi:tune", t("Kaart instellen"), "", { sub: t("naam, live beeld, verbergen"), onclick: () => p.openPopup({ ...pop, menu: false, form: true }) })}
+          ${li("mdi:tune", t("Kaart instellen"), "", { sub: t("naam, live beeld, verbergen"), onclick: () => p.openCardForm(pop) })}
           ${li("mdi:open-in-new", t("Openen in Home Assistant"), "", { sub: s.entity_id, onclick: () => { p.popup = null; p.moreInfo(s.entity_id); } })}</ul>`
         : pop.form ? cardForm(p, pop)
         : html`${haPlayer ? html`<ha-camera-stream class="stream" .hass=${hass} .stateObj=${s} controls muted></ha-camera-stream>` : src ? html`<img class="stream" src=${src} alt="" @error=${() => { if (!pop.imgErr && p.popup === pop) p.popup = { ...pop, imgErr: true }; }}>` : html`<div class="sub">${t("Geen beeld beschikbaar")}</div>`}
@@ -713,6 +749,7 @@ export function renderPopup(p, pop) {
     case "ev": return evPopup(p, wrap, li, modes);
     case "timers": return timersPopup(p, wrap, li, modes);
     case "garden": return gardenPopup(p, wrap, li, modes);
+    case "planes": return planesPopup(p, pop, wrap);
     default: return nothing;
   }
 }
@@ -722,14 +759,14 @@ export function renderPopup(p, pop) {
 export function pagePanel(p, pop, side = false) {
   const hass = p.hass;
   const key = pop.key, isHome = key === "home", r = isHome ? null : p.rooms.find(x => x.id === key); if (!isHome && !r) return nothing;
-  const cur = isHome ? { ...pageBg(p.config, key), temperature: p.userConfig?.home?.temperature, humidity: p.userConfig?.home?.humidity, headerSensors: p.config.home?.headerSensors } : p.pageCfg(key), d = pop.draft || { ...cur, hidden: [...(cur.hidden || [])], order: [...(cur.order || [])], ticker: { ...(cur.ticker || {}) }, tickerSkip: [...(cur.tickerSkip || [])], lines: (cur.lines || []).map(l => ({ ...l })), pills: cur.pills ? cur.pills.map(x => ({ ...x })) : undefined };
+  const cur = isHome ? { ...pageBg(p.config, key), temperature: p.userConfig?.home?.temperature, humidity: p.userConfig?.home?.humidity, headerSensors: p.config.home?.headerSensors, wxMobile: p.config.home?.wxMobile } : p.pageCfg(key), d = pop.draft || { ...cur, hidden: [...(cur.hidden || [])], order: [...(cur.order || [])], ticker: { ...(cur.ticker || {}) }, tickerSkip: [...(cur.tickerSkip || [])], lines: (cur.lines || []).map(l => ({ ...l })), pills: cur.pills ? cur.pills.map(x => ({ ...x })) : undefined };
   const upd = patch => p.openPopup({ ...pop, draft: { ...d, ...patch } });
   const all = p.orderCards(p.pageCards(key, !!d.showDown), d.order), hid = new Set(d.hidden);
   const move = (i, dir) => { const keys = all.map(c => c.key), j = i + dir; if (j < 0 || j >= keys.length) return; [keys[i], keys[j]] = [keys[j], keys[i]]; upd({ order: keys }); };
   const drag = (ev, k) => dragRows(ev, k, order => p.openPopup({ ...pop, draft: { ...d, order }, drag: k }), order => p.openPopup({ ...pop, draft: { ...d, order }, drag: undefined }));
   const kinds = TICKER_KINDS()[isHome ? "home" : "room"];
   // one page, five tabs; the options of a tab show only there, the buttons stay at the bottom
-  const tab = pop.tab || "head", tabs = [["head", t("Kop")], ["bg", t("Achtergrond")], ["cards", t("Kaarten")], ["ticker", t("Meldingenregel")], ["dyn", t("Dynamisch")]];
+  const tab = pop.tab || "head", tabs = [["head", t("Kop")], ["widget", t("Widget")], ["bg", t("Achtergrond")], ["cards", t("Kaarten")], ["ticker", t("Meldingenregel")], ["dyn", t("Dynamisch")]];
   const opt = (k, list) => html`<div class="seg">${list.map(([v, l]) => html`<button class=${(d[k] ?? "") === v ? "on" : ""} @click=${() => upd({ [k]: v || undefined })}>${l}</button>`)}</div>`;
   const body = {
     head: () => html`<div class="ptab">
@@ -752,15 +789,18 @@ export function pagePanel(p, pop, side = false) {
       // back to the default: what was picked is put aside, so choosing another kind brings it back (until the panel is closed)
       const aside = p._bgAside || (p._bgAside = {}), off = Object.fromEntries(BG_KEYS.map(k => [k, undefined]));
       const toDefault = () => { aside[key] = Object.fromEntries(BG_KEYS.map(k => [k, d[k]])); return { ...off, applyAll: undefined }; };
-      const setMode = k => upd(k === "default" ? toDefault() : { ...(mode === "default" ? aside[key] || {} : {}), bgMode: k });
+      const mem = p._bgKind || (p._bgKind = {}), from = mode === "default" ? aside[key] || {} : {};   // and a landscape and a photo each come back with their own kind
+      const setMode = k => upd(k === "default" ? toDefault() : { ...from, ...toKind(mem[key] || (mem[key] = {}), mode === "default" ? from : d, k) });
+      const follows = mode === "default" && !r?.pic ? defaultBg(p.config) : null, land = imgs.every(isLand), live = side ? key : undefined;
       const pick = (c, fn) => p.openPopup({ type: "photopick", cur: c, back: { ...pop, draft: d }, pick: id => p.openPopup({ ...pop, draft: { ...d, ...fn(id) } }) });
       return html`<div class="ptab">
-        ${bgEditor(p, { d, upd, pick, mode, modes: ["default", "one", "daynight", "time", "live"], setMode, none: t("Nog geen foto"), placeholder: t("tot je er een kiest blijft de standaardachtergrond staan"), clear: { image: undefined, bgMode: undefined },
-          def: bgTile(p, def, r?.pic ? t("de foto van deze ruimte in Home Assistant") : t("standaardachtergrond")), live: () => liveEditor(p, pop, d, upd, p.bgUrl(r)), abs: isAbstract(base) })}
+        ${bgEditor(p, { d, upd, pick, mode, modes: ["default", "one", "land", "daynight", "time", "live"], setMode, none: t("Nog geen foto"), placeholder: t("tot je er een kiest blijft de standaardachtergrond staan"), clear: { image: undefined, bgMode: undefined },
+          def: bgTile(p, def, r?.pic ? t("de foto van deze ruimte in Home Assistant") : t("standaardachtergrond")), live: () => liveEditor(p, pop, d, upd, p.bgUrl(r)), abs: isAbstract(base), tryAt: side ? "page:" + key : undefined })}
         <div class="form" style="margin-top:8px">
-          ${imgs.some(isAbstract) ? bgMoveField(p, d, upd, mode === "default" && !r?.pic ? defaultBg(p.config).bgMove : undefined, imgs.some(isLand)) : nothing}
-          ${own ? nothing : bgLookFields(p, d, upd, { base: mode === "default" && !r?.pic ? defaultBg(p.config) : null, crop: !imgs.every(isAbstract), live: side ? key : undefined })}
-          ${field(t("Weer op de pagina"), opt("weather", [["", t("zoals ingesteld")], ["on", t("aan")], ["off", t("uit")]]), t("regen, sneeuw en mist over de foto; de standaard staat in Instellingen → Weergave"))}
+          ${imgs.some(isAbstract) ? bgMoveField(p, d, upd, follows?.bgMove, imgs.some(isLand)) : nothing}
+          ${own ? nothing : bgLookFields(p, d, upd, { base: follows, crop: !imgs.every(isAbstract), live })}
+          ${washFields(p, d, upd, { base: follows, live })}
+          ${land ? nothing : field(t("Weer op de pagina"), opt("weather", [["", t("zoals ingesteld")], ["on", t("aan")], ["off", t("uit")]]), t("regen, sneeuw en mist over de foto; de standaard staat in Instellingen → Weergave"))}
           ${mode === "default" || (mode === "one" && !d.image) ? nothing : field(t("Voor alle pagina's gebruiken"), check(!!d.applyAll, v => upd({ applyAll: v || undefined })), d.applyAll ? t("bij opslaan krijgen de startpagina en alle kamers deze achtergrond") : t("deze achtergrond bij opslaan ook op de startpagina en alle kamers zetten"))}
         </div>
         </div>`; },
@@ -772,9 +812,11 @@ export function pagePanel(p, pop, side = false) {
           <span class="btns"><button title=${hid.has(c.key) ? t("Tonen") : t("Verbergen")} @click=${() => upd({ hidden: hid.has(c.key) ? d.hidden.filter(k => k !== c.key) : [...d.hidden, c.key] })}><ha-icon icon=${hid.has(c.key) ? "mdi:eye-outline" : "mdi:eye-off-outline"}></ha-icon></button><button title=${t("Omhoog")} ?disabled=${i === 0} @click=${() => move(i, -1)}>↑</button><button title=${t("Omlaag")} ?disabled=${i === all.length - 1} @click=${() => move(i, 1)}>↓</button></span></li>`)}
           ${!all.length ? html`<li class="pempty"><div>${t("Geen kaarten op deze pagina")}</div></li>` : nothing}</ul>
         </div>`,
+    widget: () => widgetTab(p, key, d, upd, side),
     dyn: () => dynPageTab(p, key, d, upd),
     ticker: () => html`<div class="ptab">
         <div class="prow" style="margin-top:18px"><span>${t("Meldingenregel")}</span><b>${t("tik om uit/aan te zetten")}</b></div>
+        ${isHome ? html`<div class="hint">${t("Op een telefoon staan deze in de bel bovenaan, niet onder de begroeting.")}</div>` : nothing}
         <div class="chips">${Object.entries(kinds).map(([k, l]) => html`<button class=${d.ticker[k] === false ? "" : "on"} @click=${() => upd({ ticker: { ...d.ticker, [k]: d.ticker[k] === false ? undefined : false } })}>${l}</button>`)}</div>
         <div class="form">${field(t("Wanneer"), html`<div class="seg">${[["", t("altijd")], ["home", t("als er iemand thuis is")], ["away", t("als niemand thuis is")]].map(([v, l]) => html`<button class=${(d.tickerWhen || "") === v ? "on" : ""} @click=${() => upd({ tickerWhen: v || undefined })}>${l}</button>`)}</div>`)}</div>
         ${!isHome && tickerSensors(r).length ? html`<div class="prow" style="margin-top:12px"><span>${t("Sensoren in de regel")}</span><b>${t("tik om er een weg te laten")}</b></div>
@@ -798,12 +840,12 @@ export function pagePanel(p, pop, side = false) {
 /** a page's draft into the user settings: Save in the popup, every change in the studio's side panel */
 export async function commitPage(p, key, d) {
   const isHome = key === "home";
-  if (isHome) { const hm = { ...(p.userConfig?.home || {}), temperature: d.temperature, humidity: d.humidity, headerSensors: d.headerSensors }; if (hm.temperature !== p.userConfig?.home?.temperature || hm.humidity !== p.userConfig?.home?.humidity || JSON.stringify(hm.headerSensors) !== JSON.stringify(p.userConfig?.home?.headerSensors)) await p.saveGlobal({ home: { temperature: d.temperature, humidity: d.humidity, headerSensors: d.headerSensors } }); }
-  await p.savePage(key, { title: d.title, image: d.image, dim: d.dim, bgBlur: d.bgBlur, bgPos: d.bgPos, bgMove: d.bgMove, weather: d.weather, cardRows: d.cardRows, showDown: d.showDown, bgMode: d.bgMode, times: (d.times || []).filter(x => x.from && x.image).length ? d.times.filter(x => x.from && x.image) : undefined, imageNight: d.imageNight, nightBy: d.nightBy, imageLit: d.imageLit, fx: (d.fx || []).filter(f => f.entity && f.at).length ? d.fx.filter(f => f.entity && f.at) : undefined, temperature: isHome ? undefined : d.temperature, humidity: isHome ? undefined : d.humidity, headerSensors: isHome ? undefined : d.headerSensors, lines: (d.lines || []).filter(l => l.text).length ? d.lines.filter(l => l.text) : undefined, hidden: d.hidden.length ? d.hidden : undefined, order: d.order.length ? d.order : undefined, ticker: Object.values(d.ticker).some(v => v === false) ? Object.fromEntries(Object.entries(d.ticker).filter(([, v]) => v === false)) : undefined, tickerSkip: d.tickerSkip.length ? d.tickerSkip : undefined, tickerWhen: d.tickerWhen, add: d.add, keep: d.keep, pills: d.pills, dyn: d.dyn && Object.keys(d.dyn).length ? d.dyn : undefined }, true);
+  if (isHome) { const hm = { ...(p.userConfig?.home || {}), temperature: d.temperature, humidity: d.humidity, headerSensors: d.headerSensors }; if (hm.temperature !== p.userConfig?.home?.temperature || hm.humidity !== p.userConfig?.home?.humidity || JSON.stringify(hm.headerSensors) !== JSON.stringify(p.userConfig?.home?.headerSensors) || !!d.wxMobile !== !!p.config.home?.wxMobile) await p.saveGlobal({ home: { temperature: d.temperature, humidity: d.humidity, headerSensors: d.headerSensors, wxMobile: d.wxMobile || undefined } }); }
+  await p.savePage(key, { title: d.title, image: d.image, dim: d.dim, bgBlur: d.bgBlur, bgPos: d.bgPos, bgMove: d.bgMove, wash: d.wash, washColor: d.washColor, washA: d.washA, weather: d.weather, cardRows: d.cardRows, showDown: d.showDown, bgMode: d.bgMode, times: (d.times || []).filter(x => x.from && x.image).length ? d.times.filter(x => x.from && x.image) : undefined, imageNight: d.imageNight, nightBy: d.nightBy, imageLit: d.imageLit, fx: (d.fx || []).filter(f => f.entity && f.at).length ? d.fx.filter(f => f.entity && f.at) : undefined, temperature: isHome ? undefined : d.temperature, humidity: isHome ? undefined : d.humidity, headerSensors: isHome ? undefined : d.headerSensors, lines: (d.lines || []).filter(l => l.text).length ? d.lines.filter(l => l.text) : undefined, hidden: d.hidden.length ? d.hidden : undefined, order: d.order.length ? d.order : undefined, ticker: Object.values(d.ticker).some(v => v === false) ? Object.fromEntries(Object.entries(d.ticker).filter(([, v]) => v === false)) : undefined, tickerSkip: d.tickerSkip.length ? d.tickerSkip : undefined, tickerWhen: d.tickerWhen, add: d.add, keep: d.keep, pills: d.pills, dyn: d.dyn && Object.keys(d.dyn).length ? d.dyn : undefined, widgets: d.widgets }, true);
   // "for all pages": the background of this page onto the home page and every room (photos, look; not the lights-on
   // photo and effects, they belong to one photo)
   if (d.applyAll) {
-    const bg = { image: d.image, imageNight: d.imageNight, nightBy: d.nightBy, dim: d.dim, bgBlur: d.bgBlur, bgPos: d.bgPos, bgMove: d.bgMove, bgMode: d.bgMode === "live" ? undefined : d.bgMode, times: d.bgMode === "time" ? (d.times || []).filter(x => x.from && x.image) : undefined };
+    const bg = { image: d.image, imageNight: d.imageNight, nightBy: d.nightBy, dim: d.dim, bgBlur: d.bgBlur, bgPos: d.bgPos, bgMove: d.bgMove, wash: d.wash, washColor: d.washColor, washA: d.washA, bgMode: d.bgMode === "live" ? undefined : d.bgMode, times: d.bgMode === "time" ? (d.times || []).filter(x => x.from && x.image) : undefined };
     const pages = { ...(p.userConfig?.pages || {}) };
     for (const k of ["home", ...p.rooms.map(x => x.id)]) if (k !== key) { const n = { ...(pages[k] || {}), ...bg }; if (bg.bgMode !== "live" && n.bgMode === undefined) { delete n.imageLit; delete n.fx; } pages[k] = n; }
     await p.saveUser({ pages }); if (p.draft) p.draft = { ...p.draft, pages: p.config.pages };

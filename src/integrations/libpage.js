@@ -1,7 +1,7 @@
-// The Mediatheek page (in the room bar or under More), laid out like a streaming app: the featured title big over its
-// backdrop with the filter bar under it, then rows: what you were watching (and JellyHA's "next up" episodes), each source
-// newest first, and what Radarr/Sonarr say is coming. A view other than the overview, a genre or a search turns the rows into
-// one grid of posters. A card opens the title's details: the facts, picture and sound (video, audio tracks, subtitles),
+// The Mediatheek page (in the room bar or under More), laid out like a streaming app: the tabs with the filters and the
+// search, the featured title on its artwork (the stage, stage.js), then rows: what you were watching (and JellyHA's "next up"
+// episodes), each source newest first, and what Radarr/Sonarr say is coming. A view other than the overview, a genre or a
+// search shows one grid of posters instead. A card opens the title's details: the facts, picture and sound (video, audio tracks, subtitles),
 // watched and favourite, the seasons and episodes of a series, and similar titles.
 // The titles, their sources and playing live in medialib.js. The extra JellyHA calls (jellyha/get_item, get_episodes,
 // get_user_next_up and the get_recommendations action) are made here, once per title, and kept for the browser session.
@@ -12,7 +12,8 @@ import { t, tn, locale, timeOpts } from "../i18n.js";
 import { ico } from "../cards.js";
 import { thumbSrc, keepThumb } from "../thumbs.js";
 import { tmdbKey, tmdbFill, tmdbEpisode, tmdbSeason } from "./tmdb.js";
-import { mlibSel, keyOf, isNew, genresOf, passes, facts, rating, shortName, playPills, playNow, fitBar, jhKey, jhItem, jhPatch, jhAs, plexContinue, plexEpisodes, pidBase } from "./medialib.js";
+import { mlibSel, keyOf, isNew, genresOf, passes, facts, rating, shortName, playPills, playNow, jhKey, jhItem, jhPatch, jhAs, jhEntry, plexContinue, plexEpisodes, pidBase } from "./medialib.js";
+import { tabs, searchField, lvScroll, topFade, soft, softNow, ONART } from "./stage.js";
 
 const TTL = 15 * 60000, ROW = 20, CAP = 120;
 const stop = ev => ev.stopPropagation();
@@ -24,10 +25,10 @@ const sub = x => [x.number, x.release, genresOf(x)[0]].filter(v => v && String(v
 const pic = (p, url, cls) => { const src = thumbSrc(p, url);
   return src ? html`<img class=${cls || ""} src=${src} alt="" loading="lazy" decoding="async" @load=${e => keepThumb(url, e.target)}>` : nothing; };
 
-/* JellyHA's extra calls, kept per title for the session; each fills in when it arrives */
+/* JellyHA's extra calls, kept per account and title for the session; each fills in when it arrives */
 const DET = new Map(), REC = new Map(), EPS = new Map(), NU = { at: 0, busy: false, key: null, items: [] };
-function cached(map, id, load, p) {
-  let c = map.get(id);
+function cached(map, jid, load, p) {
+  const id = `${jhEntry(p) || ""}|${jid}`; let c = map.get(id);
   if (!c) { c = { v: null }; map.set(id, c); load().then(v => { c.v = v; }, () => { c.v = {}; }).finally(() => p.requestUpdate()); }
   return c.v;
 }
@@ -44,7 +45,7 @@ function nextUp(p) {
   const key = jhKey(p); if (key == null) return [];
   if (!NU.busy && (key !== NU.key || Date.now() - NU.at > TTL)) {
     NU.busy = true; NU.key = key; NU.at = Date.now();
-    p.hass.callWS(jhAs(p, { type: "jellyha/get_user_next_up" })).then(r => { NU.items = (r?.items || []).map(jhItem); p.requestUpdate(); }).catch(() => {}).finally(() => { NU.busy = false; });
+    p.hass.callWS(jhAs(p, { type: "jellyha/get_user_next_up" })).then(r => { NU.items = (r?.items || []).map(jhItem); p.requestUpdate(); }).catch(() => {}).finally(() => { NU.busy = false; p.requestUpdate(); });
   }
   return NU.items;
 }
@@ -77,25 +78,26 @@ const opened = (p, sel) => { const k = p._mlSel?.k, it = p._lvItem && keyOf(p._l
 /** the featured title on the overview: the one picked, also when it is only in "Continue watching" (a Plex title the rows do
  *  not hold), else the first of the list */
 const featured = (p, sel) => { const k = p._mlSel?.k; return (k && watching(p, sel.all).find(y => keyOf(y) === k)) || sel.x; };
-/** the page background (MEDIA_PAGE.bg): the backdrop of the featured or opened title */
-export function libBg(p) { const sel = mlibSel(p); if (!sel?.x) return ""; const x = p._mlDet ? opened(p, sel) : featured(p, sel); return x.fanart || x.poster || ""; }
+/** the page background (MEDIA_PAGE.bg): the artwork of the featured or opened title, blurred (its colours, the stage has the picture) */
+export function libBg(p) { const sel = mlibSel(p); if (!sel?.x) return ""; const x = p._mlDet ? opened(p, sel) : featured(p, sel); return soft(p, x.fanart || x.poster || ""); }
 
-/* the cards: a poster (2:3), a wide one (16:9: what you were watching, episodes) and a "coming" line (date, title) */
+/* the cards: a poster (2:3), a wide one (16:9: what you were watching, episodes), both with the title under the picture, and
+   a "coming" line (date, title) */
 function poster(p, x, go) {
   const img = x.poster || x.fanart;
   return html`<button class="lvp" title=${x.title} @click=${() => go(x)}>
-    ${img ? pic(p, img, x.poster ? "" : "wide") : html`<span class="lvph">${ico(x.arr ? "mdi:calendar-clock" : "mdi:movie-open-outline", x.arr ? undefined : "movie")}</span>`}
-    ${x.added && isNew(x) && !x.played ? html`<b class="lvnew">${t("Nieuw")}</b>` : nothing}
-    ${x.played ? html`<i class="lvmark" title=${t("Gezien")}>${ico("mdi:check-bold")}</i>` : x.fav ? html`<i class="lvmark" title=${t("Favoriet")}>${ico("mdi:heart")}</i>` : nothing}
+    <span class="lvpi">${img ? pic(p, img, x.poster ? "" : "wide") : html`<span class="lvph">${ico(x.arr ? "mdi:calendar-clock" : "mdi:movie-open-outline", x.arr ? undefined : "movie")}</span>`}
+      ${x.added && isNew(x) && !x.played ? html`<b class="lvnew">${t("Nieuw")}</b>` : nothing}
+      ${x.played ? html`<i class="lvmark" title=${t("Gezien")}>${ico("mdi:check-bold")}</i>` : x.fav ? html`<i class="lvmark" title=${t("Favoriet")}>${ico("mdi:heart")}</i>` : nothing}</span>
     <span class="lvt"><b>${x.title}</b><small>${sub(x)}</small></span>
   </button>`;
 }
 function wide(p, x, go, note) {
   const img = x.fanart || x.poster;
   return html`<button class="lvw" title=${x.title} @click=${() => go(x)}>
-    ${img ? pic(p, img, x.fanart ? "" : "post") : html`<span class="lvph">${ico("mdi:movie-open-outline", "movie")}</span>`}
-    <span class="lvplay">${ico("mdi:play")}</span>
-    <span class="lvt"><b>${x.title}</b><small>${[x.number, x.episode].filter(Boolean).join(" · ") || sub(x)}</small>${note ? html`<small class="lvnote">${note}</small>` : nothing}</span>
+    <span class="lvpi">${img ? pic(p, img, x.fanart ? "" : "post") : html`<span class="lvph">${ico("mdi:movie-open-outline", "movie")}</span>`}
+      <span class="lvplay">${ico("mdi:play")}</span></span>
+    <span class="lvt"><b>${x.title}</b><small>${[[x.number, x.episode].filter(Boolean).join(" · ") || sub(x), note].filter(Boolean).join(" · ")}</small></span>
   </button>`;
 }
 function soon(x, go) {
@@ -105,12 +107,22 @@ function soon(x, go) {
     <span class="lvt"><b>${x.title}</b><small>${[x.number, x.episode || x.release].filter(Boolean).join(" · ")}</small></span>
   </button>`;
 }
-const row = (name, n, body, more, cls) => html`<section class=${classMap({ lvrow: true, [cls || "x"]: !!cls })}>
-  <header><h2>${name}${n ? html`<span> · ${n}</span>` : nothing}</h2>${more ? html`<button class="lvall" @click=${more}>${t("Alles bekijken")}</button>` : nothing}</header>
+const row = (name, body, more, cls) => html`<section class=${classMap({ lvrow: true, [cls || "x"]: !!cls })}>
+  <header><h2>${name}</h2>${more ? html`<button class="lvall" @click=${more}>${t("Alles bekijken")}</button>` : nothing}</header>
   <div class="lvscroll">${body}</div></section>`;
 
-/* the filter bar: the views as one segmented pill (fewer when it does not fit; the rest under "+N"), the magnifier that turns
-   the pill into a search field, and pills for the genre and the order */
+/* the stage: the title on its own artwork. Without a backdrop (Plex gives only the poster) the poster stands on the right,
+   on its own colours */
+function stage(p, x, body) {
+  const bg = x.fanart || softNow(p, x.poster);
+  return html`<section class=${classMap({ mst: true, bare: !x.fanart })}>${bg ? html`<img class="mstbg" src=${bg} alt="">` : nothing}
+    <div class="mstc">${body}</div>${!x.fanart && x.poster ? html`<img class="mstpos" src=${x.poster} alt="">` : nothing}</section>`;
+}
+const eyebrow = list => html`<div class="meye">${list.filter(Boolean).map(v => html`<span>${v}</span>`)}</div>`;
+const titleCls = name => { const n = String(name).length; return classMap({ mh1: true, long: n > 18, xlong: n > 36 }); };
+const starred = r => r ? html`<span class="lvstar"><ha-icon icon="mdi:star"></ha-icon><b>${r}</b></span>` : nothing;
+
+/* the line on top: the views as tabs (the rest under "More"), then the genre, the order and the search */
 const SORTS = [["added", "Nieuwst toegevoegd"], ["title", "Titel (A–Z)"], ["year", "Jaar"], ["rating", "Waardering"]];
 function filterBar(p, sel) {
   const { src, all, f } = sel, setF = (k, v) => { p._mlFilt = { ...f, [k]: v }; p._mlMore = false; p.requestUpdate(); };
@@ -118,30 +130,17 @@ function filterBar(p, sel) {
   const genres = [...gcount.keys()].sort((a, b) => gcount.get(b) - gcount.get(a) || a.localeCompare(b)); if (f.genre && !genres.includes(f.genre)) genres.unshift(f.genre);
   const views = [["all", t("Overzicht")], ...(src.length > 1 ? src.map((g, i) => g.soon ? null : [`src:${i}`, shortName(src, g)]).filter(Boolean) : []),
     ...(all.some(e => e.x.played === false) ? [["unseen", t("Ongezien")]] : []), ...(all.some(e => isNew(e.x)) ? [["new", t("Nieuw")]] : []), ...(all.some(e => e.x.fav) ? [["fav", t("Favorieten")]] : [])];
-  const view = f.view || "all", MAX = matchMedia("(max-width:900px)").matches ? 3 : 5;
-  const fit = Math.min(p._mlFit ?? MAX, MAX);
-  let main = views.filter((v, i) => i < fit || v[0] === view), rest = views.filter(v => !main.includes(v));
-  if (rest.length === 1 && fit >= MAX) { main = views; rest = []; }
-  fitBar(p, Math.min(fit, views.length));
-  const pickV = k => { p._mlFit = null; setF("view", k); };
-  const closeS = () => { p._mlSrch = false; if (f.q) setF("q", null); else p.requestUpdate(); };
-  const openS = () => { p._mlSrch = true; p.requestUpdate(); p.updateComplete.then(() => p.renderRoot.querySelector(".mltitle .musb input")?.focus()); };
+  const view = f.view || "all";
   const sort = f.sort || "added";
-  return html`<div class="mlfilt" @click=${stop}>
-    ${p._mlSrch || f.q ? html`<div class="seg pseg musb"><ha-icon icon="mdi:magnify"></ha-icon>
-      <input type="search" placeholder=${t("Zoeken")} .value=${f.q || ""} @keydown=${ev => { ev.stopPropagation(); if (ev.key === "Escape") closeS(); }} @input=${ev => setF("q", ev.target.value || null)}>
-      <button class="x" title=${t("Sluiten")} @click=${closeS}><ha-icon icon="mdi:close"></ha-icon></button></div>`
-    : html`<div class="seg pseg mlseg">${main.map(([k, l]) => html`<button class=${view === k ? "on" : ""} @click=${() => pickV(k)}>${l}</button>`)}
-      ${rest.length ? html`<label class="muovf" title=${rest.map(([, l]) => l).join(", ")}><b>+${rest.length}</b><ha-icon icon="mdi:chevron-down"></ha-icon>
-        <select @change=${e => { const v = e.target.value; e.target.value = ""; if (v) pickV(v); }}><option value="" selected disabled>${t("Meer")}</option>${rest.map(([k, l]) => html`<option value=${k}>${l}</option>`)}</select></label>` : nothing}
-      <span class="sep"></span><button class="mulupe" title=${t("Zoeken")} @click=${openS}><ha-icon icon="mdi:magnify"></ha-icon></button></div>`}
+  return html`<div class="mbar" @click=${stop}>${tabs(views, view, k => { setF("view", k); scrollTop(p); }, 275 + (all.some(e => !e.x.arr) ? 120 : 0) + (all.length > 1 ? 185 : 0))}<div class="mtools">
     ${!genres.length && all.some(e => !e.x.arr) ? html`<label class="mlgen"><ha-icon icon="mdi:tag-outline"></ha-icon><span>${t("Genre")}</span><ha-icon class="dd" icon="mdi:chevron-down"></ha-icon>
-      <select><option selected disabled>${tmdbKey(p) ? t("Genres worden opgehaald…") : t("Deze bron geeft geen genres door: voeg een TMDB-sleutel toe in Instellingen → Media")}</option></select></label>` : nothing}
+      <select><option selected disabled>${tmdbKey(p) ? t("Genres worden opgehaald…") : t("Deze bron geeft geen genres door: voeg een TMDB-sleutel toe in Instellingen → Verbindingen")}</option></select></label>` : nothing}
     ${genres.length ? html`<label class=${classMap({ mlgen: true, on: !!f.genre })}><ha-icon icon="mdi:tag-outline"></ha-icon><span>${f.genre || t("Genre")}</span><ha-icon class="dd" icon="mdi:chevron-down"></ha-icon>
       <select @change=${e => setF("genre", e.target.value || null)}><option value="" ?selected=${!f.genre}>${t("Alle genres")}</option>${genres.map(g => html`<option value=${g} ?selected=${g === f.genre}>${g} (${gcount.get(g) || 0})</option>`)}</select></label>` : nothing}
     ${all.length > 1 ? html`<label class=${classMap({ mlgen: true, on: !!f.sort })}><ha-icon icon="mdi:sort"></ha-icon><span>${t(SORTS.find(s => s[0] === sort)[1])}</span><ha-icon class="dd" icon="mdi:chevron-down"></ha-icon>
       <select @change=${e => setF("sort", e.target.value === "added" && view === "all" && !f.genre && !f.q ? null : e.target.value)}>${SORTS.map(([k, l]) => html`<option value=${k} ?selected=${k === sort}>${t(l)}</option>`)}</select></label>` : nothing}
-  </div>`;
+    ${searchField(f.q, q => setF("q", q || null), { live: true })}
+  </div></div>`;
 }
 const ORDER = {
   title: (a, b) => String(a.x.title).localeCompare(String(b.x.title), locale()),
@@ -159,8 +158,8 @@ const endsAt = x => { const m = +x.runtime; if (!m || x.arr || x.kind === "Serie
 function toggles(p, x) {
   if (!jellyOk(p, x)) return nothing;
   const flip = (svc, field, raw) => { const v = !x[field]; p.call("jellyha", svc, jhAs(p, { item_id: x.jid, [raw]: v })).then(() => { x[field] = v; jhPatch(p, x.jid, { [raw]: v }); }).catch(() => {}); };
-  return html`<button class=${classMap({ tap: true, round: true, on: !!x.played })} title=${x.played ? t("Markeer als ongezien") : t("Markeer als gezien")} @click=${ev => { stop(ev); flip("mark_watched", "played", "is_played"); }}><ha-icon icon="mdi:check-bold"></ha-icon></button>
-    <button class=${classMap({ tap: true, round: true, on: !!x.fav })} title=${x.fav ? t("Uit favorieten") : t("Aan favorieten toevoegen")} @click=${ev => { stop(ev); flip("update_favorite", "fav", "is_favorite"); }}><ha-icon icon=${x.fav ? "mdi:heart" : "mdi:heart-outline"}></ha-icon></button>`;
+  return html`<button class=${classMap({ round: true, on: !!x.played })} title=${x.played ? t("Markeer als ongezien") : t("Markeer als gezien")} @click=${ev => { stop(ev); flip("mark_watched", "played", "is_played"); }}><ha-icon icon="mdi:check-bold"></ha-icon></button>
+    <button class=${classMap({ round: true, on: !!x.fav })} title=${x.fav ? t("Uit favorieten") : t("Aan favorieten toevoegen")} @click=${ev => { stop(ev); flip("update_favorite", "fav", "is_favorite"); }}><ha-icon icon=${x.fav ? "mdi:heart" : "mdi:heart-outline"}></ha-icon></button>`;
 }
 const openUrl = url => ev => { stop(ev); window.open(url, "_blank", "noopener"); };
 
@@ -173,41 +172,39 @@ function watching(p, all) {
   for (const y of plex) tmdbFill(p, y);
   return [...started, ...plex, ...nextUp(p).filter(y => !seen.has(y.sid) && seen.add(y.sid))].slice(0, ROW);
 }
-/** the overview and grid: the featured title over its backdrop, the filter bar, then the rows or the grid */
+/** the overview (the stage, then the rows), or with a view, genre, order or search chosen the grid */
 function homeView(p, sel) {
-  const { src, all, list, f } = sel, x = featured(p, sel), go = open(p), view = f.view || "all", rows = view === "all" && !f.genre && !f.q && !f.sort;
-  tmdbEpisode(p, x);   // a featured episode: its own overview (TMDB), not the series'
-  const sum = x.summary || x.overview || x.description, len = String(x.title).length, r = rating(x), d = details(p, x), more = !!p._mlMore;
-  const hero = html`<section class="mltitle lvhero">
-    <div class="temp"><span>${kindOf(x) || t("Mediatheek")}</span><i class="dt"></i><span>${x === sel.x ? src[sel.gi]?.name : x.pid ? "Plex" : "Jellyfin"}</span>${(x.played === false && x.last) || x.resume ? html`<i class="dt"></i><span>${t("Verder kijken")}</span>` : nothing}</div>
-    <h1 class=${classMap({ long: len > 24, xlong: len > 44 })}>${x.title}</h1>
-    <div class="sub lvfacts"><span>${[x.episode, facts(x)].filter(Boolean).join(" · ")}</span>${badges(x, d)}</div>
-    ${sum ? html`<p class=${classMap({ mlsum: true, full: more })} @click=${ev => { stop(ev); p._mlMore = !more; p.requestUpdate(); }}>${sum}</p>` : nothing}
-    <div class="pills">
-      ${x.jid || x.pid ? playPills(p, x) : nothing}
-      <button class="tap" @click=${ev => { stop(ev); go(x); }}><ha-icon icon="mdi:information-outline"></ha-icon><span>${t("Meer info")}</span></button>
-      ${x.trailer ? html`<button class="tap" @click=${openUrl(x.trailer)}><ha-icon icon="mdi:play-circle-outline"></ha-icon><span>${t("Trailer")}</span></button>` : nothing}
-      ${r ? html`<button class="on"><ha-icon icon="mdi:star"></ha-icon><span>${r}</span></button>` : nothing}
-      ${toggles(p, x)}
-    </div>
-    ${filterBar(p, sel)}
-  </section>`;
+  const { src, all, list, f } = sel, go = open(p), view = f.view || "all", rows = view === "all" && !f.genre && !f.q && !f.sort;
   if (!rows) {
     const sorted = f.sort && ORDER[f.sort] ? [...list].sort(ORDER[f.sort]) : list, shown = sorted.slice(0, CAP);
-    return html`${hero}<div class="lvbody">
-      <header class="lvghead"><h2>${t("{n} titels", { n: list.length })}</h2></header>
-      ${list.length ? html`<div class="lvgrid">${shown.map(e => poster(p, e.x, go))}</div>` : html`<p class="lvempty">${t("Geen titels voor dit filter")}</p>`}
+    return html`<div class="lvbody">
+      ${list.length ? html`<header class="lvghead"><h2>${t("{n} titels", { n: list.length })}</h2></header>
+        <div class="lvgrid">${shown.map(e => poster(p, e.x, go))}</div>` : html`<p class="lvempty">${t("Geen titels voor dit filter")}</p>`}
       ${list.length > CAP ? html`<p class="lvempty">${t("nog {n}", { n: list.length - CAP })} · ${t("kies een filter om ze te zien")}</p>` : nothing}
     </div>`;
   }
+  const x = featured(p, sel); if (!x) return html`<p class="lvempty">${t("Geen titels gevonden")}</p>`;
+  tmdbEpisode(p, x);   // a featured episode: its own overview (TMDB), not the series'
+  const sum = x.summary || x.overview || x.description, more = !!p._mlMore;
   const cont = watching(p, all);
   const setView = k => () => { p._mlFilt = { ...f, view: k }; p.requestUpdate(); scrollTop(p); };
-  return html`${hero}<div class="lvbody">
-    ${cont.length ? row(t("Verder kijken"), cont.length, cont.map(y => wide(p, y, go, y.last ? t("Laatst bekeken {d}", { d: dayFmt(y.last) }) : "")), null, "lvwide") : nothing}
+  return html`${stage(p, x, html`
+      ${eyebrow([(x.played === false && x.last) || x.resume ? t("Verder kijken") : kindOf(x) || t("Mediatheek"), x === sel.x ? src[sel.gi]?.name : x.pid ? "Plex" : "Jellyfin"])}
+      <h1 class=${titleCls(x.title)}>${x.title}</h1>
+      <div class="msub lvfacts"><span>${[x.episode, facts(x)].filter(Boolean).join(" · ")}</span>${starred(rating(x))}${badges(x, details(p, x))}</div>
+      ${sum ? html`<p class=${classMap({ lvsum: true, full: more })} @click=${ev => { stop(ev); p._mlMore = !more; p.requestUpdate(); }}>${sum}</p>` : nothing}
+      <div class="mbtns">
+        ${x.jid || x.pid ? playPills(p, x) : nothing}
+        <button @click=${ev => { stop(ev); go(x); }}><ha-icon icon="mdi:information-outline"></ha-icon><span>${t("Meer info")}</span></button>
+        ${x.trailer ? html`<button class="round" title=${t("Trailer")} @click=${openUrl(x.trailer)}><ha-icon icon="mdi:movie-play-outline"></ha-icon></button>` : nothing}
+        ${toggles(p, x)}
+      </div>`)}
+  <div class="lvbody">
+    ${cont.length ? row(t("Verder kijken"), cont.map(y => wide(p, y, go, y.last ? t("Laatst bekeken {d}", { d: dayFmt(y.last) }) : "")), null, "lvwide") : nothing}
     ${src.map((g, i) => g.soon ? nothing
-      : g.items.some(y => y.number) && !g.items.some(y => y.kind === "Series") ? row(g.name, g.items.length, g.items.slice(0, ROW).map(y => wide(p, y, go)), g.items.length > ROW ? setView(`src:${i}`) : null, "lvwide")
-      : row(g.name, g.items.length, g.items.slice(0, ROW).map(y => poster(p, y, go)), g.items.length > ROW ? setView(`src:${i}`) : null))}
-    ${src.filter(g => g.soon).map(g => row(g.name, g.items.length, g.items.slice(0, ROW).map(y => soon(y, go)), null, "lvsoons"))}
+      : g.items.some(y => y.number) && !g.items.some(y => y.kind === "Series") ? row(g.name, g.items.slice(0, ROW).map(y => wide(p, y, go)), g.items.length > ROW ? setView(`src:${i}`) : null, "lvwide")
+      : row(g.name, g.items.slice(0, ROW).map(y => poster(p, y, go)), g.items.length > ROW ? setView(`src:${i}`) : null))}
+    ${src.filter(g => g.soon).map(g => row(g.name, g.items.slice(0, ROW).map(y => soon(y, go)), null, "lvsoons"))}
   </div>`;
 }
 
@@ -216,7 +213,7 @@ function detailView(p, sel) {
   const { src } = sel, x = opened(p, sel), go = open(p), d = details(p, x), s = d ? streams(d) : null;
   tmdbFill(p, x); tmdbEpisode(p, x);
   const tm = x.tm || null, r = rating(x);
-  const sum = x.summary || x.overview || x.description, len = String(x.title).length;
+  const sum = x.summary || x.overview || x.description;
   const critic = d?.critic_rating ?? x.critic, end = endsAt(x);
   const sid = x.kind === "Series" ? x.jid : x.sid, eps = x.pid ? plexEpisodes(p, x) : sid ? episodes(p, sid) : null, sim = similar(p, x);
   const epsLoading = !!x.pid && x.kind === "Series" && eps === null;
@@ -244,41 +241,35 @@ function detailView(p, sel) {
     [t("Ondertitels"), s.subs.length ? s.subs.slice(0, 4).join(", ") + (s.subs.length > 4 ? ` (+${s.subs.length - 4})` : "") : t("Geen")],
   ].filter(([, v]) => v);
 
+  const facts2 = [...(av || []), ...info];
   return html`<div class="lvdet">
-    <button class="pill tap lvback" @click=${close(p)}><ha-icon icon="mdi:arrow-left"></ha-icon><span>${t("Mediatheek")}</span></button>
-    <div class="lvdgrid">
-      <section class="mltitle lvhero">
-        <div class="temp"><span>${kindOf(x)}</span><i class="dt"></i><span>${src0?.name || (x.jid ? "Jellyfin" : x.pid ? "Plex" : "")}</span>${x.added ? html`<i class="dt"></i><span>${t("Toegevoegd {d}", { d: dayFmt(x.added) })}</span>` : nothing}</div>
-        <h1 class=${classMap({ long: len > 24, xlong: len > 44 })}>${x.title}</h1>
-        ${tm?.tagline && !x.number ? html`<p class="lvtag">${tm.tagline}</p>` : nothing}
-        ${x.episode ? html`<div class="lvep1">${[x.number, x.episode].filter(Boolean).join(" · ")}</div>` : nothing}
-        <div class="sub lvfacts"><span>${[x.release, x.genres, x.runtime ? t("{n} min", { n: Math.round(+x.runtime) }) : ""].filter(Boolean).join(" · ")}</span>${badges(x, d)}</div>
-        <div class="lvscores">
-          ${r ? html`<span><ha-icon icon="mdi:star"></ha-icon><b>${r}</b></span>` : nothing}
-          ${critic != null && critic !== "" ? html`<span><b>${Math.round(+critic)}%</b>${t("critici")}</span>` : nothing}
-          ${end ? html`<span><ha-icon icon="mdi:clock-outline"></ha-icon>${end}</span>` : nothing}
-          ${x.kind === "Series" && x.left ? html`<span>${tn(x.left, "{n} ongeziene aflevering", "{n} ongeziene afleveringen")}</span>` : nothing}
-        </div>
-        ${sum ? html`<p class="mlsum full lvsum">${sum}</p>` : nothing}
-        <div class="pills">
-          ${x.jid || x.pid ? playPills(p, x) : nothing}
-          ${x.trailer ? html`<button class="tap" @click=${openUrl(x.trailer)}><ha-icon icon="mdi:play-circle-outline"></ha-icon><span>${t("Trailer")}</span></button>` : nothing}
-          ${toggles(p, x)}
-          ${x.deep_link ? html`<button class="tap round" title=${t("Openen")} @click=${openUrl(x.deep_link)}><ha-icon icon="mdi:open-in-new"></ha-icon></button>` : nothing}
-        </div>
-      </section>
-      ${info.length || av?.length || (jellyOk(p, x) && !d) ? html`<aside class="lvside">
-        ${jellyOk(p, x) && !d ? html`<p class="lvload">${t("Laden…")}</p>` : nothing}
-        ${av?.length ? html`<h3>${t("Beeld en geluid")}</h3><dl>${av.map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl>` : nothing}
-        ${info.length ? html`<h3>${t("Details")}</h3><dl>${info.map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl>` : nothing}
-        ${tm ? html`<a class="lvtmdb" href=${tm.url} target="_blank" rel="noopener">${t("Aangevuld met gegevens van TMDB")}<ha-icon icon="mdi:open-in-new"></ha-icon></a>` : nothing}
-      </aside>` : nothing}
-    </div>
+    <div class="mbar"><button class="mback" @click=${close(p)}><ha-icon icon="mdi:arrow-left"></ha-icon><span>${t("Mediatheek")}</span></button></div>
+    ${stage(p, x, html`
+      ${eyebrow([kindOf(x), src0?.name || (x.jid ? "Jellyfin" : x.pid ? "Plex" : ""), x.added ? t("Toegevoegd {d}", { d: dayFmt(x.added) }) : ""])}
+      <h1 class=${titleCls(x.title)}>${x.title}</h1>
+      ${tm?.tagline && !x.number ? html`<p class="lvtag">${tm.tagline}</p>` : nothing}
+      ${x.episode ? html`<div class="lvep1">${[x.number, x.episode].filter(Boolean).join(" · ")}</div>` : nothing}
+      <div class="msub lvfacts"><span>${[x.release, x.genres, x.runtime ? t("{n} min", { n: Math.round(+x.runtime) }) : ""].filter(Boolean).join(" · ")}</span>${badges(x, d)}</div>
+      <div class="msub lvscores">${starred(r)}
+        ${critic != null && critic !== "" ? html`<span><b>${Math.round(+critic)}%</b> ${t("critici")}</span>` : nothing}
+        ${end ? html`<span>${end}</span>` : nothing}
+        ${x.kind === "Series" && x.left ? html`<span>${tn(x.left, "{n} ongeziene aflevering", "{n} ongeziene afleveringen")}</span>` : nothing}</div>
+      ${sum ? html`<p class=${classMap({ lvsum: true, long: true, full: !!p._mlMore })} @click=${ev => { stop(ev); p._mlMore = !p._mlMore; p.requestUpdate(); }}>${sum}</p>` : nothing}
+      <div class="mbtns">
+        ${x.jid || x.pid ? playPills(p, x) : nothing}
+        ${x.trailer ? html`<button @click=${openUrl(x.trailer)}><ha-icon icon="mdi:movie-play-outline"></ha-icon><span>${t("Trailer")}</span></button>` : nothing}
+        ${toggles(p, x)}
+        ${x.deep_link ? html`<button class="round" title=${t("Openen")} @click=${openUrl(x.deep_link)}><ha-icon icon="mdi:open-in-new"></ha-icon></button>` : nothing}
+      </div>`)}
+    ${facts2.length || (jellyOk(p, x) && !d) ? html`<section class="lvside">
+      ${facts2.length ? html`<dl>${facts2.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>` : html`<p class="lvload">${t("Laden…")}</p>`}
+      ${tm ? html`<a class="lvtmdb" href=${tm.url} target="_blank" rel="noopener">${t("Aangevuld met gegevens van TMDB")}<ha-icon icon="mdi:open-in-new"></ha-icon></a>` : nothing}
+    </section>` : nothing}
     <div class="lvbody">
-      ${tm?.cast?.length ? row(t("Cast"), 0, tm.cast.map(c => html`<div class="lvcast">${c.img ? html`<img src=${c.img} alt="" loading="lazy" decoding="async">` : html`<span class="lvcav">${ico("mdi:account")}</span>`}<b>${c.name}</b><small>${c.role}</small></div>`), null, "lvcastrow") : nothing}
+      ${tm?.cast?.length ? row(t("Cast"), tm.cast.map(c => html`<div class="lvcast">${c.img ? html`<img src=${c.img} alt="" loading="lazy" decoding="async">` : html`<span class="lvcav">${ico("mdi:account")}</span>`}<b>${c.name}</b><small>${c.role}</small></div>`), null, "lvcastrow") : nothing}
       ${eps?.length ? seasons(p, x, eps) : epsLoading ? html`<p class="lvempty">${t("Laden…")}</p>` : nothing}
-      ${sim?.length ? row(t("Vergelijkbaar"), 0, sim.map(y => poster(p, y, go)))
-        : src0 && !x.jid ? (more => more.length ? row(t("Meer uit {n}", { n: src0.name }), 0, more.map(y => poster(p, y, go))) : nothing)(src0.items.filter(y => keyOf(y) !== keyOf(x)).slice(0, ROW)) : nothing}
+      ${sim?.length ? row(t("Vergelijkbaar"), sim.map(y => poster(p, y, go)))
+        : src0 && !x.jid ? (more => more.length ? row(t("Meer uit {n}", { n: src0.name }), more.map(y => poster(p, y, go))) : nothing)(src0.items.filter(y => keyOf(y) !== keyOf(x)).slice(0, ROW)) : nothing}
     </div>
   </div>`;
 }
@@ -292,7 +283,7 @@ function seasons(p, x, eps) {
   const tse = tmdbSeason(p, x, cur) || {};
   return html`<section class="lvrow lveps">
     <header><h2>${t("Afleveringen")}</h2>
-      ${nums.length > 1 ? html`<div class="seg pseg">${nums.map(n => html`<button class=${n === cur ? "on" : ""} @click=${() => { p._lvSeason = n; p.requestUpdate(); }}>${name(n)}</button>`)}</div>` : html`<span class="lvsn">${name(cur)}</span>`}
+      ${nums.length > 1 ? tabs(nums.map(n => [String(n), name(n)]), String(cur), n => { p._lvSeason = +n; p.requestUpdate(); }, 160) : html`<span class="lvsn">${name(cur)}</span>`}
     </header>
     <ol class=${classMap({ still: Object.values(tse).some(e => e.still) })}>${list.map(e => { const te = tse[e.ep] || {}, len = e.runtime || te.runtime;
       return html`<li class=${classMap({ on: e.jid ? e.jid === x.jid : !!e.pid && pidBase(e.pid) === pidBase(x.pid), seen: !!e.played })}>
@@ -307,84 +298,62 @@ function seasons(p, x, eps) {
 /** the page for the panel (MEDIA_PAGE.room): { body }, drawn instead of the room layout */
 export function libRoom(p) {
   const sel = mlibSel(p);
-  const empty = msg => html`<div class="lv"><section class="mltitle lvhero"><div class="temp"><span>${t("Mediatheek")}</span></div><h1>${t("Mediatheek")}</h1><div class="sub">${msg}</div>${sel ? filterBar(p, sel) : nothing}</section></div>`;
-  if (!sel) return { body: empty(t("Geen titels gevonden")) };
-  if (!sel.x) return { body: empty(t("Geen titels voor dit filter")) };
+  if (!sel) return { body: html`<div class="lv"><h1 class="mh1 long">${t("Mediatheek")}</h1><p class="lvempty">${t("Geen titels gevonden")}</p></div>` };
   if (!p._mlSel?.k && !p._mlDet) { const first = watching(p, sel.all)[0];
     if (first) { p._mlSel = { k: keyOf(first) }; Promise.resolve().then(() => p.requestUpdate()); } }
-  return { body: html`<div class=${classMap({ lv: true, det: !!p._mlDet })}>${p._mlDet ? detailView(p, sel) : homeView(p, sel)}</div>` };
+  const det = !!p._mlDet && !!opened(p, sel);
+  return { body: html`<div class=${classMap({ lv: true, det })} @scroll=${lvScroll}>${det ? detailView(p, sel) : html`${filterBar(p, sel)}${homeView(p, sel)}`}</div>${topFade}` };
 }
 
 export const libStyles = `
-  .lv{position:absolute;inset:0;z-index:1;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;touch-action:pan-y;padding:calc(156px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) var(--pad) 72px;box-sizing:border-box}
-  .lv.det{padding-top:calc(130px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))}
-  .lvhero{max-width:min(980px,100%)}
-  .lvhero h1{font-size:clamp(44px,6vw,92px);font-weight:600;letter-spacing:-3px;line-height:1;margin:12px 0 8px;text-shadow:0 2px 24px rgba(var(--hc-shadow-rgb),calc(.25 * var(--hc-shadow-k)))}
-  .lvhero .sub{max-width:none}
-  .lvfacts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-  .lvbadge{display:inline-flex;align-items:center;height:22px;padding:0 7px;border:1.5px solid var(--hc-line-on);border-radius:var(--hc-radius-sm);font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--hc-ink);text-transform:uppercase}
-  .lvhero .pills button.round{width:36px;padding:0;justify-content:center}
-  /* the media pages' big buttons under the title (the mockup's 54 px row), Play first and strongest */
-  .lv .lvhero .pills{gap:10px;margin-top:20px;align-items:center}
-  .lv .lvhero .pills>button,.lv .lvhero .pills>.mldev{height:46px;padding:0 18px 0 16px;font-size:15px;font-weight:600;gap:9px}
-  .lv .lvhero .pills>button ha-icon,.lv .lvhero .pills>.mldev>ha-icon:first-child{--mdc-icon-size:19px;width:19px;height:19px}
-  .lv .lvhero .pills>button.round{width:46px;padding:0}
-  .lv .lvhero .pills>button:is(.mlplay,.mvplay,.phplay){height:50px;padding:0 26px 0 20px;font-size:16px;font-weight:700;box-shadow:var(--hc-shadow-float)}
-  .lv .lvhero .pills>button:is(.mlplay,.mvplay,.phplay) ha-icon{--mdc-icon-size:22px;width:22px;height:22px}
-  .lv .lvhero .lvbadge{height:24px;font-size:12px}
-  .lvhero .pills button.on ha-icon[icon="mdi:heart"]{color:var(--hc-alert)}
-  .lvbody{margin:34px calc(-1 * var(--pad)) 0;padding:6px var(--pad) 0;display:flex;flex-direction:column;gap:30px}
+  .lv{position:absolute;inset:0;z-index:1;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;touch-action:pan-y;padding:calc(112px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) var(--pad) 72px;box-sizing:border-box}
+  .lvfacts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+  .lvstar{display:inline-flex;align-items:center;gap:5px} .lvstar b{color:var(--hc-ink);font-weight:700} .lvstar ha-icon{--mdc-icon-size:16px;width:16px;height:16px;color:var(--hc-warn)}
+  .lvbadge{display:inline-flex;align-items:center;height:22px;padding:0 7px;border:1px solid var(--hc-line-on);border-radius:var(--hc-radius-sm);font-size:12px;font-weight:600;color:var(--hc-ink)}
+  .lvsum{margin:12px 0 0;max-width:64ch;font-size:16px;line-height:1.5;color:var(--hc-ink-2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;cursor:pointer}
+  .lvsum.long{-webkit-line-clamp:5} .lvsum.full{-webkit-line-clamp:12}
+  .lvbody{margin:38px calc(-1 * var(--pad)) 0;padding:6px var(--pad) 0;display:flex;flex-direction:column;gap:36px}
+  .mbar+.lvbody,.mbar+.lvbody.mvbody{margin-top:0}
   .lvrow header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:12px}
-  .lvrow h2,.lvghead h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.2px}
-  .lvrow h2 span{font-weight:500;color:var(--hc-ink-3)}
+  .lvrow h2,.lvghead h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.015em}
+  .lvghead h2 span{font-weight:500;color:var(--hc-ink-3)}
   .lvall{border:0;background:none;color:var(--hc-ink-2);font:inherit;font-size:14px;font-weight:600;cursor:pointer;padding:6px 0}
   .lvscroll{display:grid;grid-auto-flow:column;grid-auto-columns:var(--lvw,clamp(128px,12vw,176px));gap:14px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x pan-y;margin:-10px calc(-1 * var(--pad)) -46px;padding:10px var(--pad) 46px;scroll-padding:0 var(--pad);scroll-snap-type:x proximity}
   .lvscroll::-webkit-scrollbar{display:none}
   .lvwide .lvscroll{--lvw:clamp(220px,22vw,320px)}
   .lvsoons .lvscroll{--lvw:clamp(220px,20vw,300px)}
   .lvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(128px,12vw,176px),1fr));gap:14px}
-  .lvp,.lvw{position:relative;display:block;width:100%;aspect-ratio:2/3;padding:0;border:0;border-radius:var(--hc-radius);overflow:hidden;background:var(--hc-fill-3);color:var(--hc-ink);font:inherit;text-align:left;cursor:pointer;scroll-snap-align:start;box-shadow:var(--hc-shadow-float);isolation:isolate;transition:transform .2s var(--ease)}
-  .lvw{aspect-ratio:16/9}
-  .lvp:hover,.lvw:hover{transform:translateY(-2px)}
-  .lvp img,.lvw img{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;animation:mlin .6s ease both}
+  .lvp,.lvw{display:flex;flex-direction:column;gap:10px;width:100%;min-width:0;padding:0;border:0;background:none;color:var(--hc-ink);font:inherit;text-align:left;cursor:pointer;scroll-snap-align:start}
+  .lvpi{position:relative;isolation:isolate;display:block;width:100%;aspect-ratio:2/3;border-radius:var(--hc-radius);overflow:hidden;background:var(--hc-fill-3);box-shadow:var(--hc-shadow-float);transition:transform .2s var(--ease)}
+  .lvw .lvpi{aspect-ratio:16/9}
+  :is(.lvp,.lvw):hover .lvpi{transform:translateY(-3px)}
+  :is(.lvp,.lvw,.lvsoon):focus-visible{outline:none} :is(.lvp,.lvw):focus-visible .lvpi,.lvsoon:focus-visible{outline:2px solid var(--hc-ink);outline-offset:2px}
+  .lvpi img{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;animation:mlin .6s ease both}
   .lvp img.wide,.lvw img.post{object-position:center 20%}
-  .lvp::after,.lvw::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(to top,rgba(var(--hc-shade-rgb),.86),rgba(var(--hc-shade-rgb),0) 55%)}
   .lvph{position:absolute;inset:0;z-index:-2;display:grid;place-items:center;opacity:.5}
   .lvph ha-icon,.lvph .ico{--mdc-icon-size:34px;width:34px;height:34px}
-  .lvt{position:absolute;left:12px;right:12px;bottom:11px;display:flex;flex-direction:column;gap:2px;min-width:0}
-  .lvt b{font-size:15px;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .lvt small{font-size:12px;color:var(--hc-ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .lvt .lvnote{color:var(--hc-ink-3)}
-  .lvnew{position:absolute;left:9px;top:9px;padding:3px 7px;border-radius:var(--hc-radius-sm);background:var(--hc-accent);color:var(--hc-on-accent);font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+  .lvt{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .lvt b{font-size:15px;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lvt small{font-size:13px;color:var(--hc-ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lvnew{position:absolute;left:8px;top:8px;padding:3px 9px;border-radius:999px;background:var(--hc-accent);color:var(--hc-on-accent);font-size:12px;font-weight:700}
+  .lvmark,.lvplay{${ONART}}
   .lvmark{position:absolute;right:9px;top:9px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--hc-scrim);backdrop-filter:blur(var(--hc-blur));-webkit-backdrop-filter:blur(var(--hc-blur))}
   .lvmark ha-icon{--mdc-icon-size:14px;width:14px;height:14px}
-  .lvplay{position:absolute;right:10px;top:10px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--hc-scrim);backdrop-filter:blur(var(--hc-blur));-webkit-backdrop-filter:blur(var(--hc-blur));opacity:.9}
+  .lvplay{position:absolute;left:10px;bottom:10px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--hc-scrim);backdrop-filter:blur(var(--hc-blur));-webkit-backdrop-filter:blur(var(--hc-blur))}
   .lvplay ha-icon{--mdc-icon-size:18px;width:18px;height:18px}
   .lvsoon{display:flex;align-items:center;gap:14px;padding:10px 14px;border:1px solid var(--hc-line);border-radius:var(--hc-radius);background:var(--hc-fill-2);color:var(--hc-ink);font:inherit;text-align:left;cursor:pointer;backdrop-filter:blur(var(--hc-blur));-webkit-backdrop-filter:blur(var(--hc-blur));min-width:0}
-  .lvsoon .lvt{position:static;flex:1}
+  .lvsoon .lvt{flex:1}
   .lvdate{flex:none;width:44px;display:flex;flex-direction:column;align-items:center;line-height:1.1}
-  .lvdate small{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--hc-ink-3)}
+  .lvdate small{font-size:11px;font-weight:700;color:var(--hc-ink-3)}
   .lvdate b{font-size:22px;font-weight:700}
-  .lvghead{margin-bottom:-14px}
+  .lvghead{margin-bottom:-18px}
   .lvempty{margin:0;color:var(--hc-ink-3);font-size:14px}
-  .lvback{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 16px 0 10px;border-radius:999px;font:inherit;font-size:14px;font-weight:600;color:var(--hc-ink);cursor:pointer}
-  .lvback ha-icon{--mdc-icon-size:18px;width:18px;height:18px}
-  .lvdgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,380px);gap:40px;align-items:start;margin-top:22px}
-  .lvep1{font-size:20px;font-weight:600;margin-bottom:6px}
-  .lvscores{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-  .lvscores span{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:999px;background:var(--hc-fill-4);font-size:14px;color:var(--hc-ink-2);backdrop-filter:blur(var(--hc-blur));-webkit-backdrop-filter:blur(var(--hc-blur))}
-  .lvscores b{color:var(--hc-ink);font-weight:700}
-  .lvscores ha-icon{--mdc-icon-size:16px;width:16px;height:16px}
-  .lvscores ha-icon[icon="mdi:star"]{color:var(--hc-warn)}
-  .mltitle .lvsum{-webkit-line-clamp:unset;display:block;cursor:default;max-width:68ch}
-  .lvside{padding:20px 22px;border:1px solid var(--hc-line);border-radius:var(--hc-radius-xl);background:var(--hc-pane);backdrop-filter:blur(var(--hc-blur-strong));-webkit-backdrop-filter:blur(var(--hc-blur-strong));color:var(--hc-ink)}
-  .lvside h3{margin:0 0 10px;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--hc-ink-3)}
-  .lvside dl+h3{margin-top:20px;padding-top:18px;border-top:1px solid var(--hc-line)}
-  .lvside dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:9px 16px;font-size:14px;line-height:1.35}
-  .lvside dt{color:var(--hc-ink-3)} .lvside dd{margin:0;font-weight:600;overflow-wrap:anywhere}
-  .lvload{margin:0 0 12px;font-size:13px;color:var(--hc-ink-3)}
-  .lveps header .seg.pseg{height:38px;min-width:0;overflow-x:auto;scrollbar-width:none}
-  .lveps header .seg.pseg button{flex:none;white-space:nowrap}
+  .lvep1{font-size:19px;font-weight:600;margin-bottom:4px}
+  .lvscores{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:8px} .lvscores b{color:var(--hc-ink);font-weight:700}
+  .lvside{margin-top:20px;padding:22px 26px;border:1px solid var(--hc-line);border-radius:var(--hc-radius-2xl);background:var(--hc-pane);backdrop-filter:blur(var(--hc-blur-strong));-webkit-backdrop-filter:blur(var(--hc-blur-strong));color:var(--hc-ink)}
+  .lvside dl{margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:18px 28px;font-size:15px;line-height:1.35}
+  .lvside dt{font-size:13px;color:var(--hc-ink-3)} .lvside dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}
+  .lvload{margin:0;font-size:13px;color:var(--hc-ink-3)}
   .lvsn{font-size:14px;color:var(--hc-ink-3)}
   .lvtag{margin:2px 0 8px;font-size:17px;font-style:italic;color:var(--hc-ink-2)}
   .lvtmdb{display:inline-flex;align-items:center;gap:5px;margin-top:16px;font-size:12px;color:var(--hc-ink-3);text-decoration:none}
@@ -405,18 +374,13 @@ export const libStyles = `
   .lveps li.on{background:var(--hc-fill-5);border-color:var(--hc-line-on)}
   .lveps li.seen .lvn,.lveps li.seen .lvt b{color:var(--hc-ink-3)}
   .lveps .lvn{font-size:15px;font-weight:700;text-align:center;color:var(--hc-ink-2)}
-  .lveps .lvt{position:static}
   .lveps li button{width:40px;height:40px;border:1px solid var(--hc-line);border-radius:50%;background:var(--hc-fill-3);color:var(--hc-ink);display:grid;place-items:center;cursor:pointer}
   .lveps li button ha-icon{--mdc-icon-size:18px;width:18px;height:18px}
   @media (max-width:900px){
-    .lv .lvhero .pills>button,.lv .lvhero .pills>.mldev{height:40px;padding:0 14px 0 12px;font-size:14px}
-    .lv .lvhero .pills>button.round{width:40px;padding:0}
-    .lv .lvhero .pills>button:is(.mlplay,.mvplay,.phplay){height:44px;padding:0 20px 0 16px;font-size:15px}
-    .lv{position:static;flex:1;min-height:0;padding:calc(116px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) var(--pad) calc(96px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))}
-    .lv.det{padding-top:calc(100px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))}
-    .lvhero h1{font-size:clamp(36px,10vw,56px);letter-spacing:-1.6px}
-    .lvdgrid{grid-template-columns:1fr;gap:22px}
-    .lvbody{gap:24px;margin-top:24px}
-    .lveps ol{grid-template-columns:1fr}
+    .lv{position:static;flex:1;min-height:0;padding:calc(96px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) var(--pad) calc(96px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))}
+    .lvbody{gap:28px;margin-top:26px}
+    .lvrow h2,.lvghead h2{font-size:20px}
+    .lvside{padding:18px 20px} .lvside dl{grid-template-columns:1fr 1fr;gap:14px 18px}
+    .lveps ol{grid-template-columns:1fr} .lveps header{flex-wrap:wrap}
   }
 `;

@@ -53,9 +53,9 @@
     graphs: [{ id: "gr1", entity: "sensor.living_room_temperature", room: "home", hours: 24 }, { id: "gr2", entity: "sensor.living_room_humidity", room: "living_room", hours: 24 }],
   };
   el.loadConfig = async () => { el.applyConfig(); };   // keep the dev config (acts as config.json)
-  el.hass = makeHass(h => { el.hass = { ...h }; });
+  const mock = makeHass(h => { el.hass = { ...h }; }); mock.userData = {};
+  el.hass = mock;
   el.panel = { url_path: "hacasa" };
-  el.hass.userData = {};
   el.addEventListener("hass-toggle-menu", () => console.log("[mock] hass-toggle-menu"));
   const route = () => ({ prefix: "/hacasa", path: location.hash.replace(/^#/, "") || "/" });
   el.route = route();

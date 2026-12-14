@@ -1,28 +1,12 @@
 // Settings → Screensaver: when it starts, what it shows (eight modes, one, in turns or by time of day), each mode's options,
 // what wakes it and the night. The studio preview on the left shows the mode whose tile was tapped last (p._svPick).
 import { html, nothing } from "lit";
-import { t, locale, timeOpts } from "./i18n.js";
+import { t } from "./i18n.js";
 import { field, check, pills, select, ofDomains } from "./settings.js";
 import { thisDevice, KINDS } from "./dynamic.js";
-import { saverCfg, saverMode, SAVER_MODES, MODE_INFO, SCENES, SUMMARY_BLOCKS } from "./saver.js";
+import { saverCfg, saverMode, SAVER_MODES, MODE_INFO, SUMMARY_BLOCKS } from "./saver.js";
 import { phoReady, phoFolders, phoKeywords } from "./integrations/photolib.js";
-import { landScene, LOOKS, visitorsOf } from "./saver-land.js";
-import { condText } from "./cards.js";
-
-const TRY_WX = [null, "sunny", "partlycloudy", "cloudy", "rainy", "snowy", "fog", "lightning-rainy"];
-const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
-/** the preview plays a whole day in about 20 seconds; stops at the end of the day or when the tab is left */
-function playDay(p) {
-  if (p._svPlay) return stopPlay(p);
-  p._svPick = "landscape"; p._svTime = p._svTime ?? nowMin();
-  const start = p._svTime; let n = 0;
-  p._svPlay = setInterval(() => {
-    if (p.stab !== "saver" || ++n > 240) return stopPlay(p);
-    p._svTime = (start + n * 6) % 1440; p.requestUpdate();
-  }, 80);
-  p.requestUpdate();
-}
-function stopPlay(p) { if (p._svPlay) { clearInterval(p._svPlay); p._svPlay = null; p.requestUpdate(); } }
+import { landFields } from "./land-settings.js";
 
 /** h = the settings page's own helpers: { grp, fdiv, number, set } */
 export function saverSettings(p, d, { grp, fdiv, number, set }) {
@@ -53,20 +37,7 @@ export function saverSettings(p, d, { grp, fdiv, number, set }) {
       ${fdiv(t("Weerbron"), html`<button @click=${() => p.openCardForm("weather")}>${t("Weerkaart instellen")}</button>`, t("dezelfde bron als de weerkaart"))}
       ${fdiv(t("Onderaan"), pills([{ v: "now", l: t("niets") }, { v: "hours", l: t("komende uren") }, { v: "week", l: t("deze week") }], c.weather.show, "hours", v => sub("weather", { show: v })))}
       ${field(t("Bewegende lucht"), check(c.weather.anim !== false, v => sub("weather", { anim: v ? undefined : false })), t("wolken, regen, sneeuw en onweer van de weerkaart"))}`,
-    landscape: () => { const tm = p._svTime ?? nowMin(), at = new Date(); at.setHours(0, tm, 0, 0); return html`
-      ${fdiv(t("Landschap"), html`<div class="svscenes">${Object.entries(SCENES()).map(([k, l]) => html`<button class=${c.landscape.scene === k ? "on" : ""} @click=${() => { sub("landscape", { scene: k === "mountains" ? undefined : k }); choose("landscape"); }}><i>${landScene(p, k, { look: c.landscape.look, weather: c.landscape.weather !== false, small: true })}</i><span>${l}</span></button>`)}</div>`,
-        t("de zon en de maan staan waar ze nu echt staan, de maan in zijn echte fase; de kleuren volgen de hoogte van de zon"))}
-      ${fdiv(t("Stijl"), pills(LOOKS().map(([v, l]) => ({ v, l })), c.landscape.look || "art", "art", v => { sub("landscape", { look: v }); choose("landscape"); }), t("getekend: rustige, vlakke vormen; realistisch: met reliëf, licht en schaduw"))}
-      ${field(t("Volgt het weer"), check(c.landscape.weather !== false, v => sub("landscape", { weather: v ? undefined : false })), t("wolken, regen, sneeuw, mist en onweer van de weerkaart; bewolking dempt zon, maan en sterren"))}
-      ${fdiv(t("Dieren"), pills([{ v: "off", l: t("uit") }, { v: "some", l: t("af en toe") }, { v: "often", l: t("vaak") }], c.landscape.life || "some", "some", v => sub("landscape", { life: v })), t("herten, een vos, zwanen, ganzen, een roofvogel of een luchtballon; welke hangt af van het landschap, het uur en het seizoen"))}
-      ${fdiv(t("Probeer"), html`<div class="svtry">
-        <div class="svtryt"><button class="ib" title=${p._svPlay ? t("Pauze") : t("Speel een dag af")} aria-label=${p._svPlay ? t("Pauze") : t("Speel een dag af")} @click=${() => playDay(p)}><ha-icon icon=${p._svPlay ? "mdi:pause" : "mdi:play"}></ha-icon></button>
-          <input type="range" min="0" max="1435" step="5" aria-label=${t("Tijd")} .value=${String(tm)} @input=${e => { stopPlay(p); p._svTime = +e.target.value; choose("landscape"); }}>
-          <b>${at.toLocaleTimeString(locale(), timeOpts())}</b></div>
-        <div class="chips">${TRY_WX.map(k => html`<button class=${(p._svWx || null) === k ? "on" : ""} @click=${() => { p._svWx = k; choose("landscape"); }}>${k ? condText(k) : t("Live")}</button>`)}</div>
-        ${c.landscape.life === "off" ? nothing : html`<div class="chips">${visitorsOf(c.landscape.scene).map(([k, l]) => html`<button class=${p._svShow?.kind === k ? "on" : ""} @click=${() => { p._svShow = { kind: k, at: Math.round(Date.now() / 1000 % 1e7) }; choose("landscape"); }}>${l}</button>`)}</div>`}
-        ${p._svTime != null || p._svWx || p._svShow ? html`<button class="svlive" @click=${() => { stopPlay(p); p._svTime = null; p._svWx = null; p._svShow = null; p.requestUpdate(); }}>${t("Terug naar nu")}</button>` : nothing}</div>`,
-        t("alleen in het voorbeeld links: speel een hele dag af, kies een tijd en een soort weer, of laat een dier langskomen"))}`; },
+    landscape: () => landFields(p, c.landscape, patch => sub("landscape", "scene" in patch && patch.scene === "mountains" ? { ...patch, scene: undefined } : patch), { where: "saver", row: fdiv, toggle: field, touched: () => { p._svPick = "landscape"; p.requestUpdate(); } }),
     photos: () => html`
       ${phoReady(p) ? (() => { const dirs = phoFolders(p), sel = ph.folders?.length ? ph.folders : ph.folder ? [ph.folder] : [];
         return fdiv(t("Mappen"), dirs.length ? chipList(dirs.map(f => [f.id, f.name]), v => sel.includes(v), v => { const l = toggleIn(sel, v); set("photos", clean({ ...ph, folder: undefined, folders: l.length ? l : undefined })); }) : html`<span class="mlnone">${t("open eerst de fotopagina")}</span>`, t("niets gekozen = alle bronnen; gedeeld met de fotokaart")); })()
@@ -150,14 +121,4 @@ export const saverSettingsStyles = `
   .settings .svsched select{flex:1}
   .settings .svtm{width:auto;min-width:96px}
   .settings .svnote{font-size:12px;color:var(--fg-3);margin:4px 16px 12px}
-  .settings .svscenes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%}
-  .settings .svscenes button{all:unset;cursor:pointer;border-radius:var(--hc-radius-md);overflow:hidden;box-shadow:inset 0 0 0 1px var(--hc-line);background:var(--hc-fill-1);font-size:12px;font-weight:600;color:var(--hc-ink)}
-  .settings .svscenes button.on{box-shadow:0 0 0 2px var(--hc-ink)}
-  .settings .svscenes i{display:block;height:56px;position:relative;overflow:hidden;container-type:size}
-  .settings .svtry{display:flex;flex-direction:column;gap:10px;width:100%}
-  .settings .svtryt{display:flex;align-items:center;gap:10px}
-  .settings .svtryt input{flex:1;margin:0}
-  .settings .svtryt b{min-width:64px;text-align:right;font-variant-numeric:tabular-nums}
-  .settings .svlive{align-self:flex-start}
-  .settings .svscenes span{display:block;padding:5px 8px}
 `;

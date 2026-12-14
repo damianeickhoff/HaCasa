@@ -1,12 +1,14 @@
 // Turns the Home Assistant registries + states into the panel's room/home model.
 // Rooms = areas. An entity belongs to an area directly or through its device.
-import { slug, roomSlug, domain, num, isOn, unavailable, isDown, daysUntil, atHome } from "./util.js";
+import { labFill, labRooms, labHome } from "./lab.js";
+import { slug, roomSlug, domain, num, isOn, unavailable, isDown, atHome } from "./util.js";
 import { attentionVisible, batteryNeedsAttention } from "./attention.js";
 import { t, locale } from "./i18n.js";
 import { isWashDataState, washDataParts } from "./integrations/washdata.js";
 import { headerReadings } from "./header-sensors.js";
 import { sortRoomsActive, activeCount } from "./active.js";
 import { dyn } from "./dynamic.js";
+import { wasteList } from "./waste.js";
 /** an area picture as HA stores it is its 512 px preview (/api/image/serve/<id>/512x512): stretched over a whole screen it is
  *  blurred and blocky, so the background takes the uploaded original from the same place (#194, coasting24) */
 const fullPic = u => u ? u.replace(/^(\/api\/image\/serve\/[^/]+\/)\d+x\d+$/, "$1original") : u;
@@ -31,18 +33,6 @@ export function entitiesByArea(hass) {
   return out;
 }
 
-/* pickup date of a waste sensor as YYYY-MM-DD. Afvalwijzer reports state "Tomorrow, 08-10-2026" with Sort_date 20261008;
-   others give an ISO date in the state or a date attribute */
-function wasteDate(s) {
-  const a = s.attributes || {}, sd = String(a.Sort_date ?? "");
-  if (/^\d{8}$/.test(sd)) return `${sd.slice(0, 4)}-${sd.slice(4, 6)}-${sd.slice(6, 8)}`;
-  for (const v of [a.Sorted_date, a.date, s.state]) {
-    if (!v) continue;
-    const m = String(v).match(/(\d{1,2})-(\d{1,2})-(\d{4})/); if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-    if (!isNaN(new Date(v))) return String(v).slice(0, 10);
-  }
-  return null;
-}
 const isOpState = e => e.reg.translation_key === "operation_state" || /_operation_state$/.test(e.id) || isWashDataState(e);   // WashData's state sensor stands in for one (integrations/washdata.js)
 
 function classify(list, config = {}, hass = {}) {
@@ -148,6 +138,7 @@ export function buildRooms(hass, config) {
   const byArea = entitiesByArea(hass);
   const areas = Object.values(hass.areas || {});
   const players = Object.keys(hass.states).filter(id => id.startsWith("media_player.") && !hass.entities?.[id]?.hidden);   // once, not per room
+  const taken = new Set();   // addresses in use: 卧室1 and 书房1 both come down to "1", so the second one goes by its area id (issue 264)
   let rooms = areas.map(a => {
     // entities added to this room in edit mode (pages[area].add) join the area's own, marked so the cards know
     // an entity of the area itself that was also added by hand is marked too: a sensor picked from "In this room" needs it for its value card (#283)
@@ -156,7 +147,7 @@ export function buildRooms(hass, config) {
     const extra = [...add].filter(id => hass.states[id] && !own.some(e => e.id === id)).map(id => ({ id, reg: hass.entities?.[id] || {}, state: hass.states[id], added: true }));
     const ents = classify([...own, ...extra], config, hass);
     ents.media = linkMedia(hass, ents.media, config, new Set(config.pages?.[a.area_id]?.add || []), players);
-    const s = roomSlug(a.name, a.area_id), pg = config.pages?.[a.area_id] || {};
+    const s = [roomSlug(a.name, a.area_id), slug(a.area_id)].find(x => x && !taken.has(x)) || a.area_id, pg = config.pages?.[a.area_id] || {}; taken.add(s);
     const tempId = pg.temperature === "none" ? null : pg.temperature || null;
     const humId = pg.humidity === "none" ? null : pg.humidity || null;
     return {
@@ -173,7 +164,7 @@ export function buildRooms(hass, config) {
       active: activeCount(hass, ents),   // things on, for the dynamic order and the count in the top bar (active.js)
     };
   });
-  const cfg = config.rooms;
+  const cfg = config.rooms, list0 = rooms;
   if (Array.isArray(cfg)) {
     rooms = cfg.map(c => {
       const key = typeof c === "string" ? c : c.area;
@@ -190,6 +181,7 @@ export function buildRooms(hass, config) {
       .sort((a, b) => a.name.localeCompare(b.name, locale()));
     if (config.maxRooms) rooms = rooms.slice(0, config.maxRooms);
   }
+  rooms = labRooms(rooms, list0, hass);
   // Settings → Top bar: rooms with the most things on first, the same number alphabetically (also over a fixed room list)
   if (dyn({ config }, "activeRooms")) rooms = sortRoomsActive(rooms, locale());
   return rooms;
@@ -204,6 +196,7 @@ const pick = (hass, id, fallbackDomain) => {
 /** Everything the home view needs, aggregated across the rooms. */
 export function buildHome(hass, config, rooms, notifications = []) {
   const h = config.home || {};
+  rooms = labHome(rooms, hass);
   const all = rooms.flatMap(r => r.ents.all.map(e => ({ ...e, room: r })));
   const lights = all.filter(e => domain(e.id) === "light" && !e.reg.entity_category);
   const doors = rooms.flatMap(r => r.ents.doors.map(e => ({ ...e, room: r })));
@@ -222,16 +215,13 @@ export function buildHome(hass, config, rooms, notifications = []) {
   for (const s of Object.values(hass.states)) if (domain(s.entity_id) === "automation" && s.state === "unavailable")
     attention.push({ kind: "automation", id: s.entity_id, name: s.attributes.friendly_name || s.entity_id, text: t("automatisering mislukt"), icon: "mdi:robot-dead-outline", since: s.last_changed });
 
-  const waste = (h.waste || []).map(w => { const s = hass.states[w.entity]; if (!s) return null;
-    const date = wasteDate(s), d = date ? daysUntil(date) : (num(s.attributes?.Days_until) ?? null);
-    return { label: w.label || s.attributes.friendly_name, state: s.state, date, days: d, entity: w.entity }; })
-    .filter(Boolean).sort((a, b) => (a.days ?? 99) - (b.days ?? 99));
+  const waste = wasteList(hass, h);   // the chosen sensors, or the ones it finds (waste.js)
 
   const scenes = h.scenes ? h.scenes.map(id => hass.states[id]).filter(Boolean)
     : Object.values(hass.states).filter(s => domain(s.entity_id) === "scene").slice(0, 4);
 
   const temps = rooms.map(r => r.temp).filter(x => x != null), hums = rooms.map(r => r.hum).filter(x => x != null);
-  const en = h.energy || {};
+  const en = labFill(hass, "energy", h.energy);
   const calendars = h.calendars || Object.values(hass.states).filter(s => domain(s.entity_id) === "calendar").map(s => s.entity_id);
   return {
     calendars, appliances: (h.appliances || []).filter(a => a.power), sun: hass.states["sun.sun"] || null,

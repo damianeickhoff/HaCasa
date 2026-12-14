@@ -14,9 +14,11 @@ import { thumbSrc, keepThumb } from "../thumbs.js";
 import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { keyed } from "lit/directives/keyed.js";
-import { t, locale } from "../i18n.js";
+import { t, locale, getLang } from "../i18n.js";
+import { viewing } from "../profiles.js";
 import { pressDir, ico } from "../cards.js";
 import { libRoom, libBg, libStyles } from "./libpage.js";
+import { stageStyles } from "./stage.js";
 import { tmdbFillAll, tmdbKey } from "./tmdb.js";
 
 /** file names as titles ("Pop_Around_the_Clock-Muse__Simulation_Theory-1164980229") read as words: underscores to spaces,
@@ -42,8 +44,8 @@ const jhItem = x => { const ep = x.type === "Episode";
     // for the details view (libpage.js): the series an episode belongs to, age rating, critics, when it was last played
     sid: ep ? x.series_id || "" : "", season: x.season, ep: x.episode, age: x.official_rating || "", critic: x.critic_rating ?? null, last: x.last_played_date || "", left: x.unplayed_count ?? null }; };
 export { jhItem, jhKey };
-/* JellyHA is added once per Jellyfin user (a config entry each). Every person in HA picks theirs (Settings → Media →
-   Jellyfin-account, kept per HA user), so Continue watching, Next up, watched and favourites are their own; unset, JellyHA
+/* JellyHA is added once per Jellyfin user (a config entry each). Every person in HA picks theirs (Settings → Pages →
+   Jellyfin-account, a personal setting), so Continue watching, Next up, watched and favourites are their own; unset, JellyHA
    answers with its first entry. Each JellyHA command and action takes config_entry_id for that */
 const JA = { ents: null, list: [], titles: new Map(), asked: false };
 export function jhAccounts(p) {
@@ -53,11 +55,13 @@ export function jhAccounts(p) {
     for (const e of Object.values(ents || {})) if (e.platform === "jellyha") { const d = devs[e.device_id], c = d?.primary_config_entry || d?.config_entries?.[0]; if (c && !ids.has(c)) ids.set(c, d.name_by_user || d.name); }
     JA.list = [...ids].map(([id, dev]) => ({ id, dev }));
   }
-  if (JA.list.length > 1 && !JA.asked) { JA.asked = true;   // the entries' own titles ("Jellyfin (name)"); someone who isn't an admin may not see them
+  if (JA.list.length > 1 && !JA.asked) { JA.asked = true;   // the entries' own titles, with the Jellyfin user's name in them
     p.hass.callWS({ type: "config_entries/get", domain: "jellyha" }).then(l => { for (const e of l || []) JA.titles.set(e.entry_id, e.title); p.requestUpdate(); }).catch(() => {}); }
   return JA.list.map((a, i) => ({ id: a.id, name: JA.titles.get(a.id) || `${a.dev || "Jellyfin"} (${i + 1})` }));
 }
-export const jhEntry = p => { const v = p.config.media?.accounts?.[p.hass.user?.id]?.jellyha; return v && jhAccounts(p).some(a => a.id === v) ? v : undefined; };
+/** the account chosen in these settings; before 3.2 beta 13 it was kept with the library, per user. "" = the first one */
+export const jhChoice = (p, cfg) => cfg.jellyfin ?? cfg.media?.accounts?.[viewing() || p.hass.user?.id]?.jellyha ?? "";
+export const jhEntry = p => { const v = jhChoice(p, p.config); return v && jhAccounts(p).some(a => a.id === v) ? v : undefined; };
 /** a JellyHA websocket command or action's data, for this person's Jellyfin account */
 export const jhAs = (p, msg) => { const e = jhEntry(p); return e ? { ...msg, config_entry_id: e } : msg; };
 /** after "watched" or "favourite" was changed in HaCasa: the same change in the kept lists, so the page shows it at once
@@ -76,15 +80,21 @@ function jhKey(p) {
   const upd = ents.find(e => /library_update/.test(e.translation_key || "") || /(last_library_update|letztes_bibliotheksupdate)$/.test(e.entity_id));
   return `${st[upd?.entity_id || "sensor.jellyha_last_library_update"]?.state || ""}|${jhEntry(p) || ""}`;   // another account: everything again
 }
+/** whose account and which language a kept list was made for */
+const madeFor = p => `${jhEntry(p) || ""}|${getLang()}`;
+/** a request is done: the lists are made again, which also asks again when the account or the language changed meanwhile
+ *  (the first request can leave before the settings are there) */
+function fetched(p, x) { x.busy = false; p._mlCache = null; p._mlPage = null; p.requestUpdate(); }
 function jellyGroups(p) {
-  const key = jhKey(p); if (key == null) return [];
+  if (jhKey(p) == null) return [];
+  const key = `${jhKey(p)}|${getLang()}`;   // the names of the groups are in the language of that moment
   if (!JH.busy && (key !== JH.key || Date.now() - JH.at > 15 * 60000)) {
     JH.busy = true; JH.key = key; JH.at = Date.now();
     const lim = Math.min(30, +(p.config.media?.max || 0) || 12), get = ty => p.hass.callWS(jhAs(p, { type: "jellyha/get_latest_items", item_types: [ty], limit: lim })).then(r => r?.items || []).catch(() => []);
     Promise.all([get("Movie"), get("Episode")]).then(([m, e]) => {
       JH.groups = [{ id: "jellyha:movies", name: `Jellyfin · ${t("Films")}`, items: m.map(jhItem) }, { id: "jellyha:episodes", name: `Jellyfin · ${t("Afleveringen")}`, items: e.map(jhItem) }];
       p._mlCache = null; p.requestUpdate();
-    }).finally(() => { JH.busy = false; });
+    }).finally(() => fetched(p, JH));
   }
   return JH.groups;
 }
@@ -233,7 +243,7 @@ function arrSort(list, pf) {
 }
 function arrGroups(p) {
   const cals = arrCals(p); if (!cals.length) return [];
-  const key = cals.map(e => e.entity_id).join();
+  const key = `${cals.map(e => e.entity_id).join()}|${getLang()}`;
   if (!ARR.busy && (key !== ARR.key || Date.now() - ARR.at > 30 * 60000)) {
     ARR.busy = true; ARR.key = key; ARR.at = Date.now();
     const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -244,7 +254,7 @@ function arrGroups(p) {
       return { id: `arr:${e.entity_id}`, name: per(pf) > 1 ? `${name} · ${p.hass.states[e.entity_id]?.attributes.friendly_name || e.entity_id}` : name, soon: true,
         items: arrSort((Array.isArray(evs) ? evs : []).map(ev => arrItem(pf, ev, today)).filter(x => x.title), pf) };
     }).catch(() => null))).then(gs => { ARR.groups = gs.filter(Boolean); p._mlCache = null; p._mlPage = null; p.requestUpdate(); })
-      .finally(() => { ARR.busy = false; });
+      .finally(() => fetched(p, ARR));
   }
   return ARR.groups;
 }
@@ -263,11 +273,11 @@ function withPosters(groups, libs) {
 
 /** every source there is, picked or not: { id, name, items }; worked out once per state update */
 export function mediaCandidates(p) {
-  const c = p._mlCache; if (c && c.states === p.hass.states) return c.list;
+  const c = p._mlCache, who = madeFor(p); if (c && c.states === p.hass.states && c.who === who) return c.list;
   const sensors = Object.values(p.hass.states).filter(s => s.entity_id.startsWith("sensor.") && s.attributes?.data)
     .map(s => ({ id: s.entity_id, name: s.attributes.friendly_name || s.entity_id, items: mediaItems(s).map(x => ({ ...x, recent: true })) })).filter(g => g.items.some(x => x.poster || x.fanart));
   const lib = [...sensors, ...jellyGroups(p), ...plexGroups(p)], list = [...lib, ...withPosters(arrGroups(p), [...lib, ...(PX.full || [])])];
-  p._mlCache = { states: p.hass.states, list };
+  p._mlCache = { states: p.hass.states, who, list };
   return list;
 }
 /** the chosen sources with their titles, empty ones left out */
@@ -282,7 +292,7 @@ function jellyLibrary(p, key) {
   if (!JHL.busy && (key !== JHL.key || Date.now() - JHL.at > 15 * 60000)) {
     JHL.busy = true; JHL.key = key; JHL.at = Date.now();
     p.hass.callWS(jhAs(p, { type: "jellyha/get_items" })).then(r => { JHL.items = Array.isArray(r?.items) ? r.items : []; p._mlPage = null; p.requestUpdate(); })
-      .catch(() => {}).finally(() => { JHL.busy = false; });
+      .catch(() => {}).finally(() => fetched(p, JHL));
   }
   return JHL.items;
 }
@@ -290,7 +300,7 @@ const byAdded = (a, b) => String(b.added || "").localeCompare(String(a.added || 
 /** the page's sources: the sensors with all their titles, and from JellyHA the whole library (movies, series, videos, newest
  *  first) plus the newest episodes; before the library has arrived, the newest movies stand in */
 function pageSources(p) {
-  const c = p._mlPage; if (c && c.states === p.hass.states && c.lib === JHL.items && c.plex === PX.full) return c.list;
+  const c = p._mlPage, who = madeFor(p); if (c && c.states === p.hass.states && c.who === who && c.lib === JHL.items && c.plex === PX.full) return c.list;
   const pick = p.config.media?.sensors, ok = id => !Array.isArray(pick) || pick.includes(id);
   const key = jhKey(p), items = key != null ? jellyLibrary(p, key) : null, base = mediaCandidates(p);
   const lib = items ? [["jellyha:movies", t("Films"), ["Movie"]], ["jellyha:series", t("Series"), ["Series"]], ["jellyha:videos", t("Video's"), ["Video", "MusicVideo"]]]
@@ -300,7 +310,7 @@ function pageSources(p) {
   const list = [...base.filter(g => !g.id.startsWith("jellyha:") && ok(g.id)).map(g => g.id.startsWith("plex:") ? pf(g.id) || g : g),
     ...(lib.length ? (libOk ? lib.slice(0, 2) : []) : base.filter(g => g.id === "jellyha:movies" && ok(g.id))),
     ...base.filter(g => g.id === "jellyha:episodes" && ok(g.id)), ...(libOk ? lib.slice(2) : [])].filter(g => g.items.length);
-  p._mlPage = { states: p.hass.states, lib: JHL.items, plex: PX.full, list };
+  p._mlPage = { states: p.hass.states, who, lib: JHL.items, plex: PX.full, list };
   return list;
 }
 export const mlibReady = p => p.config.media?.off !== true && mediaSources(p).length > 0;
@@ -385,16 +395,6 @@ const hay = x => [x.title, x.series, x.release, x.genres, x.number].filter(Boole
 export const passes = (f, e) => { const v = f.view || "all", q = String(f.q || "").trim().toLowerCase();
   return (v === "all" || (v === "new" && isNew(e.x)) || (v === "unseen" && e.x.played === false) || (v === "fav" && e.x.fav) || v === `src:${e.gi}`) && (!f.genre || genresOf(e.x).includes(f.genre))
     && (!q || q.split(/\s+/).every(w => hay(e.x).includes(w))); };
-/* how many of the main views fit in the pill (like the music bar): one fewer while it overflows, again from the start
-   when the width changes */
-export function fitBar(p, n) {
-  p.updateComplete.then(() => {
-    const seg = p.renderRoot.querySelector(".mltitle .mlfilt .seg.pseg.mlseg"); if (!seg) return;
-    const w = seg.parentElement.clientWidth;
-    if (p._mlFitW !== w) { p._mlFitW = w; if (p._mlFit != null) { p._mlFit = null; p.requestUpdate(); return; } }
-    if (seg.scrollWidth > seg.clientWidth + 1 && n > 1) { p._mlFit = n - 1; p.requestUpdate(); }
-  });
-}
 export function mlibSel(p) {
   const src = pageSources(p); if (!src.length) return null;
   const f = p._mlFilt || {}, all = src.flatMap((g, gi) => g.items.map((x, ii) => ({ gi, ii, x })));
@@ -468,32 +468,12 @@ export const mlibStyles = `
   @keyframes mlin{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:none}}
   .card.mlib.mlsel{box-shadow:0 0 0 2px var(--hc-ink),0 10px 30px rgba(var(--hc-shadow-rgb),calc(.35 * var(--hc-shadow-k)))}
   .card.mlib .c{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .mltitle .sub{max-width:60ch}
-  .mltitle .mlsum{margin:8px 0 0;max-width:62ch;font-size:15px;line-height:1.5;color:var(--fg-2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;cursor:pointer;text-shadow:0 1px 10px rgba(var(--hc-shadow-rgb),calc(.45 * var(--hc-shadow-k)))}
-  .mltitle .mlsum.full{-webkit-line-clamp:6}
-  .mltitle .pills{margin-top:14px}
-  .mltitle .pills ha-icon{--mdc-icon-size:17px;width:17px;height:17px}
-  .mltitle .pills .mlplay{background:var(--hc-accent);color:var(--hc-on-accent)}
-  .mltitle .pills .mldev{position:relative;display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px 0 10px;border:1px solid var(--line);border-radius:999px;background:var(--hc-fill-2);backdrop-filter:blur(var(--hc-blur));-webkit-backdrop-filter:blur(var(--hc-blur));color:var(--hc-ink);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
-  .mltitle .pills .mldev .dd{--mdc-icon-size:15px;width:15px;height:15px;opacity:.7;margin-left:-2px}
-  .mltitle .pills .mldev select{position:absolute;inset:0;opacity:0;cursor:pointer;font:inherit;width:100%}
-  .mltitle .pills .mlnodev{opacity:.75}
-  .mltitle h1.long{font-size:clamp(40px,4.8vw,68px);letter-spacing:-2px}
-  .mltitle h1.xlong{font-size:clamp(32px,3.6vw,52px);letter-spacing:-1.2px}
-  .mltitle .mlfilt{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:18px}
-  .mltitle .mlfilt .fi{--mdc-icon-size:20px;width:20px;height:20px;color:var(--fg-2)}
-  .mltitle .mlfilt .seg.pseg{height:40px}
-  .mltitle .mlfilt .seg.pseg>button:not(.on){color:var(--hc-ink)}   /* the media pages' tabs: full ink, not the More pages' dim labels */
-  .mltitle .mlfilt .mlgen{position:relative;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px 0 12px;border:1px solid var(--line);border-radius:999px;background:var(--hc-fill-3);backdrop-filter:blur(var(--hc-blur));-webkit-backdrop-filter:blur(var(--hc-blur));color:var(--hc-ink);font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer;white-space:nowrap}
-  .mltitle .mlfilt .mlgen.on{background:var(--hc-accent);color:var(--hc-on-accent)}
-  .mltitle .mlfilt .mlgen ha-icon{--mdc-icon-size:16px;width:16px;height:16px}
-  .mltitle .mlfilt .mlgen .dd{opacity:.7}
-  .mltitle .mlfilt .mlgen select{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;font:inherit}
+${stageStyles}
 ${libStyles}
 `;
 
 /** the page as the panel lists it (LIB_PAGES in pages.js): in the room bar unless turned off, else under More */
 export const MEDIA_PAGE = {
   key: "mediatheek", icon: "mdi:movie-open-outline", name: () => t("Mediatheek"),
-  ready: mlibReady, inBar: p => p.config.media?.room !== false, bg: p => libBg(p), room: p => libRoom(p),   // the page itself: libpage.js
+  ready: mlibReady, inBar: p => p.config.media?.room !== false, bg: p => libBg(p), bgClass: "mublur", room: p => libRoom(p),   // the page itself: libpage.js
 };

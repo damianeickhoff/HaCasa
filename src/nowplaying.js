@@ -128,8 +128,8 @@ export function nowPlaying(p, phone) {
 export const nowPlayingStyles = `
   .npbar,.npsheet{position:fixed;z-index:42;left:var(--pad);right:var(--pad);box-sizing:border-box;border-radius:var(--hc-radius);
     background:rgba(60,60,60,.45);backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.4);-webkit-backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.4);border:1px solid var(--line);
-    bottom:calc(74px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))}
-  .npbar.nobnav,.npsheet.nobnav{bottom:calc(10px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))}
+    bottom:calc(74px + var(--sb,0px))}
+  .npbar.nobnav,.npsheet.nobnav{bottom:calc(10px + var(--sb,0px))}
   .npbar{display:flex;align-items:center;gap:8px;height:64px;padding:8px;overflow:hidden;animation:upT .4s var(--ease) both;touch-action:pan-x}
   :host(.in-card) .npbar,:host(.in-card) .npsheet,:host(.in-card) .np-back{position:absolute}
   .npbar .np-main{all:unset;flex:1;min-width:0;display:flex;align-items:center;gap:12px;cursor:pointer;height:100%}
@@ -170,6 +170,6 @@ export const nowPlayingStyles = `
   .npsheet .np-row .np-btn{flex:1;width:auto;height:46px}
   .npsheet .np-row .np-btn.wide{flex:1.6}
   @media (max-width:900px){
-    :host(.np) .strip,:host(.np) .page{padding-bottom:calc(90px + 74px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))}
+    :host(.np) .strip,:host(.np) .page{padding-bottom:calc(106px + 74px + var(--sb))}
   }
 `;

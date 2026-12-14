@@ -21,6 +21,7 @@ import { INK } from "./tokens.js";
 import { PARTS } from "./parts.js";
 import { field } from "./settings.js";
 import { lookCss, LOOK_INPUTS } from "./theme-look.js";
+import { washImage, flatWash, WASH, WASH_A, WASHES } from "./livephoto.js";
 
 /* ---------- the file ---------- */
 const HEAD = /^\s*\/\*\s*HaCasa theme\b([\s\S]*?)\*\/\s*/i;
@@ -57,7 +58,7 @@ export const baseFields = b => ({ theme: undefined, themeMode: undefined, ...(BA
 /** the inputs a theme sets; everything in INK (tokens.js) is computed from them on every surface */
 export const INPUTS = ["--hc-ink-rgb", "--hc-ink-inverse-rgb", "--hc-accent-color", "--hc-on-accent-color", "--hc-accent-soft-color", "--hc-lit-color", "--hc-lit-ink-rgb", "--hc-lit-icof",
   "--hc-surface", "--hc-lit", "--hc-lit-tinted", "--hc-lit-follow", "--hc-radius", "--hc-radius-sm", "--hc-blur", "--hc-gap", "--hc-shadow-rgb", "--hc-shadow-k",
-  "--hc-shadow", "--hc-shade-rgb", "--hc-neutral-rgb", "--hc-pane-rgb", "--hc-pane-2-rgb", "--hc-page", "--hc-font", "--hc-wash",
+  "--hc-card-shadow-color", "--hc-card-shadow-y", "--hc-card-shadow-blur", "--hc-shadow", "--hc-shade-rgb", "--hc-neutral-rgb", "--hc-pane-rgb", "--hc-pane-2-rgb", "--hc-page", "--hc-font", "--hc-wash",
   "--hc-warn", "--hc-alert", "--hc-ok", "--hc-open", "--hc-heat", ...LOOK_INPUTS];
 const DERIVED = new Set([...INK.matchAll(/(--hc-[\w-]+)\s*:/g)].map(m => m[1]));
 
@@ -125,6 +126,7 @@ const glassAt = (smoke, a) => `rgba(${smoke ? SMOKE : GLASS},${a})`;   // litera
 // what the editor offers and writes into a theme: theme content, not Nova's own styling
 const ACCENTS = ["#f2b63a", "#f2694b", "#7aa7ff", "#8fbf7a", "#c56bff"];   // literal: accent choices
 const SURFS = ["#ffffff", "#f4ece0", "#dfe6ea", "#2a2d33", "#0e121e"];   // literal: surface choices
+const SHADOW = "#000000", SHADOWS = ["#000000", "#959da5", "#2b2440", "#4a2c17", "#7aa7ff", "#f2b63a"];   // literal: shadow choices
 const STATES = { "--hc-open": ["#6f8fd6", "#7db8ff", "#4fa08a"], "--hc-heat": ["#c8502e", "#e2553b", "#e8892a"], "--hc-cool": ["#4f9fd0", "#3f86b5", "#6cc3d5"], "--hc-warn": ["#f2b63a", "#f0a03a", "#e0c04a"], "--hc-alert": ["#f27a5c", "#e2553b", "#d6336c"], "--hc-ok": ["#8fd16a", "#5fae7a", "#4fb3a5"] };   // literal: state colour choices
 const LITS = ["#f0a03a", "#ddae7b", "#3d6fd9", "#e8592a", "#8fbf7a"];   // literal: lit card choices
 const SMOKE = "14,16,20", GLASS = "255,255,255", INK_DARK = "29,29,31", PICK0 = "#f2b63a", ON_DARK = "#1d1d1f", ON_LIGHT = "#ffffff", ACCENT0 = "rgba(255,255,255,.9)", DARKEN = "brightness(.1)";   // literal: values the editor writes
@@ -185,7 +187,7 @@ export function themeEditor(p) {
     const empty = !Object.keys(next.tokens).length && !next.custom.trim();
     commit({ themeCss: empty ? undefined : serializeTheme({ ...next, meta: { name: next.meta.name || t("Mijn thema"), version: next.meta.version || "1", ...next.meta, base: next.meta.base || base } }), ...extra }, quiet);
   };
-  const setTok = patch => { const tokens = { ...tok }; for (const [k, v] of Object.entries(patch)) { if (v == null || v === "") delete tokens[k]; else tokens[k] = v; } write({ ...th, tokens }); };
+  const setTok = (patch, extra) => { const tokens = { ...tok }; for (const [k, v] of Object.entries(patch)) { if (v == null || v === "") delete tokens[k]; else tokens[k] = v; } write({ ...th, tokens }, extra); };
   const tab = ed.tab || "style";
   const tabs = [["style", t("Stijl")], ["css", "CSS"], ["share", t("Delen")], ["gallery", t("Galerij")]];
   const { errors, warns } = themeCheck(text);
@@ -199,7 +201,7 @@ export function themeEditor(p) {
   </div>`;
 }
 
-function swatches(cur, list, def, on, label) {
+export function swatches(cur, list, def, on, label) {
   const custom = cur && !list.includes(cur.toLowerCase());
   return html`<div class="hct-sw">
     ${def ? html`<button class=${!cur ? "on def" : "def"} title=${def} @click=${() => on(null)}><i></i></button>` : nothing}
@@ -264,15 +266,48 @@ function styleBody(p, th, tok, base, novaBase, presets, isPreset, pickPreset, sl
       ${field(t("Dekking"), range(surfA, 0, 90, 1, "%", (v, live) => slide("--hc-surface", "")(glassAt(smoke, v / 100), live)), t("hoeveel van de foto door de kaarten heen schijnt"))}
       ${field(t("Vervaging"), range(px("--hc-blur", 16), 0, 40, 1, "px", slide("--hc-blur", "px")))}
     `) : nothing}
+    ${overlay(p, tok, setTok, th, base)}
     ${grp(t("Vorm en ruimte"), html`
       ${novaBase ? field(t("Hoeken"), range(px("--hc-radius", 8), 0, 28, 1, "px", slide("--hc-radius", "px", v => ({ "--hc-radius-sm": Math.round(v * .75) + "px" })))) : nothing}
       ${field(t("Ruimte tussen kaarten"), range(px("--hc-gap", 6), 0, 24, 1, "px", slide("--hc-gap", "px")))}
-      ${field(t("Schaduw"), html`<div class="seg">${[["0", t("geen")], ["", t("zacht")], ["2", t("sterk")]].map(([v, l]) => html`<button class=${(tok["--hc-shadow-k"] ?? "") === v ? "on" : ""} @click=${() => setTok({ "--hc-shadow-k": v || null })}>${l}</button>`)}</div>`)}
       ${field(t("Lettertype"), html`<select @change=${e => setTok({ "--hc-font": e.target.value || null })}>${Object.entries(FONTS()).map(([v, l]) => html`<option value=${v} ?selected=${(tok["--hc-font"] || "") === v}>${l}</option>`)}</select>`, t("alleen lettertypen die al op je apparaat staan; er wordt niets van internet geladen"))}
     `)}
+    ${shadow(tok, base, novaBase, slide, px, setTok)}
     ${finer(p, tok, base, novaBase, slide, px, setTok)}
     ${grp(t("Leesbaarheid"), html`<div class="hct-read">${checks.map(([l, r, min]) => html`<div><i class=${r >= min ? "ok" : r >= min * .75 ? "meh" : "bad"}></i><span>${l}</span><b>${r.toFixed(1)}:1</b></div>`)}</div>`,
       t("Gemeten over een gemiddelde foto. 4,5:1 leest goed; daaronder krijg je een waarschuwing als je het thema deelt."))}`;
+}
+
+/** the overlay between the background and the cards (--hc-wash): the look's own, one colour, or none. A page or the default
+ *  background may have one of its own, which goes first: choosing one here takes the default background's away, and a page that
+ *  keeps its own is named, with a button to let them all follow */
+function overlay(p, tok, setTok, th, base) {
+  const v = tok["--hc-wash"], kind = v == null ? "" : v === "none" ? "off" : "own", c = kind === "own" && flatWash(v) ? rgbaOf(v) : null;
+  const hex = c ? "#" + c.rgb.map(x => x.toString(16).padStart(2, "0")).join("") : null, a = c ? Math.round(c.a * 100) : WASH_A;   // neither: a gradient written by hand in the CSS tab
+  const d = p.draft, bare = o => ({ ...o, wash: undefined, washColor: undefined, washA: undefined }), own = o => !!o?.wash && o.wash !== "theme", def = own(d.pageBg), pages = Object.keys(d.pages || {}).filter(k => own(d.pages[k]));
+  const free = def ? { pageBg: bare(d.pageBg) } : {};
+  const put = (w, live) => { if (live) p.draft = { ...p.draft, ...free, themeCss: serializeTheme({ ...th, meta: { name: t("Mijn thema"), version: "1", ...th.meta, base }, tokens: { ...tok, "--hc-wash": w } }) }; else setTok({ "--hc-wash": w }, free); };
+  const names = pages.map(k => k === "home" ? t("Startpagina") : p.rooms.find(r => r.id === k)?.name || k);
+  return grp(t("Overlay"), html`
+    ${field(t("Over de achtergrond"), html`<div class="seg">${[["", t("standaard")], ["own", t("eigen")], ["off", t("uit")]].map(([k, l]) => html`<button class=${kind === k && !def ? "on" : ""} @click=${() => { if (k !== kind || def) put(k === "own" ? (kind === "own" ? v : washImage(WASH, WASH_A)) : k === "off" ? "none" : null); }}>${l}</button>`)}</div>`, def ? t("nu geldt de overlay van de standaardachtergrond (Instellingen → Pagina's); wat je hier kiest, komt daarvoor in de plaats") : t("een waas over de foto, zodat de tekst goed leest; een pagina kan een eigen overlay kiezen"))}
+    ${kind === "own" ? html`${field(t("Kleur"), swatches(hex, WASHES, "", x => put(washImage(x || WASH, a)), t("Kleur van de overlay")))}
+      ${field(t("Dekking"), range(a, 0, 100, 1, "%", (x, live) => put(washImage(hex || WASH, x), live)), t("0% = onzichtbaar, 100% = alleen de kleur"))}` : nothing}
+    ${pages.length ? html`<div class="hct-pgs"><span>${t("Met een eigen overlay: {s}", { s: names.join(", ") })}</span><button @click=${() => setTok({}, { ...free, pages: Object.fromEntries(Object.entries(d.pages).map(([k, o]) => [k, pages.includes(k) ? bare(o) : o])) })}>${t("Laat ze het thema volgen")}</button></div>` : nothing}`);
+}
+
+/** the shadow under cards, pills and the top bar: one of three strengths (--hc-shadow-k, every shadow), or a colour, blur and distance of
+ *  your own. The sliders stop where the row of cards (it scrolls, so it clips) would cut the shadow off */
+function shadow(tok, base, novaBase, slide, px, setTok) {
+  const C = "--hc-card-shadow-color", Y = "--hc-card-shadow-y", B = "--hc-card-shadow-blur", K = "--hc-shadow-k", y0 = novaBase ? 12 : 8, b0 = novaBase ? 32 : 24;
+  const own = [C, Y, B].some(k => tok[k] != null), k0 = own ? "own" : tok[K] ?? "", c = rgbaOf(tok[C]) || { rgb: hexRgb(SHADOW), a: .35 };
+  const hex = "#" + c.rgb.map(v => v.toString(16).padStart(2, "0")).join(""), col = (h, a) => `rgba(${hexRgb(h).join(",")},${a})`;
+  const pick = v => setTok(v === "own" ? { [K]: null, [C]: col(SHADOW, .35), [Y]: y0 + "px", [B]: b0 + "px" } : { [K]: v || null, [C]: null, [Y]: null, [B]: null });
+  return grp(t("Schaduw"), html`
+    ${field(t("Onder de kaarten"), html`<div class="seg">${[["0", t("geen")], ["", t("zacht")], ["2", t("sterk")], ["own", t("eigen")]].map(([v, l]) => html`<button class=${k0 === v ? "on" : ""} @click=${() => { if (v !== k0) pick(v); }}>${l}</button>`)}</div>`, t("ook onder de pillen en de bovenbalk"))}
+    ${own ? html`${field(t("Kleur"), swatches(hex, SHADOWS, "", x => setTok({ [C]: col(x || SHADOW, c.a) }), t("Kleur van de schaduw")))}
+      ${field(t("Dekking"), range(Math.round(c.a * 100), 0, 100, 1, "%", (v, live) => slide(C, "")(col(hex, v / 100), live)))}
+      ${field(t("Vervaging"), range(px(B, b0), 0, 40, 1, "px", slide(B, "px")), t("0 = een harde rand"))}
+      ${field(t("Afstand"), range(px(Y, y0), 0, 24, 1, "px", slide(Y, "px")), t("hoe ver de schaduw onder de kaart valt; 0 = een gloed rondom"))}` : nothing}`);
 }
 
 /** corners and borders per kind, sizes, state colours, pills, top bar, popups and icons (theme-look.js) */
@@ -416,6 +451,11 @@ export const themeStyles = `
   .hct-sw input[type=color]{position:absolute;inset:0;opacity:0;cursor:pointer}
   .hct-sw input.hex{width:84px;font-family:ui-monospace,monospace;text-transform:uppercase}
   .hct-rng{display:flex;align-items:center;gap:10px;justify-self:end}
+  .settings.side .hct-rng{justify-self:stretch}
+  .settings.side .hct-rng input{flex:1;min-width:0;width:auto;margin:0}
+  .settings.side .hct-sw{justify-content:flex-start}
+  .hct-pgs{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:12px 14px;color:var(--fg-2);font-size:13px;line-height:1.45}
+  .hct-pgs button{height:32px;padding:0 12px;border:0;border-radius:999px;background:var(--hc-fill-3);color:var(--fg);font:inherit;font-weight:600;cursor:pointer}
   .hct-rng input{width:140px;accent-color:var(--acc)}
   .hct-rng b{min-width:44px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
   .hct-read{display:flex;flex-direction:column;gap:2px;padding:6px 14px}

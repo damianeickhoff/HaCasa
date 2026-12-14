@@ -30,8 +30,12 @@ export const KINDS = () => [{ v: "phone", l: t("Telefoons") }, { v: "tablet", l:
 export function dyn(p, key) {
   const c = p.config?.dyn?.[key];
   if (!c?.on) return null;
-  const w = c.where || [], kind = p.preview ? p.preview.pvDev || "computer" : deviceKind();
-  return !w.length || w.includes(kind) || w.includes(thisDevice().id) ? c : null;
+  return onDevice(p, c.where) ? c : null;
+}
+/** does a list of devices (kinds and device ids) include this one? Nothing chosen = every device */
+export function onDevice(p, w) {
+  const kind = p.preview ? p.preview.pvDev || "computer" : deviceKind();
+  return !w?.length || w.includes(kind) || w.includes(thisDevice().id);
 }
 /** the features that can be turned off per page (pages[key].dyn[feature] = false); the room order and count are for the whole top bar */
 export const PAGE_FEATURES = () => [
@@ -117,7 +121,7 @@ export function forgotItems(p, only = null) {
     const mins = Math.floor((now - since) / 60000); if (mins < min) continue;
     const off = () => p.openPopup({ type: "confirm", title: t("Vergeten?"), big: r.name, sub: t("{n} aan, al {m} min geen beweging. Uitzetten?", { n: things.length, m: mins }), okLabel: t("Uitzetten"),
       ok: () => { for (const e of things) p.call(e.id.split(".")[0], "turn_off", { entity_id: e.id }); } });
-    out.push({ k: "forgot", icon: "mdi:lightbulb-alert-outline", title: only ? t("Vergeten?") : r.name, text: t("{n} aan, al {m} min geen beweging", { n: things.length, m: mins }), tap: off });
+    out.push({ k: "forgot", icon: "mdi:lightbulb-alert-outline", bid: `forgot:${r.id}:${since}`, title: only ? t("Vergeten?") : r.name, text: t("{n} aan, al {m} min geen beweging", { n: things.length, m: mins }), tap: off });
   }
   return out;
 }

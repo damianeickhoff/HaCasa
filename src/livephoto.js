@@ -12,6 +12,9 @@ import { cardCfg } from "./cards.js";
 import { labelClick } from "./util.js";
 import { photoField, imageSrc } from "./photopick.js";
 import { isAbstract } from "./abstract.js";
+import { landOf, landId } from "./saver-land.js";
+import { landFields } from "./land-settings.js";
+import { swatches } from "./themes.js";
 
 export const FX_KINDS = { glow: "Gloed (apparaat)", screen: "Scherm", waves: "Geluidsgolven", lamp: "Lamp", ring: "Bewegingsring" };
 const OFF = new Set(["off", "idle", "standby", "closed", "not_home", "finished", "ready", "stopped", "inactive", "docked", "unavailable", "unknown", "none", "", "0"]);
@@ -50,8 +53,8 @@ function effect(kind) {
 }
 
 /* ---------- background modes ----------
-   A page's photo works in one of three ways (page settings → Background):
-   - "one": just the photo
+   A page's background works in one of these ways (page settings → Background):
+   - "one": just the photo, or a live landscape (the kind "land" in the settings, see pageMode in pagebg.js)
    - "daynight": the photo by day, pc.imageNight after sunset (Home Assistant's sun.sun; 07:00–20:00 counts as day without it),
      or with pc.nightBy "dark": in dark mode (Classic's colour mode, otherwise Home Assistant's dark mode)
    - "time": a different photo per time of day (pc.times: [{ from: "07:00", image }]); the latest start before now wins,
@@ -75,12 +78,13 @@ const timeSelect = (v, on) => html`<input type="time" class="ltime" aria-label=$
  *  "live" among its kinds) and for the default background (Settings → Pages). d: the draft, upd(patch) changes it,
  *  pick(cur, fn) opens the photo picker and puts fn(photo) into the draft, setMode(kind), none: how an empty photo is
  *  called, placeholder: what is shown then, clear: what removing the one photo changes, def: the tile of the default,
- *  live: the editor for lights and effects, abs: the photo is a background from HaCasa */
-export function bgEditor(p, { d, upd, pick, mode, modes, setMode = k => upd({ bgMode: k }), none, placeholder = "", clear = { image: undefined }, def, live, abs = false }) {
+ *  live: the editor for lights and effects, abs: the photo is a background from HaCasa, tryAt: which page the preview
+ *  tries a landscape on (land-settings.js) */
+export function bgEditor(p, { d, upd, pick, mode, modes, setMode = k => upd({ bgMode: k }), none, placeholder = "", clear = { image: undefined }, def, live, abs = false, tryAt }) {
   const times = d.times || [];
   const setTimes = list => upd({ times: list.length ? list : undefined }), patch = (i, k, v) => setTimes(times.map((x, j) => j === i ? { ...x, [k]: v || undefined } : x));
-  const names = { default: t("Standaard"), one: t("Eén foto"), daynight: t("Dag en nacht"), time: t("Per tijdstip"), live: t("Licht en effecten") };
-  const sub = { default: t("volgt de standaardachtergrond uit Instellingen → Pagina's"), one: t("altijd dezelfde foto"), daynight: t("twee foto's: overdag en 's nachts, of licht en donker"),
+  const names = { default: t("Standaard"), one: t("Eén foto"), land: t("Landschap"), daynight: t("Dag en nacht"), time: t("Per tijdstip"), live: t("Licht en effecten") };
+  const sub = { default: t("volgt de standaardachtergrond uit Instellingen → Pagina's"), one: t("altijd dezelfde foto"), land: t("een levend landschap: de zon, de maan en het weer zijn die van bij jou thuis"), daynight: t("twee foto's: overdag en 's nachts, of licht en donker"),
     time: t("een andere foto per moment van de dag"), live: t("de foto komt tot leven: een tweede foto met de lampen aan en effecten bij apparaten") }[mode];
   const ph = (k, hint = placeholder, rm = { [k]: undefined }) => photoField(p, d[k], () => upd(rm), hint, () => pick(d[k], id => ({ [k]: id })), none);
   const sun = p.hass?.states["sun.sun"];
@@ -90,6 +94,7 @@ export function bgEditor(p, { d, upd, pick, mode, modes, setMode = k => upd({ bg
         return html`<button class=${mode === k ? "on" : ""} ?disabled=${off} title=${off ? t("niet bij een achtergrond van HaCasa: kies eerst een eigen foto") : ""} @click=${() => { if (k !== mode) setMode(k); }}>${names[k]}</button>`; })}</div></div>
       ${mode === "default" ? html`<div class="f"><span>${t("Nu te zien")}</span>${def}</div>` : nothing}
       ${mode === "one" || mode === "live" ? html`<div class="f"><span>${t("Foto")}${mode === "live" && abs ? html`<small>${t("licht en effecten werken niet op een achtergrond van HaCasa; kies een eigen foto van de kamer")}</small>` : nothing}</span>${ph("image", placeholder, mode === "one" ? clear : undefined)}</div>` : nothing}
+      ${mode === "land" ? landFields(p, landOf(d.image), x => upd({ image: landId({ ...landOf(d.image), ...x }) }), { where: tryAt }) : nothing}
       ${mode === "daynight" ? (() => { const dk = d.nightBy === "dark", dark = p.isDark;
         return html`<div class="f"><span>${t("Wisselen bij")}<small>${dk ? t("de donkere modus van Classic of van Home Assistant; nu: {now}", { now: dark ? t("donker") : t("licht") })
             : sun ? t("zonsondergang en zonsopkomst, zoals de zon in Home Assistant; nu: {now}", { now: sun.state === "below_horizon" ? t("nacht") : t("dag") }) : t("van 20:00 tot 07:00 (er is geen zon-entiteit)")}</small></span>
@@ -111,20 +116,42 @@ export const blurOf = v => Number.isFinite(v) ? Math.max(0, Math.min(40, v)) : {
 /** brightness, blur and crop of the photo (crop false: a live landscape, which always fits). base: the default background,
  *  for a page that follows it: leaving one alone takes the default's. live: the page ("" = the default background) whose
  *  preview follows a slider while it is dragged (p._bgLive, read by lookOf), "-": none does; the release is the change, one undo step */
-export function bgLookFields(p, d, upd, { base = null, crop = true, live = "-" } = {}) {
-  const slider = (k, of, min, max, unit, label, sub) => {
-    const def = of(base?.[k]), lv = p._bgLive, on = lv && lv.page === live && lv.k === k ? lv.v : null, v = on ?? (d[k] === undefined ? def : of(d[k]));
-    const draw = x => { p._bgLive = x; p.requestUpdate(); p._pv?.requestUpdate(); };
-    const end = () => { if (p._bgLive) draw(null); };
-    return html`<div class="f"><span>${label}${sub ? html`<small>${sub}</small>` : nothing}</span>
+function slider(p, d, upd, { k, of, min, max, unit, label, sub, base, live }) {
+  const def = of(base?.[k]), lv = p._bgLive, on = lv && lv.page === live && lv.k === k ? lv.v : null, v = on ?? (d[k] === undefined ? def : of(d[k]));
+  const draw = x => { p._bgLive = x; p.requestUpdate(); p._pv?.requestUpdate(); };
+  const end = () => { if (p._bgLive) draw(null); };
+  return html`<div class="f"><span>${label}${sub ? html`<small>${sub}</small>` : nothing}</span>
       <span class="bgrng"><input type="range" aria-label=${label} min=${min} max=${max} .value=${String(v)}
         @input=${e => draw({ page: live, k, v: +e.target.value })}
         @change=${e => { const x = +e.target.value; end(); upd({ [k]: x === def ? undefined : x }); }} @pointerup=${() => setTimeout(end)} @pointercancel=${end} @blur=${end}><b>${v + unit}</b>
-        <button ?disabled=${d[k] === undefined} title=${t("Terug naar standaard")} aria-label=${t("Terug naar standaard")} @click=${() => upd({ [k]: undefined })}><ha-icon icon="mdi:restore"></ha-icon></button></span></div>`; };
-  return html`${slider("dim", dimOf, 20, 150, "%", t("Helderheid foto"))}
-    ${slider("bgBlur", blurOf, 0, 40, " px", t("Foto vervagen"), t("rustiger achter de kaarten"))}
+        <button ?disabled=${d[k] === undefined} title=${t("Terug naar standaard")} aria-label=${t("Terug naar standaard")} @click=${() => upd({ [k]: undefined })}><ha-icon icon="mdi:restore"></ha-icon></button></span></div>`;
+}
+export function bgLookFields(p, d, upd, { base = null, crop = true, live = "-" } = {}) {
+  return html`${slider(p, d, upd, { k: "dim", of: dimOf, min: 20, max: 150, unit: "%", label: t("Helderheid foto"), base, live })}
+    ${slider(p, d, upd, { k: "bgBlur", of: blurOf, min: 0, max: 40, unit: " px", label: t("Foto vervagen"), sub: t("rustiger achter de kaarten"), base, live })}
     ${crop ? html`<div class="f"><span>${t("Uitsnede")}<small>${t("welk deel van de foto in beeld blijft")}</small></span>
       <div class="seg">${[...(base ? [["", t("standaard")], ["normal", t("midden")]] : [["", t("midden")]]), ["top", t("boven")], ["bottom", t("onder")]].map(([v, l]) => html`<button class=${(d.bgPos ?? "") === v ? "on" : ""} @click=${() => upd({ bgPos: v || undefined })}>${l}</button>`)}</div></div>` : nothing}`;
+}
+
+/* ---------- the overlay: a colour between the photo and the cards ----------
+   wash: nothing = the theme's (--hc-wash, a dark or light veil that keeps the text readable), "off" = none, "own" = washColor at
+   washA percent. On a page that follows the default background nothing = the default's, and "theme" = the theme's after all */
+export const WASH = "#1a1a1c", WASH_A = 45;   // literal: what an own overlay starts with, about the theme's
+export const WASHES = ["#1a1a1c", "#ffffff", "#1d2a44", "#3a2418", "#1f3327"];   // literal: overlay choices
+export const washAOf = v => Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : WASH_A;
+/** a plain colour as a wash: --hc-wash is an image, so performance mode can lay it over its own picture too */
+export const washImage = (hex, a) => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), c = `rgba(${r},${g},${b},${a / 100})`; return `linear-gradient(${c},${c})`; };
+/** a wash that is none or one plain colour, as the theme editor writes it ("" for a gradient): then it was picked on purpose and shows as it is */
+export const flatWash = v => { const m = /^linear-gradient\(\s*(rgba?\([^)]*\))\s*,\s*(rgba?\([^)]*\))\s*\)$/.exec(v || ""); return v === "none" || (m && m[1].replace(/\s/g, "") === m[2].replace(/\s/g, "")) ? v : ""; };
+/** the value for --hc-wash, "" to leave it to the theme */
+export const washOf = look => look?.wash === "off" ? "none" : look?.wash === "own" ? washImage(/^#[0-9a-f]{6}$/i.test(look.washColor || "") ? look.washColor : WASH, washAOf(look.washA)) : "";
+/** base and live: as for bgLookFields */
+export function washFields(p, d, upd, { base = null, live = "-" } = {}) {
+  const cur = d.wash ?? "", own = cur === "own", opts = [["", base?.wash ? t("standaard") : t("van het thema")], ...(base?.wash || cur === "theme" ? [["theme", t("van het thema")]] : []), ["own", t("eigen")], ["off", t("uit")]];
+  return html`<div class="f"><span>${t("Overlay")}<small>${{ own: t("een kleur over de achtergrond, onder de kaarten"), off: t("de achtergrond zoals hij is; let op of de tekst nog goed leest") }[cur] || t("een waas over de achtergrond, zodat de tekst goed leest")}</small></span>
+      <div class="seg">${opts.map(([v, l]) => html`<button class=${cur === v ? "on" : ""} @click=${() => { if (v !== cur) upd({ wash: v || undefined }); }}>${l}</button>`)}</div></div>
+    ${own ? html`<div class="f"><span>${t("Kleur")}</span>${swatches(d.washColor || WASH, WASHES, "", c => upd({ washColor: c && c !== WASH ? c : undefined }), t("Kleur van de overlay"))}</div>
+      ${slider(p, d, upd, { k: "washA", of: washAOf, min: 0, max: 100, unit: "%", label: t("Dekking"), sub: t("0% = onzichtbaar, 100% = alleen de kleur"), live })}` : nothing}`;
 }
 
 /** does a background from HaCasa (abstract.js) move. land: there is a live landscape among them. inherited: what the default background says, for a page that follows it */
@@ -177,7 +204,8 @@ export function liveEditor(p, pop, d, upd, baseUrl) {
 
 export const liveStyles = `
   .bg .bglit{position:absolute;inset:0;background:var(--bgl) center center / cover no-repeat;transition:opacity 1.4s cubic-bezier(.4,0,.2,1)}
-  .bg .bgfx{position:absolute;inset:0;width:100%;height:100%;z-index:1}   /* above the dark wash (.bg::after), the lit photo stays under it */
+  .bg .bgsoft{position:absolute;inset:0;backdrop-filter:var(--bgs);-webkit-backdrop-filter:var(--bgs)}   /* the page's own blur, over everything the background is made of. Not a filter on .bg: that fades out along the edges, so .bg had to grow with the blur, and a photo or landscape of another size is another picture */
+  .bg .bgfx{position:absolute;inset:0;width:100%;height:100%;z-index:1;filter:var(--bgfxf,none)}   /* above the dark wash (.bg::after), the lit photo stays under it */
   .bgfx .lfx{transition:opacity .8s}
   .bgfx .lwave{animation:lwave 2.8s ease-out infinite;opacity:0}
   @keyframes lwave{0%{opacity:0;transform:translateX(0)}25%{opacity:.6}100%{opacity:0;transform:translateX(-18px)}}
@@ -198,6 +226,9 @@ export const liveStyles = `
   .popup .lfxrow{display:grid;grid-template-columns:22px minmax(0,1.4fr) minmax(140px,1fr) max-content 36px;gap:8px;align-items:center}
   .popup .lfxed .addline{align-self:flex-start;border:0;border-radius:var(--r-sm);background:rgba(var(--hc-ink-rgb),.14);color:var(--hc-ink);font:inherit;font-size:12px;font-weight:700;padding:9px 12px;cursor:pointer}
   .bgdef .lfxed{padding-bottom:6px}
+  .popup .form .f .hct-sw{justify-content:flex-start}   /* the colour dots of the theme editor, not the buttons of a popup */
+  .popup .form .f .hct-sw>button{padding:0;width:28px;height:28px;border:2px solid transparent;border-radius:50%;background:none;box-shadow:none}
+  .popup .form .f .hct-sw>button.on{border-color:var(--hc-ink)}
   .popup .form .bgrng{display:flex;align-items:center;gap:10px;min-width:0}
   .popup .form .bgrng input[type=range]{flex:1;min-width:0;width:auto;margin:0;padding:0;border-radius:999px;background:var(--hc-track-on);touch-action:pan-y}
   .popup .form .bgrng b{flex:none;min-width:44px;text-align:right;font-variant-numeric:tabular-nums}

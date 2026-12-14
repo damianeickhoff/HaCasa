@@ -3,6 +3,8 @@
 // get_recommendations) and the Radarr and Sonarr calendars. Titles and pictures are made up: every poster and backdrop is
 // a drawn landscape (SVG), so nothing has to be downloaded.
 export const LIB_ON = new URLSearchParams(location.search).has("lib");
+/** ?lib=2: JellyHA added twice (two Jellyfin users); the second one has watched nothing yet */
+const TWO = new URLSearchParams(location.search).get("lib") === "2";
 
 export const rng = s => { let a = s >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
 export const PAL = {
@@ -83,8 +85,10 @@ const allEpisodes = () => Object.values(S().episodes).flat();
 const find = id => S().items.find(x => x.id === id) || allEpisodes().find(x => x.id === id);
 
 /** the entities JellyHA, Radarr and Sonarr bring along */
-export function addJellyfin(add) {
+export function addJellyfin(add, devices) {
   if (!LIB_ON) return;
+  if (TWO) for (const n of [1, 2]) { devices["dev_jellyha" + n] = { id: "dev_jellyha" + n, area_id: null, name: "Jellyfin", primary_config_entry: "jf" + n, config_entries: ["jf" + n] };
+    add("sensor.jellyfin_" + n + "_movies", null, "42", { friendly_name: "Jellyfin Movies" }, { reg: { platform: "jellyha" }, device: "dev_jellyha" + n }); }
   add("sensor.jellyha_last_library_update", null, new Date(Date.now() - 3600e3).toISOString(), { friendly_name: "JellyHA Last library update", device_class: "timestamp" }, { reg: { platform: "jellyha", translation_key: "last_library_update" } });
   add("media_player.jellyha_device_living_room_tv", "living_room", "idle", { friendly_name: "JellyHA Device Living room TV", supported_features: 152463 }, { reg: { platform: "jellyha" } });
   add("media_player.jellyha_device_bedroom_tv", "bedroom", "idle", { friendly_name: "JellyHA Device Bedroom TV", supported_features: 152463 }, { reg: { platform: "jellyha" } });
@@ -94,7 +98,8 @@ export function addJellyfin(add) {
 /** JellyHA's websocket commands and actions with a response; undefined for anything else */
 export function jellyWS(msg) {
   if (!LIB_ON) return undefined;
-  const T = msg.type, ok = v => new Promise(r => setTimeout(() => r(v), 120));
+  const T = msg.type, second = msg.config_entry_id === "jf2", ok = v => new Promise(r => setTimeout(() => r(second && v.items ? { ...v, items: v.items.map(x => ({ ...x, is_played: false, is_favorite: false, last_played_date: null })) } : v), 120));
+  if (T === "config_entries/get" && msg.domain === "jellyha" && TWO) return Promise.resolve([{ entry_id: "jf1", domain: "jellyha", title: "Jellyfin (Alex)" }, { entry_id: "jf2", domain: "jellyha", title: "Jellyfin (Sam)" }]);
   if (T === "jellyha/get_items") return ok({ items: S().items.map(x => ({ ...x })) });
   if (T === "jellyha/get_latest_items") { const ty = (msg.item_types || [])[0], list = ty === "Episode" ? allEpisodes() : S().items.filter(x => x.type === ty);
     return ok({ items: [...list].sort((a, b) => b.date_added.localeCompare(a.date_added)).slice(0, msg.limit || 12).map(x => ({ ...x })) }); }

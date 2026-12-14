@@ -15,6 +15,7 @@ import { keyed } from "lit/directives/keyed.js";
 import { t, locale } from "../i18n.js";
 import { pressDir, ico } from "../cards.js";
 import { muPage, mvStyles, featured } from "./mupage.js";
+import { soft } from "./stage.js";
 
 /* Music Assistant's app (add-on) in any of its channels: stable, beta, nightly or the dev server (…_music_assistant_beta etc.).
    Its ingress gives the image proxy under Home Assistant's own address: one ingress session for the page, kept alive like
@@ -124,7 +125,7 @@ function albTracks(p, x, c) {
    when the track changes, so the one playing is always in it */
 export const QU = { key: "", at: 0, busy: false, items: null, shown: "" };
 export function queueList(p) {
-  const np = nowPlaying(p); if (!np || !queueId(p)) return null;
+  const np = nowPlaying(p); if (!np?.own || !queueId(p)) return null;   // only Music Assistant's own queue; what another app plays has none here
   const key = np.id + "|" + np.title;
   if (!QU.busy && (QU.key !== key || Date.now() - QU.at > 300000)) {   // own changes reset QU.at; changes made elsewhere show within 5 min
     if (QU.key.split("|")[0] !== np.id) QU.items = null;
@@ -327,21 +328,26 @@ function podEpisodes(p, x) {
   return c.items;
 }
 
-/* where it plays: the player picked on the speaker bar (kept per browser), else the one playing, else the first. A player in
-   a group plays through its leader (the first of group_members) */
+/* where new music plays: the speaker picked on the page (kept per browser), unless the music is on another one by now; else
+   the one that plays, else the first. A player in a group plays through its leader (the first of group_members) */
 export function target(p) {
   const list = muPlayers(p); if (!list.length) return null;
   let want = null; try { want = localStorage.getItem(PKEY); } catch {}
-  return list.find(d => d.id === want) || list.find(d => d.s.state === "playing") || list[0];
+  const by = id => list.find(d => d.id === id), live = heard(p).filter(e => e.playing && e.speaker).map(e => e.speaker);
+  if (by(want) && (want === p._muPick || !live.length || live.some(id => groupOf(p, id).includes(want)))) return by(want);
+  return by(live[0]) || by(want) || list[0];
 }
+export const pickPlayer = (p, id) => { try { localStorage.setItem(PKEY, id); } catch {} p._muPick = id; p._muNow = null; p.requestUpdate(); };
 export const leaderOf = (p, id) => { const m = p.hass.states[id]?.attributes.group_members || []; return m.length > 1 && m.includes(id) ? m[0] : id; };
 export const groupOf = (p, id) => { const lead = leaderOf(p, id), m = p.hass.states[lead]?.attributes.group_members || []; return m.length > 1 ? m.filter(x => p.hass.states[x]) : [id]; };
+/* the queue on the page is that of what plays, which need not be the speaker new music goes to */
+const queueOn = (p, pl) => { const np = nowPlaying(p); return np?.own ? np.id : leaderOf(p, pl.id); };
 /* a podcast episode goes without a media type (play_media has none for it): Music Assistant finds it from the uri */
 export function play(p, x, enqueue = "play") {
   const pl = target(p); if (!pl || !x?.uri) return;
   // a podcast plays its newest episode not yet heard (Music Assistant goes on where it stopped), not the whole feed
   if (x.type === "podcast" && enqueue === "play" && queueId(p) && !x.whole) { loadEps(p, x).then(eps => { const y = (eps || []).find(e => !e.done) || eps?.[0]; play(p, y || { ...x, whole: true }); }); return; }
-  if (x.qid && enqueue === "play") { p.call("mass_queue", "play_queue_item", { entity: leaderOf(p, pl.id), queue_item_id: x.qid }).catch(() => {}); return; }
+  if (x.qid && enqueue === "play") { p.call("mass_queue", "play_queue_item", { entity: queueOn(p, pl), queue_item_id: x.qid }).catch(() => {}); return; }
   const done = p.call(MA, "play_media", { entity_id: leaderOf(p, pl.id), media_id: x.uri, ...(x.ep ? {} : { media_type: x.type }), enqueue });
   done.then(() => p.showToast?.(enqueue === "play" ? t("Speelt op {n}", { n: pl.name }) : enqueue === "next" ? t("Speelt hierna op {n}", { n: pl.name }) : t("Achteraan in de wachtrij op {n}", { n: pl.name }), 2500, "ok")).catch(() => {});
 }
@@ -370,43 +376,9 @@ function current(p) {
   const sel = (list || []).find(x => x.uri === s.sel) || openItem || (list || [])[0] || null;
   return { s, vk, base, list, openItem, sel };
 }
-/** the page background: the cover of the picked item, blurred (see .bg.mublur) */
+/** the page background: the cover of the opened album, else of what plays, blurred (see .bg.mublur in stage.js) */
 export function muBg(p) { const c = current(p), ok = u => u && !BAD.has(u) ? u : "";
-  return soft(p, ok(nowImg(p, nowPlaying(p))) || ok(c.sel?.img) || ok(c.openItem?.img) || ok(featured(p)?.img) || ""); }   // nothing plays: the album the page shows (mupage.js)
-/* the blur is done once, not by the browser on every paint: the cover is drawn small (96 px) into a canvas, blurred there
-   (three box passes ≈ a gaussian) with the colour of .mublur baked in, and shown as a plain picture that the browser only
-   scales up. A full-screen filter:blur(44px) is gone, so the background is a flat picture for the glass above it. Covers
-   from another site can not be read back (the canvas would be tainted): those keep the CSS blur */
-const SOFT = new Map(), SZ = 96;   // cover url → its blurred picture (data url), or "" when it can not be done
-let lastSoft = "";
-function soft(p, u) {
-  if (!u) return "";
-  const v = SOFT.get(u); if (v) return lastSoft = v; if (v === "") return u;
-  if (!SOFT.has(u)) { SOFT.set(u, null);
-    let same = false; try { same = /^data:/.test(u) || new URL(u, location.href).origin === location.origin; } catch {}
-    const im = new Image(); im.onload = () => { SOFT.set(u, same ? blurred(im) : ""); p.requestUpdate(); }; im.onerror = () => { SOFT.set(u, ""); p.requestUpdate(); };
-    if (same) im.src = u; else SOFT.set(u, ""); }
-  return SOFT.get(u) === "" ? u : lastSoft || u;   // while it is made the last one stays (the panel fades the new one in)
-}
-function blurred(im) {
-  try {
-    const cv = document.createElement("canvas"); cv.width = cv.height = SZ; const x = cv.getContext("2d");
-    const w = im.naturalWidth || SZ, h = im.naturalHeight || SZ, s = Math.min(w, h);   // the middle square, like background-size:cover
-    x.imageSmoothingQuality = "high"; x.drawImage(im, (w - s) / 2, (h - s) / 2, s, s, 0, 0, SZ, SZ);
-    const d = x.getImageData(0, 0, SZ, SZ), px = d.data, R = 3, tmp = new Float32Array(SZ * SZ * 3), buf = new Float32Array(SZ * SZ * 3);
-    for (let i = 0; i < SZ * SZ; i++) for (let c = 0; c < 3; c++) buf[i * 3 + c] = px[i * 4 + c];
-    const pass = (src, dst, horiz) => { for (let a = 0; a < SZ; a++) for (let c = 0; c < 3; c++) { let sum = 0;
-      const at = k => { const q = Math.max(0, Math.min(SZ - 1, k)); return (horiz ? a * SZ + q : q * SZ + a) * 3 + c; };
-      for (let k = -R; k <= R; k++) sum += src[at(k)];
-      for (let b = 0; b < SZ; b++) { dst[(horiz ? a * SZ + b : b * SZ + a) * 3 + c] = sum / (2 * R + 1); sum += src[at(b + R + 1)] - src[at(b - R)]; } } };
-    for (let n = 0; n < 3; n++) { pass(buf, tmp, true); pass(tmp, buf, false); }
-    for (let i = 0; i < SZ * SZ; i++) {   // saturate(1.5) brightness(.95): the cover's colours carry the page, as in the mockup
-      const r = buf[i * 3], g = buf[i * 3 + 1], b = buf[i * 3 + 2], l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      px[i * 4] = (l + (r - l) * 1.5) * 0.95; px[i * 4 + 1] = (l + (g - l) * 1.5) * 0.95; px[i * 4 + 2] = (l + (b - l) * 1.5) * 0.95; px[i * 4 + 3] = 255; }
-    x.putImageData(d, 0, 0); return cv.toDataURL("image/jpeg", 0.92);
-  } catch { return ""; }   // tainted after all: the CSS blur
-}
-
+  return soft(p, ok(c.s.open && c.openItem?.img) || ok(nowImg(p, nowPlaying(p))) || ok(c.sel?.img) || ok(featured(p)?.img) || ""); }   // nothing plays: the album the page shows (mupage.js)
 /** home card: the newest albums in turn (every 10 s), the cover over the whole card */
 export function muCard(p) {
   const nw = view(p, "new"), key = nw && !nw.length ? "playlists" : "new", items = ((key === "new" ? nw : view(p, key)) || []).slice(0, 8);
@@ -428,12 +400,12 @@ export function muSpeakers(p) {
   const list = muPlayers(p), pl = target(p); if (!pl) return nothing;
   const lead = leaderOf(p, pl.id), grp = groupOf(p, pl.id);
   const can = id => (+p.hass.states[id]?.attributes.supported_features & GROUPING) > 0;
-  const pick = id => { try { localStorage.setItem(PKEY, id); } catch {} OPEN.clear(); p.requestUpdate(); };
+  const pick = id => { OPEN.clear(); pickPlayer(p, id); }, np = nowPlaying(p);
   const link = id => grp.includes(id) ? p.call("media_player", "unjoin", { entity_id: id }) : p.call("media_player", "join", { entity_id: lead, group_members: [id] });
   const sub = d => { const a = d.s.attributes; return d.s.state === "playing" ? [a.media_title, a.media_artist].filter(Boolean).join(" · ") || t("Speelt af") : d.s.state === "paused" ? t("Gepauzeerd") : d.s.state === "off" ? t("Uit") : t("Inactief"); };
   const row = d => { const me = d.id === pl.id, inG = grp.includes(d.id), v = d.s.attributes.volume_level;
     return html`<div class=${classMap({ musr: true, me, grp: inG })}>
-      <button class="pick" @click=${() => pick(d.id)}><i class=${classMap({ dot: true, on: me, play: d.s.state === "playing" })}></i><span><b>${d.name}</b><small>${me ? t("speelt hier") : inG ? t("gekoppeld") : sub(d)}</small></span></button>
+      <button class="pick" @click=${() => pick(d.id)}><i class=${classMap({ dot: true, on: me, play: d.s.state === "playing" })}></i><span><b>${d.name}</b><small>${playsOn(p, np, d.id) ? t("speelt hier") : me ? t("gekozen") : inG ? t("gekoppeld") : sub(d)}</small></span></button>
       ${!me && can(d.id) && can(pl.id) ? html`<button class=${classMap({ ln: true, on: inG })} title=${inG ? t("Loskoppelen") : t("Koppelen aan {n}", { n: pl.name })} @click=${() => link(d.id)}><ha-icon icon=${inG ? "mdi:link-variant" : "mdi:link-variant-plus"}></ha-icon></button>` : html`<span></span>`}
       ${v != null ? html`<input type="range" min="0" max="100" .value=${String(Math.round(v * 100))} @change=${ev => p.call("media_player", "volume_set", { entity_id: d.id, volume_level: +ev.target.value / 100 })}>` : nothing}
     </div>`; };
@@ -444,17 +416,71 @@ export function muSpeakers(p) {
   </div>`;
 }
 
-/* what plays on the target's group now: title, album, length and position (Music Assistant gives a length only for the
-   playing track, not in the library). A card of that track or album shows the time and a thin progress bar */
 const norm = v => String(v || "").toLowerCase().replace(/\s*[([].*?[)\]]\s*/g, " ").replace(/\s+/g, " ").trim();
 export const mmss = sec => { const n = Math.max(0, Math.round(sec || 0)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`; };
-export function nowPlaying(p) {
-  const pl = target(p); if (!pl) return null;
-  const s = p.hass.states[leaderOf(p, pl.id)], a = s?.attributes || {}; if (!s || !["playing", "paused"].includes(s.state) || !a.media_title) return null;
-  return { playing: s.state === "playing", title: norm(a.media_title), album: norm(a.media_album_name), dur: +a.media_duration || 0, pos0: +a.media_position || 0, at: a.media_position_updated_at || "", id: s.entity_id,
-    name: a.media_title, artist: a.media_artist || "", uri: a.media_content_id || "", albumName: a.media_album_name || "", queue: a.active_queue || "", img: okImg(a.entity_picture), seek: (+a.supported_features & 2) > 0,
-    shuffle: a.shuffle, repeat: a.repeat, canShuffle: (+a.supported_features & 32768) > 0 && a.shuffle != null, canRepeat: (+a.supported_features & 262144) > 0 && a.repeat != null };
+
+/* every player in the house that plays music, not only Music Assistant's: music started in the Spotify app, cast to a speaker
+   or sent through Spotify Connect leaves Music Assistant's own player on "idle", and the page then showed no player at all.
+   A TV or a video app is not music. The content type alone does not tell: Music Assistant calls everything on its players
+   music (a series on an Apple TV too), and a Chromecast calls Spotify video, so the app's name goes first */
+const MUSIC_APP = /music|spotify|tidal|deezer|qobuz|soundcloud|tune ?in|radio|sonos|plexamp|napster|audible|podcast|pocket ?casts|bandcamp|roon|squeezebox/i;
+const VIDEO_APP = /netflix|hbo|disney|prime ?video|amazonvideo|youtube|viaplay|videoland|skyshowtime|\bnpo\b|ziggo|\bkijk\b|jellyfin|\bemby\b|\bplex\b|kodi|twitch|hulu|\btv\b|tvairplay|hdmi|playtv/i;
+const platOf = (p, id) => p.hass.entities?.[id]?.platform || "";
+function isMusic(p, s) {
+  const a = s.attributes, ct = a.media_content_type || "", ma = platOf(p, s.entity_id) === MA, app = [a.app_name, a.source, a.app_id].filter(Boolean).join(" ");
+  if (!a.media_title || ["tvshow", "season", "episode", "movie", "channel", "image", "game"].includes(ct)) return false;
+  if (a.active_queue || MUSIC_APP.test(app)) return true;
+  if (!ma && ["music", "track", "album", "artist", "playlist", "podcast", "audiobook"].includes(ct)) return true;
+  return !VIDEO_APP.test(app) && a.device_class !== "tv" && !!a.media_artist && !!a.media_album_name;
 }
+const stamp = s => Date.parse(s.last_updated || s.last_changed || "") || 0;
+const songOf = a => norm(a.media_title) + "|" + norm(String(a.media_artist || "").split(/[,/&;]| feat/i)[0]);
+/* which Music Assistant speaker an outside player sounds on: the one that plays the same song, the one with the same name (its
+   Chromecast, or the device Spotify says it plays on), or the one that was playing this song when it went over to Spotify
+   Connect. The last is only known at that moment, so it is kept until the player moves on to another device */
+const ON = new Map();
+function speakerOf(p, s, same, list) {
+  const a = s.attributes, src = a.source || "", hit = same.find(x => platOf(p, x.entity_id) === MA) ; if (hit) return hit.entity_id;
+  const named = list.find(d => d.name === a.friendly_name || (src && d.name === src)); if (named) return named.id;
+  const kept = ON.get(s.entity_id); if (kept?.src === src && p.hass.states[kept.id]) return kept.id;
+  const song = songOf(a), was = list.filter(d => d.s.attributes.media_title && songOf(d.s.attributes) === song && Math.abs(stamp(d.s) - stamp(s)) < 15 * 60000).sort((x, y) => stamp(y.s) - stamp(x.s))[0];
+  if (was) ON.set(s.entity_id, { src, id: was.id });
+  return was?.id || null;
+}
+const HEARD = new WeakMap();   // one list per state of Home Assistant: a page asks many times
+export function heard(p) {
+  const kept = HEARD.get(p.hass); if (kept) return kept;
+  const st = p.hass.states, songs = new Map(), list = muPlayers(p);
+  for (const id in st) { if (!id.startsWith("media_player.")) continue; const s = st[id];
+    if (!["playing", "paused", "buffering"].includes(s.state) || p.hass.entities?.[id]?.hidden || !isMusic(p, s)) continue;
+    if (leaderOf(p, id) !== id && ["playing", "paused"].includes(st[leaderOf(p, id)]?.state)) continue;   // plays along in a group: the leader stands for it
+    const k = songOf(s.attributes); (songs.get(k) || songs.set(k, []).get(k)).push(s); }
+  // the same song on several entities (Spotify, the Chromecast it plays on, Music Assistant's player for that one) is one player:
+  // Music Assistant's own queue first, then Spotify (it can shuffle and repeat), then Music Assistant watching along, then the rest
+  const live = s => s.state !== "paused", rank = s => s.attributes.active_queue ? 4 : platOf(p, s.entity_id) === "spotify" ? 3 : platOf(p, s.entity_id) === MA ? 2 : 1;
+  const out = [...songs.values()].map(same => { same.sort((a, b) => live(b) - live(a) || rank(b) - rank(a) || stamp(b) - stamp(a)); const s = same[0], ma = platOf(p, s.entity_id) === MA;
+    const speaker = ma ? s.entity_id : speakerOf(p, s, same.filter(x => live(x) === live(s)), list);
+    return { id: s.entity_id, s, ma, own: ma && !!s.attributes.active_queue, playing: live(s), speaker, rank: rank(s),
+      on: speaker ? groupOf(p, speaker).map(id => st[id]?.attributes.friendly_name || id).join(" + ") : s.attributes.source && rank(s) === 3 ? s.attributes.source : s.attributes.friendly_name || s.entity_id }; })
+    .sort((a, b) => b.playing - a.playing || b.rank - a.rank || stamp(b.s) - stamp(a.s));
+  HEARD.set(p.hass, out); return out;
+}
+/* what the page shows as playing: the one picked there, the chosen speaker, else the first that plays; nothing plays: what was
+   paused on the chosen speaker, or anywhere in the last half hour. Music Assistant gives a length only for the playing track,
+   not in the library */
+export function nowPlaying(p) {
+  const list = heard(p); if (!list.length) return null;
+  const pl = target(p), lead = pl ? leaderOf(p, pl.id) : "", mine = e => e.id === lead || (!!e.speaker && leaderOf(p, e.speaker) === lead), live = list.filter(e => e.playing);
+  const e = live.find(x => x.id === p._muNow) || live.find(mine) || live[0] || list.find(mine) || list.find(x => Date.now() - stamp(x.s) < 30 * 60000); if (!e) return null;
+  const { s, speaker, own, ma, on } = e, a = s.attributes, f = a.supported_features, can = bit => f == null || (+f & bit) > 0;
+  return { playing: e.playing, title: norm(a.media_title), album: norm(a.media_album_name), dur: +a.media_duration || 0, pos0: +a.media_position || 0, at: a.media_position_updated_at || "", id: s.entity_id, speaker, own, ma, on,
+    name: a.media_title, artist: a.media_artist || "", uri: a.media_content_id || "", albumName: a.media_album_name || "", queue: a.active_queue || "", img: okImg(a.entity_picture), seek: (+f & 2) > 0,
+    app: own ? "" : [a.app_name, a.source, a.app_id].map(v => (String(v || "").match(/spotify|tidal|deezer|qobuz|soundcloud|tunein|sonos|plexamp|audible|youtube music|apple music/i) || [])[0]).find(Boolean) || (platOf(p, s.entity_id) === "spotify" ? "Spotify" : ""),
+    canPrev: can(16), canNext: can(32), canPlay: can(1) || can(16384),
+    shuffle: a.shuffle, repeat: a.repeat, canShuffle: (+f & 32768) > 0 && a.shuffle != null, canRepeat: (+f & 262144) > 0 && a.repeat != null };
+}
+/** the music is heard on this speaker */
+export const playsOn = (p, np, id) => !!np?.playing && !!np.speaker && groupOf(p, np.speaker).includes(id);
 /* the time line counts on its own: an element that redraws only itself once a second, so the page is not built anew
    every second while music plays (that was a whole-page render per second, the most expensive thing on a wall tablet) */
 class MuSeek extends LitElement {
@@ -519,7 +545,7 @@ export function itemActs(p, y, { list = null, withPlay = false } = {}) {
  *  The one playing only gets the playlist button */
 export function queueActs(p, y, now) {
   const pl = target(p); if (!pl) return nothing;
-  const go = (svc, msg) => p.call("mass_queue", svc, { entity: leaderOf(p, pl.id), queue_item_id: y.qid })
+  const go = (svc, msg) => p.call("mass_queue", svc, { entity: queueOn(p, pl), queue_item_id: y.qid })
     .then(() => { QU.at = 0; if (svc === "remove_queue_item") set(p, { sel: null }); else p.requestUpdate(); if (msg) p.showToast?.(msg, 2000, "ok"); }).catch(() => {});
   const b = (icon, label, fn) => html`<button title=${label} @click=${ev => { ev.stopPropagation(); fn(); }}><ha-icon icon=${icon}></ha-icon></button>`;
   return html`${now ? nothing : html`${b("mdi:play", t("Afspelen"), () => go("play_queue_item"))}${b("mdi:playlist-play", t("Als volgende"), () => go("move_queue_item_next", t("Speelt hierna op {n}", { n: pl.name })))}
@@ -532,10 +558,6 @@ export function queueActs(p, y, now) {
 export const modeBtn = (p, icon, tip, on, go) => html`<button class=${classMap({ mode: true, on })} title=${tip} @click=${ev => { ev.stopPropagation(); go(); }}><ha-icon icon=${icon}></ha-icon></button>`;
 
 export const muStyles = `
-  .bg.mublur{inset:-6%;filter:blur(44px) saturate(1.5) brightness(.95);animation:fadeIn .4s ease-out both}   /* no slow zoom: invisible on a blurred cover, and it made every glass element above it re-blur each frame */
-  .bg.mublur[style*="data:image/jpeg"]{inset:0;filter:none}
-  .bg.mublur::after{background:linear-gradient(180deg,rgba(var(--hc-shade-rgb),.12) 0%,rgba(var(--hc-shade-rgb),.45) 42%,rgba(var(--hc-shade-rgb),.86) 78%)}   /* light at the top where the cover's colour shows, dark under the rows */   /* blurred already (soft()): just scaled up */
-  :host(.nlight) .bg.mublur::after{background:linear-gradient(180deg,rgb(248 248 248 / .5) 0%,rgb(248 248 248 / .7) 42%,rgb(248 248 248 / .9) 78%)}   /* literal: Nova light has dark text: the same veil in light */
   .card.mlib.mu .mlbg{background-position:center}
   .card.mlib.mu.solid{backdrop-filter:none;-webkit-backdrop-filter:none}   /* the cover fills the card: a glass blur under it is never seen, yet it was paid for on ~60 cards (radio logos are not full, they keep it) */
   .card.mlib.mu .mlbg.logo{background-size:70% auto;background-color:var(--hc-fill-1)}
@@ -573,14 +595,6 @@ export const muStyles = `
   .mutl .bar.sk{cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
   .mutl .bar.sk::before{content:"";position:absolute;left:-8px;right:-8px;top:-14px;bottom:-14px}   /* a finger-sized place to grab the thin line */
   .mutl .bar input{position:absolute;left:0;top:50%;width:100%;height:4px;margin:0;transform:translateY(-50%);opacity:0;pointer-events:none}   /* only for the keyboard: the line itself takes the pointer */
-  .mltitle .mlfilt .seg .sep{width:1px;height:20px;background:var(--line);align-self:center;margin:0 4px 0 6px;flex:none}
-  .mltitle .mlfilt .seg .muovf{position:relative;display:inline-flex;align-items:center;gap:2px;padding:0 10px 0 14px;border-radius:999px;color:var(--fg-3);font-size:12px;cursor:pointer;flex:none}
-  .mltitle .mlfilt .seg .muovf ha-icon{--mdc-icon-size:16px;width:16px;height:16px}
-  .mltitle .mlfilt .seg .muovf select{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;font:inherit}
-  .mltitle .mlfilt .seg .mulupe{padding:0 12px;display:inline-flex;align-items:center} .mltitle .mlfilt .seg .mulupe ha-icon,.mltitle .musb>ha-icon{--mdc-icon-size:18px;width:18px;height:18px}
-  .mltitle .musb{align-items:center;gap:8px;padding:4px 4px 4px 16px;color:var(--fg-2)}
-  .mltitle .musb input{all:unset;width:clamp(160px,24vw,320px);font-size:14px;color:var(--fg)} .mltitle .musb input::placeholder{color:var(--fg-3)}
-  .mltitle .musb .x{width:36px;padding:0;display:inline-flex;align-items:center;justify-content:center} .mltitle .musb .x ha-icon{--mdc-icon-size:18px;width:18px;height:18px}
   .mvl .th{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:var(--hc-radius);background-size:cover;background-position:center}
   .mvl .th.muph{background:linear-gradient(150deg,hsl(var(--h) 38% 34%),hsl(calc(var(--h) + 50) 34% 14%))}
   .mvl .th ha-icon{--mdc-icon-size:20px;width:20px;height:20px;color:var(--hc-ink-4)}

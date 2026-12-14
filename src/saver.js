@@ -3,7 +3,7 @@
 //   after (minutes without touch; was idleMinutes), where [kinds | device ids] (empty = everywhere), busy (not over a camera or slideshow),
 //   modes [summary | clock | weather | landscape | photos | agenda | music | library], how one | rotate | time, mode (for one),
 //   every (minutes, rotate), shuffle, schedule [{ from: "07:00", mode }] (time: the latest start before now wins),
-//   summary { blocks, important, bg }, clock { style, info, drift, alarm }, weather { show, anim }, landscape { scene, look ("real"; otherwise drawn), weather, life ("off", "often") },
+//   summary { blocks, important, bg }, clock { style, info, drift, alarm }, weather { show, anim }, landscape { scene, weather, life ("off", "often") },
 //   photos { order, caption, zoom } (folders, interval, stars and keyword stay in config.photos, shared with the photo card),
 //   agenda { calendars, days, waste }, music { player, next }, overlay { clock, badge },
 //   wake { motion, sensors, arrive, notif, after: where | home | room, sleep }, night { on, from, to, look: dim | clock | blank | off, dim, screen } }
@@ -20,6 +20,9 @@ import { chosen, photoMeta, dateOf, metaLine } from "./integrations/photolib.js"
 import { eventDay, eventTime } from "./extras2.js";
 import { plexContinue, mediaSources } from "./integrations/medialib.js";
 import { landScene, SCENES } from "./saver-land.js";
+import { planesIn } from "./planes.js";
+import { planesLayer } from "./planes-draw.js";
+import { landTry } from "./land-settings.js";
 
 export const SAVER_MODES = ["summary", "clock", "weather", "landscape", "photos", "agenda", "music", "library"];
 export const MODE_INFO = () => ({
@@ -196,7 +199,7 @@ function summary(p, c) {
   const items = (h.attention || []).filter(x => !c.summary.important || x.kind !== "update").slice(0, 3);
   const chips = [h.temp != null && [h.temp.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "° " + t("binnen"), "mdi:home-thermometer-outline"],
     [h.lightsOn?.length ? tn(h.lightsOn.length, "{n} lamp aan", "{n} lampen aan") : t("Alle lampen uit"), "mdi:lightbulb-outline"],
-    [(h.doorsOpen?.length || 0) + (h.windowsOpen?.length || 0) ? tn(h.doorsOpen.length + h.windowsOpen.length, "{n} deur of raam open", "{n} deuren en ramen open") : t("Alles dicht"), "mdi:door"],
+    [(h.doorsOpen?.length || 0) + (h.windowsOpen?.length || 0) ? tn(h.doorsOpen.length + h.windowsOpen.length, "{n} deur of raam open", "{n} deuren of ramen open") : t("Alles dicht"), "mdi:door"],
     h.alarm && [{ disarmed: t("Alarm uit"), armed_home: t("Alarm thuis"), armed_away: t("Alarm afwezig"), armed_night: t("Alarm nacht"), triggered: t("Alarm gaat af") }[h.alarm.state] || h.alarm.state, "mdi:shield-home-outline"],
     h.energy?.power && num(h.energy.power.state) != null && [Math.round(num(h.energy.power.state)) + " W", "mdi:flash-outline"]].filter(Boolean);
   const evs = upcoming(p, c, 3), waste = c.agenda.waste !== false ? (h.waste || []).find(x => x.days != null && x.days <= 1) : null;
@@ -256,9 +259,9 @@ function weatherMode(p, c) {
 
 /* landscape: the drawn scene under the real sky (saver-land.js); in the settings preview at the time and weather being tried */
 function landscape(p, c) {
-  const pv = p.preview, at = pv?._svTime != null ? (() => { const d = new Date(); d.setHours(0, pv._svTime, 0, 0); return d; })() : undefined, cond = pv?._svWx || undefined, l = c.landscape;
+  const { at, cond, show } = landTry(p, "saver"), l = c.landscape;
   const w = p.home?.weather, shown = cond || (w && condNow(p, w));
-  return html`<div class="svlandw">${landScene(p, l.scene, { at, cond, weather: l.weather !== false, look: l.look, life: l.life, show: pv?._svShow })}
+  return html`<div class="svlandw">${landScene(p, l.scene, { at, cond, weather: l.weather !== false, life: l.life, show, planes: planesIn(p, "saver") })}${planesLayer(p, "saver")}
     <div class="svlt"><b>${bigTime(at || new Date())}</b><span>${[dateLine(at || new Date()), shown ? (cond ? '' : temp(num(w.attributes.temperature)) + ' ') + condText(shown).toLowerCase() : ''].filter(Boolean).join(' · ')}</span></div></div>`;
 }
 function photosMode(p, c) {

@@ -1,6 +1,9 @@
+import { phSheet, closeSheet } from "./studio.js";
 import { birthdayDays, tickerCalendars } from "./extras2.js";
+import { wasteFields } from "./waste-fields.js";
 import { dynSettings } from "./dyn-settings.js";
 import { saverSettings, saverSettingsStyles } from "./saver-settings.js";
+import { festSettings } from "./fest-settings.js";
 import { situationOf, SITUATION_LABEL } from "./situation.js";
 // Settings page: edits a draft of the config and stores it per user with Home Assistant's
 // frontend user-data storage (frontend/set_user_data). config.json stays the base; user data overrides it.
@@ -8,29 +11,33 @@ import { situationOf, SITUATION_LABEL } from "./situation.js";
 import { t, locale, LANGUAGES, timeOpts } from "./i18n.js";
 import { attentionSettings } from "./attention-settings.js";
 import { html, nothing } from "lit";
-import { wxStyleOf } from "./sky.js";
 import { domain, slug, roomSlug, SUFFIX, VERSION, labelClick } from "./util.js";
 import { topbarFields } from "./topbar.js";
 import { pagePanel } from "./popups.js";
-import { bgEditor, bgLookFields, bgMoveField } from "./livephoto.js";
+import { addOpen, addSide, addButton } from "./addpanel.js";
+import { bgEditor, bgLookFields, bgMoveField, washFields } from "./livephoto.js";
 import { isAbstract } from "./abstract.js";
 import { isLand } from "./saver-land.js";
-import { ROOM_PHOTO, HOME_PHOTO, homeOwn, pageBg, pageMode } from "./pagebg.js";
+import { planesReady, planesCfg, distText } from "./planes.js";
+import { ROOM_PHOTO, HOME_PHOTO, homeOwn, pageBg, pageMode, toKind, landPages } from "./pagebg.js";
 import { QUICK_TYPES, QUICK_DOMAINS, triggerCandidates, selfUpdate } from "./features.js";
 import { headerSensorFields } from "./header-settings.js";
 import { PAGES, OVERVIEW_PAGES } from "./pages.js";
-import { mediaCandidates, jhAccounts } from "./integrations/medialib.js";
+import { mediaCandidates, jhAccounts, jhChoice } from "./integrations/medialib.js";
 import { tmdbTest } from "./integrations/tmdb.js";
 import { muPlayers } from "./integrations/musiclib.js";
 import { phoReady, phoFolders, phoKeywords } from "./integrations/photolib.js";
 import { defaultsGrid } from "./defaults.js";
 import { dragRows } from "./drag.js";
 import { changeButton, diffList, forgetDraft } from "./unsaved.js";
-import { loadProfile, saveProfile, viewing, profilesOn, isAdmin, people, HOUSE_GROUPS, HOUSE_TABS } from "./profiles.js";
+import { diagRows, diagStyles } from "./diag.js";
+import { loadProfile, saveProfile, storing, watchProfile, viewing, profilesOn, isAdmin, people, HOUSE_GROUPS, HOUSE_TABS } from "./profiles.js";
 import { iconInput } from "./iconpicker.js";
-import { solarSettings } from "./cards2.js";
+import { energyFields } from "./energy-fields.js";
 import { timerScriptId, installTimerScript } from "./plugtimer.js";
 import { themeEditor, parseTheme, themeChoice, builtIn, putBack, openThemes } from "./themes.js";
+
+import { wxStyleOf } from "./sky.js";
 
 export const USER_DATA_KEY = "hacasa_nova" + (SUFFIX ? "_dev" : "");
 
@@ -56,12 +63,16 @@ export async function loadUserConfig(hass) {
 /** save the settings; what was stored before goes into the history first, so a change that broke something can be undone.
  *  why: "restore", "import" or "reset" always gets its own entry (that is what makes those undoable too).
  *  was: the settings before this change, made the same way as value (see saveProfile) */
-export async function saveUserConfig(hass, value, why, was) {
+export const saveUserConfig = (hass, value, why, was) => storing(() => storeUserConfig(hass, value, why, was));
+async function storeUserConfig(hass, value, why, was) {
   if (!viewing()) try { await remember(hass, value, why); } catch (e) { console.warn("[hacasa-nova] settings history not kept", e); }   // never in the way of saving
   const r = await saveProfile(hass, USER_DATA_KEY, value, v => hass.callWS({ type: "frontend/set_user_data", key: USER_DATA_KEY, value: v }), () => readOwn(hass), !!why, was);
   if (!viewing()) LAST = value;
   return r;
 }
+
+/** settings changed on another screen show up here without a reload (profiles.js) */
+export const watchUserConfig = (hass, panel) => watchProfile(hass, USER_DATA_KEY, { ready: panel.ready, apply: u => { LAST = u; panel.apply(u); } });
 
 /* ---------- earlier settings: the last versions, kept per user next to the settings (Settings → Backup and info) ---------- */
 const HISTORY_KEY = USER_DATA_KEY + "_history", KEEP = 15, GAP = 10 * 60e3, MAX_SIZE = 1.5e6;
@@ -91,12 +102,13 @@ export function settingsHistory(p) {
 }
 /** which part of the settings a stored key belongs to, as the settings page names it */
 const AREAS = [
-  [["theme", "themeMode", "themeCss", "themeKeep", "font", "reflect", "noReflect", "wxStyle", "wxSky", "pageWeather", "cardRows", "noMotion", "perfMode"], "Uiterlijk"],
+  [["theme", "themeMode", "themeCss", "themeKeep", "font", "reflect", "noReflect", "pageWeather", "cardRows", "sideMargin", "noMotion", "perfMode"], "Uiterlijk"],
   [["language", "timeFormat"], "Taal en tijd"],
   [["pages", "roomImage", "homeImage", "pageBg", "more"], "Pagina's"],
   [["rooms", "maxRooms", "title", "nav", "topbar"], "Bovenbalk"],
+  [["fest"], "Feestdagen en seizoenen"],
   [["dyn", "devices"], "Dynamisch"],
-  [["cards", "groups", "graphs", "templates"], "Kaarten"],
+  [["cards", "groups", "graphs", "templates", "wxStyle", "wxSky"], "Kaarten"],
   [["home"], "Startpagina"],
 ];
 const areaOf = k => AREAS.find(([keys]) => keys.includes(k))?.[1] || "overige";
@@ -137,12 +149,19 @@ export function mergeConfig(...layers) {
 /* ---------- small form helpers ---------- */
 /** while the settings search builds every category: the rows it meets ({ cat, grp, label, sub }), else null */
 let INDEX = null, CUR_CAT = null, CUR_GRP = null;
-export const field = (label, control, sub) => { if (INDEX) INDEX.push({ cat: CUR_CAT, grp: CUR_GRP, label, sub }); return html`<label class="f" @click=${labelClick}><span>${label}${sub ? html`<small>${sub}</small>` : nothing}</span>${control}</label>`; };
+/** with settings per person: can this user change what belongs to the whole house? */
+export const houseEditable = () => isAdmin() || !profilesOn();
+const HOUSE_NOTE = () => t("Geldt voor iedereen in huis; alleen een beheerder kan dit wijzigen");
+/** the mark next to a setting of the whole house (nothing without settings per person) */
+const houseMark = () => profilesOn() ? html`<em class="shouse" title=${HOUSE_NOTE()}><ha-icon icon="mdi:home-account"></ha-icon>${t("Hele huis")}</em>` : nothing;
+/** the controls of a setting of the whole house: shown to everyone, but only an admin can use them (saving drops them otherwise) */
+export const houseLock = (controls, note = false) => houseEditable() ? controls : html`${note ? html`<p class="hlnote"><ha-icon icon="mdi:home-account"></ha-icon><span>${HOUSE_NOTE()}</span></p>` : nothing}<fieldset class="hlock" disabled title=${HOUSE_NOTE()}>${controls}</fieldset>`;
+export const field = (label, control, sub, mark = nothing) => { if (INDEX) INDEX.push({ cat: CUR_CAT, grp: CUR_GRP, label, sub }); return html`<label class="f" @click=${labelClick}><span>${label}${mark}${sub ? html`<small>${sub}</small>` : nothing}</span>${control}</label>`; };
 /** a row like field() whose control is a button or holds several controls (a label would pass its clicks on to the first one) */
 const fdiv = (label, control, sub) => { if (INDEX) INDEX.push({ cat: CUR_CAT, grp: CUR_GRP, label, sub }); return html`<div class="f"><span>${label}${sub ? html`<small>${sub}</small>` : nothing}</span>${control}</div>`; };
 export const text = (v, on, ph = "") => html`<input type="text" .value=${v ?? ""} placeholder=${ph} @change=${e => on(e.target.value || null)}>`;
 const number = (v, on) => html`<input type="number" .value=${v ?? ""} @change=${e => on(e.target.value === "" ? null : +e.target.value)}>`;
-export const check = (v, on) => html`<input type="checkbox" .checked=${!!v} @change=${e => on(e.target.checked)}>`;
+export const check = (v, on, off = false) => html`<input type="checkbox" .checked=${!!v} ?disabled=${off} @change=${e => on(e.target.checked)}>`;
 const sortByName = list => list.sort((a, b) => (a.attributes.friendly_name || a.entity_id).localeCompare(b.attributes.friendly_name || b.entity_id, locale()));
 /** entities of one or more domains, sorted by name; built once per hass.states object (and language) instead of a
  *  filter + sort over every entity for each select on every render (#198, P3). Callers get a copy-free shared array */
@@ -192,12 +211,21 @@ export const condFields = (draft, upd, mode, setMode, row, hint, listId = "hcn-e
 const chips = (states, cur, allIds, setList, extra = () => nothing) => html`<div class="chips">${states.map(s => { const all = !cur; const on = all || cur.includes(s.entity_id);
   return html`<button class=${on ? "on" : ""} title=${s.entity_id} @click=${() => { const c = cur || allIds; setList(on ? c.filter(x => x !== s.entity_id) : [...c, s.entity_id]); }}>${s.attributes.friendly_name || s.entity_id}${extra(s)}</button>`; })}</div>`;
 
+/** Holidays and seasons is a page of its own, opened from Appearance and from the options of a landscape: back goes to where you came from */
+export function openFest(p) {
+  const from = p.settings ? { stab: p.stab || "look", spage: p.spage || null, sgrpOpen: p.sgrpOpen } : null;
+  if (!from && p.popup?.draft && !confirm(t("Wijzigingen niet opgeslagen. Toch sluiten?"))) return;
+  p._festFrom = from; p.spage = null; p.sq = ""; p.stab = "fest"; p.sopen = true; p._festTry = p._festTime = null;
+  if (!from) { p.popup = null; p.nav(p.pagePath("instellingen")); } p.requestUpdate(); toTop(p);
+}
+function leaveFest(p) { const f = p._festFrom; p._festFrom = p._festTry = p._festTime = null; p.stab = f?.stab || "look"; p.spage = f?.spage || null; if (f) p.sgrpOpen = f.sgrpOpen; p.requestUpdate(); toTop(p); }
 /** the eight categories of the settings page (a list on the left, a list you tap into on phones). Only what counts for
  *  the whole panel, or what several cards share, lives here: what one card uses is in that card's settings
- *  (card-globals.js), what one page uses in its page settings */
+ *  (card-globals.js), what one page uses in its page settings. in: a page inside another category, not in the list itself */
 export const CATEGORIES = () => [
   { id: "look", label: t("Weergave"), sub: t("taal, uiterlijk, bovenbalk en kamers, telefoon"), icon: "mdi:palette-outline" },
   { id: "saver", label: t("Schermbeveiliging"), sub: t("wat het scherm toont als niemand het gebruikt, wakker worden, nacht"), icon: "mdi:monitor-shimmer", note: t("Tik op een modus om hem links te zien; het vinkje zet hem aan.") },
+  { id: "fest", label: t("Feestdagen en seizoenen"), sub: t("versiering op bijzondere dagen, en wat er bij het seizoen past"), icon: "mdi:party-popper", in: "look" },
   { id: "rooms", label: t("Pagina's"), sub: t("per pagina, extra pagina's, Meer-menu"), icon: "mdi:file-document-multiple-outline" },
   { id: "home", label: t("Startpagina"), sub: t("meldingen, aandacht, situatie, snelle acties"), icon: "mdi:home-outline", note: t("Wat de startpagina doet, naast de kaarten zelf.") },
   { id: "dyn", label: t("Dynamisch"), sub: t("wat vooraan staat, beweging volgen, per apparaat"), icon: "mdi:auto-fix", note: t("Het dashboard past zich aan aan wat er in huis gebeurt. Elke functie apart aan te zetten, en te beperken tot bepaalde apparaten.") },
@@ -231,7 +259,6 @@ export function renderSettings(p) {
   const setRooms = list => set("rooms", list.map(a => a.id));
   const move = (i, dir) => { const l = [...selected]; const j = i + dir; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; setRooms(l); };
 
-  const waste = d.home?.waste || [], setWaste = (i, k, v) => setHome("waste", waste.map((x, j) => j === i ? { ...x, [k]: v } : x));
   const modes = d.modes || [], setMode = (i, k, v) => set("modes", modes.map((x, j) => j === i ? { ...x, [k]: v } : x));
   const more = d.more || [], setMore = (i, k, v) => set("more", more.map((x, j) => j === i ? { ...x, [k]: v } : x));
   const quick = d.home?.quick || [], setQuick = (i, k, v) => setHome("quick", quick.map((x, j) => j === i ? { ...x, [k]: v } : x));
@@ -241,7 +268,7 @@ export function renderSettings(p) {
   const base = p.baseConfig || p.config, dirty = stripped(d) !== stripped(base), side = !!p.studio, nChg = dirty ? Math.max(1, diffList(d, base).length) : 0;
   /** a group: a small heading over one rounded list of rows. The body is a function so the search can tell which group a row is in */
   const grp = (title, body, { meta = "", foot = "", bare = false, wide = false } = {}) => {
-    if (split && houseG.has(title)) { if (!admin) return nothing; meta = html`<em class="shouse" title=${t("Geldt voor iedereen in huis; alleen een beheerder kan dit wijzigen")}><ha-icon icon="mdi:home-account"></ha-icon>${t("Hele huis")}</em>${meta ? html` ${meta}` : nothing}`; }
+    if (split && houseG.has(title)) { if (!admin) return nothing; meta = html`${houseMark()}${meta ? html` ${meta}` : nothing}`; }
     if (INDEX) { CUR_GRP = title; INDEX.push({ cat: CUR_CAT, grp: title, label: title }); }
     // the studio's side panel folds every group: one open at a time, the rest closed (the search still sees them all)
     const fold = side && !INDEX, id = tab + "|" + title, open = !fold || p.sgrpOpen === id, b = open ? body() : nothing;
@@ -249,9 +276,12 @@ export function renderSettings(p) {
     if (fold) return html`<section class=${open ? "sgrp fold open" : "sgrp fold"} data-g=${title}><h3><button aria-expanded=${open ? "true" : "false"} @click=${() => { p.sgrpOpen = open ? null : id; p.requestUpdate(); }}><span>${title}</span>${m}<ha-icon icon="mdi:chevron-down"></ha-icon></button></h3>${open ? html`${bare ? b : html`<div class="list">${b}</div>`}${foot ? html`<p class="sfoot">${foot}</p>` : nothing}` : nothing}</section>`;
     return html`<section class=${wide ? "sgrp wide" : "sgrp"} data-g=${title}><h3>${title}${m}</h3>${bare ? b : html`<div class="list">${b}</div>`}${foot ? html`<p class="sfoot">${foot}</p>` : nothing}</section>`;
   };
+  /** between the groups: one that opens a page of its own */
+  const goRow = (title, state, onclick, sub) => INDEX ? nothing : side ? html`<section class="sgrp fold" data-g=${title}><h3><button @click=${onclick}><span>${title}</span><small>${state}</small><ha-icon icon="mdi:chevron-right"></ha-icon></button></h3></section>`
+    : html`<section class="sgrp" data-g=${title}><h3>${title}</h3><div class="list">${fdiv(title, html`<button @click=${onclick}>${t("Instellen")}</button>`, sub)}</div></section>`;
   const go = (label, onclick) => html`<button @click=${onclick}>${label}</button>`;
   const pageName = key => key === "home" ? t("Startpagina") : (p.rooms.find(r => r.id === key)?.name || key);
-  const cardSummary = c => [c.name && t("naam: {n}", { n: c.name }), c.icon && t("icoon: {n}", { n: c.icon }), c.tap === "popup" && t("tikken opent details"), c.confirm && t("Eerst bevestigen").toLowerCase(), c.measureOnly && t("Alleen meten").toLowerCase(), c.hidden && t("verborgen"), c.showOn === "phone" && t("alleen op telefoon"), c.showOn === "desktop" && t("alleen op tablet en computer"), c.noColor && t("kleur uit"), c.noArt && t("albumhoes uit"), c.noMode && t("modusknoppen uit"), c.noPreset && t("thuis/weg uit"), c.live && t("live beeld"), c.noAppliance && t("apparaatfuncties uit"), c.threshold != null && t("drempel {n} W", { n: c.threshold })].filter(Boolean).join(" · ");
+  const cardSummary = c => [c.hideWarn && t("waarschuwing uit"), c.hideUv && t("UV uit"), c.hideAqi && t("luchtkwaliteit uit"), c.name && t("naam: {n}", { n: c.name }), c.icon && t("icoon: {n}", { n: c.icon }), c.tap === "popup" && t("tikken opent details"), c.confirm && t("Eerst bevestigen").toLowerCase(), c.measureOnly && t("Alleen meten").toLowerCase(), c.hidden && t("verborgen"), c.showOn === "phone" && t("alleen op telefoon"), c.showOn === "desktop" && t("alleen op tablet en computer"), c.noColor && t("kleur uit"), c.noArt && t("albumhoes uit"), c.noMode && t("modusknoppen uit"), c.noPreset && t("thuis/weg uit"), c.live && t("live beeld"), c.noAppliance && t("apparaatfuncties uit"), c.threshold != null && t("drempel {n} W", { n: c.threshold })].filter(Boolean).join(" · ");
   const ename = id => id && hass.states[id] ? hass.states[id].attributes.friendly_name || id : null;
   const phOn = phoReady(p) || d.photos?.off === true, muOn = muPlayers(p).length > 0 || !!d.music;
   const su = selfUpdate(p);
@@ -259,14 +289,15 @@ export function renderSettings(p) {
 
   // the background of every page without one of its own: its photo in roomImage, the rest (kind, night, times, look) in pageBg
   const defBg = () => {
-    const b = { ...(d.pageBg || {}), image: !d.roomImage || d.roomImage === ROOM_PHOTO ? undefined : d.roomImage }, mode = b.bgMode || "one";
+    const b = { ...(d.pageBg || {}), image: !d.roomImage || d.roomImage === ROOM_PHOTO ? undefined : d.roomImage }, mode = b.bgMode && b.bgMode !== "one" ? b.bgMode : isLand(b.image) ? "land" : "one";
     const upd = patch => { const { image, ...rest } = { ...b, ...patch }, keep = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)); setAll({ roomImage: image || ROOM_PHOTO, pageBg: Object.keys(keep).length ? keep : undefined }); };
     const tl = (b.times || []).filter(x => x.image), imgs = mode === "time" && tl.length ? tl.map(x => x.image) : mode === "daynight" ? [b.image, b.imageNight || b.image] : [b.image];
     return html`<div class="popup pinline bgdef"><div class="ptab">
-      ${bgEditor(p, { d: b, upd, mode, modes: ["one", "daynight", "time"], setMode: k => upd({ bgMode: k === "one" ? undefined : k }), none: t("Foto per kamer"), placeholder: ROOM_PHOTO,
+      ${bgEditor(p, { d: b, upd, mode, modes: ["one", "land", "daynight", "time"], tryAt: "page:", setMode: k => { const n = toKind(p._bgKindDef || (p._bgKindDef = {}), b, k); upd({ ...n, bgMode: n.bgMode === "one" ? undefined : n.bgMode }); }, none: t("Foto per kamer"), placeholder: ROOM_PHOTO,
         pick: (cur, fn) => p.openPopup({ type: "photopick", cur, pick: id => { upd(fn(id)); p.popup = null; } }) })}
       ${imgs.some(isAbstract) ? html`<div class="form">${bgMoveField(p, b, upd, undefined, imgs.some(isLand))}</div>` : nothing}
       ${imgs.every(x => isAbstract(x) && !isLand(x)) ? nothing : html`<div class="form">${bgLookFields(p, b, upd, { crop: !imgs.every(isAbstract), live: "" })}</div>`}
+      <div class="form">${washFields(p, b, upd, { live: "" })}</div>
     </div></div>`;
   };
 
@@ -282,12 +313,12 @@ export function renderSettings(p) {
           : field(t("Kleurmodus"), pills([{ v: "", l: t("donker") }, { v: "light", l: t("licht") }, { v: "auto", l: t("automatisch") }, { v: "sun", l: t("met de zon") }], d.themeMode === "dark" ? "" : d.themeMode || "", "", v => set("themeMode", v || undefined)), t("licht: heldere glazen kaarten met donkere tekst; automatisch volgt de donkere modus van Home Assistant; met de zon is licht overdag en donker na zonsondergang"))}
         ${field(t("Weerspiegeling"), check(d.reflect ?? (d.theme === "classic" && !d.noReflect), v => set("reflect", v)), t("een zachte, wazige spiegeling van de kaarten eronder, zoals op een tafelblad; op een groot scherm"))}
         ${field(t("Lettertype"), html`<select @change=${e => set("font", e.target.value || undefined)}><option value="" ?selected=${!d.font}>${t("Hanken Grotesk (meegeleverd)")}</option><option value="system" ?selected=${d.font === "system"}>${t("systeemlettertype")}</option></select>`, t("Hanken Grotesk zit in HaCasa Nova zelf, er wordt niets van internet geladen"))}
-        ${field(t("Weerstijl"), pills([{ v: "real", l: t("realistisch") }, { v: "simple", l: t("eenvoudig") }, { v: "drawn", l: t("getekend") }], wxStyleOf(d).style, "", v => set("wxStyle", v)), t("weericonen en de lucht achter de weerkaart: realistisch, eenvoudige lijnen, of getekend (vlakke illustraties die bij Classic passen)"))}
-        ${wxStyleOf(d).style === "drawn" ? field(t("Weerlucht"), pills([{ v: "colour", l: t("kleur") }, { v: "soft", l: t("zacht") }], wxStyleOf(d).sky, "", v => set("wxSky", v === "soft" ? v : undefined)), t("kleur: de weerkaart en de kop van het weervenster worden een lucht met witte tekst; zacht: de kaart houdt haar eigen kleur met een lichte tint")) : nothing}
-        ${field(t("Weer op de pagina"), check(!!d.pageWeather, v => set("pageWeather", v || undefined)), t("regen, sneeuw, mist en druppels op het raam over de foto, achter de kaarten; per pagina aan of uit te zetten"))}
+        ${(land => field(t("Weer op de pagina"), check(!!d.pageWeather && land !== "all", v => set("pageWeather", v || undefined), land === "all"), land === "all" ? t("staat uit: je pagina's hebben een levend landschap, en dat heeft zijn eigen weer") : t("regen, sneeuw, mist en druppels op het raam over de foto, achter de kaarten; per pagina aan of uit te zetten") + (land ? " · " + t("niet op pagina's met een levend landschap, dat heeft zijn eigen weer") : "")))(landPages(p, d))}
         ${field(t("Rijen kaarten"), pills([{ v: "", l: t("1 rij") }, { v: "2", l: t("2 rijen") }], d.cardRows === 2 ? "2" : "", "", v => set("cardRows", v ? 2 : undefined)), t("op een groot scherm; de kaarten worden kleiner om te passen, op een laag scherm blijft het één rij"))}
+        ${field(t("Zijmarges"), pills([{ v: "narrow", l: t("smal") }, { v: "", l: t("normaal") }, { v: "wide", l: t("breed") }], d.sideMargin || "", "", v => set("sideMargin", v || undefined)), t("de ruimte links en rechts van de pagina, op een groot scherm; de kaarten houden hun grootte"))}
         ${field(t("Animaties"), check(!d.noMotion, v => set("noMotion", v ? undefined : true)), t("overgangen en kleine bewegingen; uit = alles direct, handig op een trage wandtablet"))}
         ${field(t("Prestatiemodus"), check(!!d.perfMode, v => set("perfMode", v ? true : undefined)), t("voor een trage wandtablet: geen live vervaging achter de kaarten, de foto staat stil"))}`)}
+      ${goRow(t("Feestdagen en seizoenen"), d.fest?.days || d.fest?.seasons ? t("aan") : t("uit"), () => openFest(p), t("versiering op bijzondere dagen, en wat er bij het seizoen past"))}
       ${grp(t("Bovenbalk"), () => html`
         ${split && !admin ? nothing : field(t("Titel"), text(d.title, v => set("title", v), t("Thuis") + "."), t("linksboven in de navigatie"))}
         ${field(t("Navigatie"), html`<select @change=${e => set("navMode", e.target.value || undefined)}><option value="" ?selected=${d.navMode !== "floors"}>${t("per kamer")}</option><option value="floors" ?selected=${d.navMode === "floors"}>${t("per verdieping, kamers in een uitklapmenu")}</option></select>`, Object.keys(hass.floors || {}).length ? t("verdiepingen komen uit Home Assistant (Instellingen › Ruimtes)") : t("nog geen verdiepingen in Home Assistant: maak ze aan bij Instellingen › Ruimtes"))}
@@ -318,11 +349,16 @@ export function renderSettings(p) {
           <li class="on"><span>${t("Sensoren")}</span><button class="ib" title=${t("Instellingen")} aria-label=${t("Instellingen")} @click=${() => p.openPopup({ type: "sensorPageSettings" })}><ha-icon icon="mdi:cog-outline"></ha-icon></button></li></ul>`,
         { foot: t("per pagina: titel, foto, kop, kaarten en de meldingenregel. Sneller: houd de titel van een pagina ingedrukt.") })}
       ${grp(t("Extra pagina's"), () => [["media", t("Mediatheek"), t("films en series van je mediaserver"), true], ["music", t("Muziek"), t("je bibliotheek uit Music Assistant"), muOn], ["photos", t("Foto's"), t("uit de mediabronnen van Home Assistant"), phOn]].filter(x => x[3]).map(([k, l, sub]) => { const c = d[k] || {}, cur = c.off === true ? "off" : c.room === false ? "more" : "bar";
-          return field(l, pills([{ v: "bar", l: t("in de kamerbalk") }, { v: "more", l: t("onder Meer") }, { v: "off", l: t("uit") }], cur, "bar", v => set(k, { ...c, off: v === "off" ? true : undefined, room: v === "more" ? false : undefined })), sub); }).concat(
+          return field(l, houseLock(pills([{ v: "bar", l: t("in de kamerbalk") }, { v: "more", l: t("onder Meer") }, { v: "off", l: t("uit") }], cur, "bar", v => set(k, { ...c, off: v === "off" ? true : undefined, room: v === "more" ? false : undefined }))),
+            houseEditable() ? sub : `${sub} · ${t("alleen een beheerder kan dit wijzigen")}`, houseMark()); }).concat(
           // the overview pages: under More unless moved into the room bar or switched off
           OVERVIEW_PAGES.map(k => { const pm = d.pageModes || {}, cur = pm[k] || "more";
             return field(t(PAGES[k].label), pills([{ v: "bar", l: t("in de kamerbalk") }, { v: "more", l: t("onder Meer") }, { v: "off", l: t("uit") }], cur, "more", v => { const next = { ...pm, [k]: v === "more" ? undefined : v }; set("pageModes", Object.values(next).some(Boolean) ? next : undefined); }), t(PAGES[k].sub)); })),
         { foot: t("in de kamerbalk: als laatste kamer; onder Meer: via het Meer-menu; uit: ook geen kaart op de startpagina") })}
+      ${(accs => { if (accs.length < 2 || d.media?.off === true) return nothing;   // personal: everyone picks their own, also who isn't an admin
+        const who = viewing() || hass.user?.id, has = jhChoice(p, d), cur = accs.some(a => a.id === has) ? has : "", name = viewing() ? p._people?.find(x => x.id === who)?.name : hass.user?.name;
+        return grp(t("Jellyfin-account"), () => field(name || t("Jellyfin-account"), html`<select @change=${e => set("jellyfin", e.target.value || (jhChoice(p, { media: d.media }) ? "" : undefined))}><option value="" ?selected=${!cur}>${t("standaard (de eerste)")}</option>${accs.map(a => html`<option value=${a.id} ?selected=${a.id === cur}>${a.name}</option>`)}</select>`,
+          t("Verder kijken, Volgende aflevering, gezien en favorieten komen van dit account"))); })(jhAccounts(p))}
       ${grp(t("Meer-menu"), () => html`
         ${more.map((m, i) => html`<div class="row r4">${text(m.label, v => setMore(i, "label", v), "label")}${iconInput(p, m.icon, v => setMore(i, "icon", v), "mdi:link")}${text(m.path, v => setMore(i, "path", v), "/pad")}<button @click=${() => set("more", more.filter((_, j) => j !== i))}>×</button></div>`)}
         <button class="add" @click=${() => set("more", [...more, { label: "", icon: "mdi:link", path: "/" }])}>${t("+ pagina")}</button>`, { foot: t("eigen links naast de ingebouwde pagina's") })}`,
@@ -352,6 +388,7 @@ export function renderSettings(p) {
 
     dyn: () => dynSettings(p, d, { grp, fdiv, number, set }),
     saver: () => saverSettings(p, d, { grp, fdiv, number, set }),
+    fest: () => festSettings(p, d, { grp, set }),
 
     dev: () => html`
       ${grp(t("Kaartstandaarden"), () => defaultsGrid(p, d), { bare: true, wide: true, foot: t("tik op een kaart om de standaard voor die soort in te stellen; per kaart aan te passen via ⋯ in de popup") })}
@@ -375,25 +412,16 @@ export function renderSettings(p) {
 
     conn: () => html`
       ${grp(t("Energie"), () => html`
-        ${field(t("Vermogen nu"), select(hass, "sensor", d.home?.energy?.power, v => setEnergy("power", v), { empty: t("geen"), filter: s => s.attributes.unit_of_measurement === "W" }))}
-        ${field(t("Verbruik vandaag"), select(hass, "sensor", d.home?.energy?.today, v => setEnergy("today", v), { empty: t("geen"), filter: s => s.attributes.unit_of_measurement === "kWh" }))}
-        ${field(t("Teruggeleverd"), select(hass, "sensor", d.home?.energy?.returned, v => setEnergy("returned", v), { empty: t("geen"), filter: s => s.attributes.unit_of_measurement === "kWh" }))}
-        ${field(t("Prijs per kWh"), html`<input type="number" step="0.01" min="0" .value=${d.home?.energy?.price ?? ""} placeholder="0.30" @change=${e => setEnergy("price", e.target.value === "" ? undefined : +e.target.value)}>`, t("voor de kostenregel op stekkerkaarten"))}
-        ${field(t("Gas"), select(hass, "sensor", d.home?.energy?.gas, v => setEnergy("gas", v), { empty: t("geen"), filter: s => s.attributes.unit_of_measurement === "m³" }))}
-        ${solarSettings(p, d, setEnergy, field)}`, { foot: t("de energiekaart verschijnt zodra Vermogen nu is gekozen") })}
-      ${grp(t("Agenda's"), () => calendars.length ? chips(calendars, d.home?.calendars || null, calendars.map(c => c.entity_id), l => setHome("calendars", l)) : html`<div class="hint">${t("Geen agenda's gevonden")}</div>`, { foot: t("voor de agendakaart en de regel onder de begroeting") })}
-      ${grp(t("Afval"), () => html`
-        ${waste.map((w, i) => html`<div class="row">${select(hass, "sensor", w.entity, v => setWaste(i, "entity", v), { empty: t("kies sensor") })}${text(w.label, v => setWaste(i, "label", v), "label")}<button @click=${() => setHome("waste", waste.filter((_, j) => j !== i))}>×</button></div>`)}
-        <button class="add" @click=${() => setHome("waste", [...waste, { entity: null, label: "" }])}>${t("+ afvalstroom")}</button>`, { foot: t("Afvalbeheer-sensoren") })}
+        ${energyFields(p, d.home?.energy || {}, setEnergy, field)}`, { foot: t("de energiekaart verschijnt zodra Vermogen nu of Zonvermogen nu is gekozen") })}
+      ${grp(t("Agenda's"), () => calendars.length ? chips(calendars, d.home?.calendars || null, calendars.map(c => c.entity_id), l => setHome("calendars", l)) : html`<div class="hint">${t("Geen agenda's gevonden")}</div>`, { foot: t("wat standaard aan staat op elke agendakaart en in de regel onder de begroeting; per kaart kun je hiervan afwijken, bij de instellingen van die kaart") })}
+      ${grp(t("Afval"), () => wasteFields(p, d.home?.waste, v => setHome("waste", v)), { foot: t("een sensor per soort afval; zonder keuze zoekt HaCasa ze zelf") })}
       ${(() => { const cands = mediaCandidates(p).map(g => ({ entity_id: g.id, attributes: { friendly_name: g.name } })), md = d.media || {}, setMd = (k, v) => set("media", { ...md, [k]: v });
         return grp(t("Mediatheek"), () => html`
           ${cands.length ? field(t("Bronnen"), chips(cands, md.sensors, cands.map(s => s.entity_id), l => setMd("sensors", l.length === cands.length ? undefined : l)), t("sensoren in het formaat van de Upcoming Media Card (Emby, mediarr …), JellyHA voor Jellyfin, de Plex-integratie en de agenda's van Radarr en Sonarr; standaard alle"))
             : field(t("Bronnen"), html`<span class="mlnone">${t("geen gevonden")}</span>`, t("welke integraties je nodig hebt: zie Uitleg hieronder"))}
           ${fdiv(t("Welke bronnen?"), go(t("Uitleg"), () => p.openPopup({ type: "mlhelp" })), t("wat herkend wordt en welke integraties je nodig hebt"))}
-          ${(() => { const accs = jhAccounts(p), uid = hass.user?.id, mine = md.accounts?.[uid]?.jellyha;
-            const setAcc = v => { const all = { ...(md.accounts || {}) }; if (v) all[uid] = { ...(all[uid] || {}), jellyha: v }; else delete all[uid]; setMd("accounts", Object.keys(all).length ? all : undefined); };
-            return accs.length > 1 ? field(t("Jellyfin-account"), html`<select @change=${e => setAcc(e.target.value || undefined)}><option value="" ?selected=${!mine}>${t("standaard (de eerste)")}</option>${accs.map(a => html`<option value=${a.id} ?selected=${a.id === mine}>${a.name}</option>`)}</select>`,
-              t("voor {n}: Verder kijken, Volgende aflevering, gezien en favorieten komen van dit account. Voeg JellyHA in Home Assistant één keer per Jellyfin-gebruiker toe; ieder kiest hier het zijne.", { n: hass.user?.name || "" })) : nothing; })()}
+          ${(accs => accs.length ? field(t("Jellyfin-accounts"), html`<span class="mlnone">${accs.map(a => a.name).join(", ")}</span>`,
+            t("voeg JellyHA in Home Assistant één keer per Jellyfin-gebruiker toe; ieder kiest het eigen account onder Pagina's → Jellyfin-account")) : nothing)(jhAccounts(p))}
           ${Object.values(hass.entities || {}).some(e => e.platform === "plex") ? field(t("Plex-account"), html`<span class="mlnone">${t("het account van de Plex-integratie")}</span>`,
             t("Verder kijken van Plex is van het account waarmee de Plex-integratie in Home Assistant is gekoppeld. Die integratie kan niet per persoon van gebruiker wisselen (ook niet met Plex Home), dus iedereen ziet die lijst.")) : nothing}
           ${field(t("Titels per bron"), html`<input type="number" min="1" max="30" .value=${String(md.max || 12)} @change=${e => setMd("max", +e.target.value && +e.target.value !== 12 ? +e.target.value : undefined)}>`)}
@@ -414,12 +442,13 @@ export function renderSettings(p) {
 
     cards: () => html`
       ${grp(t("Kaarten van het paneel"), () => html`<ul class="rooms">${[
-          ["weather", t("Weer"), [ename(p.home?.weather?.entity_id) || t("automatisch"), d.outWarn && t("eigen waarschuwingsbron")]],
+          ["weather", t("Weer"), [ename(p.home?.weather?.entity_id) || t("automatisch"), `${t("Weerstijl")}: ${{ real: t("realistisch"), simple: t("eenvoudig"), drawn: t("getekend") }[wxStyleOf(d).style]}`, d.outWarn && t("eigen waarschuwingsbron")]],
           ["climate", t("Thermostaat"), [ename(d.home?.climate) || ename(p.home?.climate?.entity_id) || t("automatisch")]],
           ["security", t("Beveiliging"), [ename(d.home?.alarm) || ename(p.home?.alarm?.entity_id) || t("automatisch")]],
           ["scenes", t("Scènes"), [d.home?.scenes ? t("{n} gekozen", { n: d.home.scenes.length }) : t("de eerste vier")]],
           ["birthdays", t("Verjaardagen"), [t("{n} agenda's", { n: (d.home?.birthdays?.calendars || []).length }), t("{n} dagen vooruit", { n: birthdayDays(d.home?.birthdays?.days) })]],
           ...(phOn ? [["photolib", t("Foto's"), [t("elke {n} s", { n: d.photos?.interval || 8 }), d.photos?.stars && "★".repeat(d.photos.stars), d.photos?.keyword]]] : []),
+          ["planes", t("Vliegtuigen"), planesReady(p) ? [t("Binnen {d}", { d: distText(p, planesCfg(p).range) }), d.cards?.planes?.show === "list" ? t("Lijst") : t("Route")] : [t("geen gevonden")]],
         ].map(([key, l, sum]) => { if (INDEX) INDEX.push({ cat: CUR_CAT, grp: CUR_GRP, label: l, sub: sum.filter(Boolean).join(" · ") });
           return html`<li class="on"><span>${l}<small>${sum.filter(Boolean).join(" · ")}</small></span><button class="ib" title=${t("Instellingen")} aria-label=${t("Instellingen")} @click=${() => p.openCardForm(key)}><ha-icon icon="mdi:cog-outline"></ha-icon></button></li>`; })}</ul>`,
         { foot: t("wat alleen deze kaarten gebruiken, zoals de weerbronnen of de scènes op de scèneskaart") })}
@@ -443,6 +472,7 @@ export function renderSettings(p) {
         ${field(t("Controleren op updates"), check(!d.noUpdateCheck, v => set("noUpdateCheck", v ? undefined : true)), t("melding op de startpagina als er een nieuwe HaCasa Nova is (alleen voor beheerders)"))}
         ${fdiv(t("Installatiehulp"), go(t("Opnieuw starten"), () => p.openPopup({ type: "wizard", step: 0 })), t("opnieuw doorlopen; wijzigt alleen wat je invult"))}
         ${p.hashMode ? nothing : fdiv(t("Startpagina van HA"), p.isSystemDefault ? html`<button class="on" disabled>${t("Startpagina voor iedereen (ingesteld door een beheerder)")}</button>` : html`<button class=${p.isDefault ? "on" : ""} @click=${() => p.setDefault(!p.isDefault)}>${p.isDefault ? t("HaCasa Nova is de startpagina") : t("Maak HaCasa Nova de startpagina")}</button>`, t("Home Assistant opent dan met dit panel (per gebruiker)"))}`)}
+      ${grp(t("Hulp bij een probleem"), () => diagRows(p, fdiv))}
       ${grp(t("Opnieuw beginnen"), () => fdiv(t("Alles herstellen"), html`<button class="danger" @click=${() => { if (confirm(t("Alle HaCasa-instellingen van deze gebruiker wissen en terug naar de standaard?"))) p.resetSettings(); }}>${t("Herstellen")}</button>`, t("wist alle HaCasa-instellingen van deze gebruiker")))}`,
   };
 
@@ -461,20 +491,20 @@ export function renderSettings(p) {
     const where = { weather: t("Weerkaart"), climate: t("Thermostaatkaart"), security: t("Beveiligingskaart"), scenes: t("Scèneskaart"), birthdays: t("Verjaardagenkaart"), photolib: t("Fotokaart") };
     const seen = new Set();
     results = [
-      ...found.filter(x => hit(x.label) || hit(x.sub)).map(x => ({ label: x.label, path: name(x.cat) + (x.grp && x.grp !== x.label ? " › " + x.grp : ""), go: () => { p.sq = ""; p.spage = null; p.stab = x.cat; p.sopen = true; p._sflash = x.grp; } })),
+      ...found.filter(x => hit(x.label) || hit(x.sub)).map(x => ({ label: x.label, path: name(x.cat) + (x.grp && x.grp !== x.label ? " › " + x.grp : ""), go: () => { p.sq = ""; p.spage = null; p.stab = x.cat; p._festFrom = null; p.sopen = true; p._sflash = x.grp; } })),
       ...moved.filter(([l]) => hit(l)).map(([l, key]) => ({ label: l, path: where[key], tag: t("op de kaart"), go: () => { p.sq = ""; p.openCardForm(key); } })),
       ...[t("Temperatuur"), t("Luchtvochtigheid"), t("Extra kopwaarden")].filter(hit).map(l => ({ label: l, path: t("Startpagina › Pagina-instellingen › Kop"), tag: t("op de pagina"), go: () => { p.sq = ""; home(); } })),
     ].filter(r => { const k = r.label + "|" + r.path; return !seen.has(k) && seen.add(k); }).slice(0, 40);
   }
   if (p._sflash) { const g = p._sflash; p._sflash = null; if (side) p.sgrpOpen = tab + "|" + g; requestAnimationFrame(() => { const el = [...(p.shadowRoot?.querySelectorAll(".sgrp") || [])].find(s => s.dataset.g === g); if (el) { el.scrollIntoView({ block: "start", behavior: "smooth" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1700); } }); }
 
-  const sp = side && p.spage && !results ? p.spage : null;
+  const sp = side && p.spage && !results ? p.spage : null, ad = sp && addOpen(p) ? addSide(p, cat.label) : null;
   const leave = () => { if (!dirty || confirm(t("Wijzigingen niet opgeslagen. Toch sluiten?"))) { forgetDraft(p); p.chgOpen = false; p.leaveSettings(); } };
   const done = async all => { p.doneMenu = false; if (!dirty || await p.saveSettings(all === true)) { p.chgOpen = false; p.leaveSettings(); } };
   // an admin with settings per person: the arrow next to Done also saves this session's changes for everyone (profiles.js)
   if (split && admin && !p._people) { p._people = []; people(hass).then(l => { p._people = l; p.requestUpdate(); }); }
   const forAll = split && admin && dirty && (p._people?.length || 0) > 1;
-  const undo = () => { const u = [...(p.sundo || [])], prev = u.pop(); if (prev) { p.sundo = u; p.draft = prev; if (p.spage) p.spage = { ...p.spage, draft: undefined }; } };
+  const undo = () => { const u = [...(p.sundo || [])], prev = u.pop(); if (prev) { p.sundo = u; p.draft = prev; if (p._pv) p._pv.editOrder = null; if (p.spage) p.spage = { ...p.spage, draft: undefined }; } };
   return html`<section class=${`settings page${p.sopen ? " open" : ""}${side ? " side" : ""}`}>
     ${side ? html`<header class="phead"><div><div class="peb">${t("Bewerken")}<i class="dt"></i>${pageName(p.studioKey())}</div><h1>${t("Instellingen")}</h1></div></header>` : html`<header class="phead"><div><div class="peb">HaCasa Nova<i class="dt"></i>${VERSION}</div><h1>${t("HaCasa instellingen")}</h1></div>
       <div class="actions">
@@ -482,30 +512,32 @@ export function renderSettings(p) {
         <button class=${dirty ? "primary pulse" : "primary"} @click=${() => p.saveSettings()}>${t("Opslaan")}</button>
         <button @click=${() => { if (!dirty || confirm(t("Wijzigingen niet opgeslagen. Toch sluiten?"))) { forgetDraft(p); p.chgOpen = false; p.go(null); } }}>${t("Sluiten")}</button>
       </div></header>`}
+    ${side && phSheet(p) ? html`<button class="shx" title=${t("Sluiten")} aria-label=${t("Sluiten")} @click=${() => closeSheet(p)}><ha-icon icon="mdi:close"></ha-icon></button>` : nothing}
     <div class="sbody">
       <nav class="tabs">
         <label class="ssearch"><ha-icon icon="mdi:magnify"></ha-icon><input type="search" class="sq" .value=${p.sq || ""} placeholder=${t("Zoek in instellingen")} aria-label=${t("Zoek in instellingen")} @input=${e => { p.sq = e.target.value; }}></label>
         ${results ? (results.length ? html`<div class="sres">${results.map(r => html`<button @click=${r.go}><b>${r.label}</b><small>${r.path}</small>${r.tag ? html`<i>${r.tag}</i>` : nothing}</button>`)}</div>`
           : html`<div class="snone">${t("Niets gevonden voor “{q}”", { q: p.sq.trim() })}</div>`)
-        : cats.map(c => html`<button class=${c.id === tab ? "on" : ""} @click=${() => { p.stab = c.id; p.spage = null; p.thEd = null; p.sopen = true; toTop(p); }}><ha-icon icon=${c.icon}></ha-icon><span>${c.label}<small>${c.sub}</small></span></button>`)}
+        : cats.filter(c => !c.in).map(c => html`<button class=${c.id === tab || c.id === cat.in ? "on" : ""} @click=${() => { p.stab = c.id; p._festFrom = null; p.spage = null; p.thEd = null; p.sopen = true; toTop(p); }}><ha-icon icon=${c.icon}></ha-icon><span>${c.label}<small>${c.sub}</small></span></button>`)}
         ${results ? nothing : html`<p class="snote">${split ? (admin ? t("Je dashboard is van jou: andere gebruikers hebben hun eigen. Wat met Hele huis gemarkeerd is, geldt voor iedereen.") : t("Je dashboard is van jou: andere gebruikers hebben hun eigen. Verbindingen en andere instellingen voor het hele huis regelt een beheerder.")) : t("Opgeslagen per gebruiker in Home Assistant. Leeg laten = automatisch of de waarde uit config.json.")}</p>`}
       </nav>
       <div class="scontent">
-        ${sp || (p.thEd && tab === "look") ? nothing : html`<button class="sback" @click=${() => { p.sopen = false; toTop(p); }}><ha-icon icon="mdi:chevron-left"></ha-icon>${t("Instellingen")}</button>`}
-        ${p.thEd && tab === "look" && !results ? html`<button class="sback pgback" @click=${() => { p.thEd = null; toTop(p); }}><ha-icon icon="mdi:chevron-left"></ha-icon>${cat.label}</button>
+        ${ad ? ad.body : nothing}
+        ${sp || p._phEdit || cat.in || (p.thEd && tab === "look") ? nothing : html`<button class="sback" @click=${() => { p.sopen = false; toTop(p); }}><ha-icon icon="mdi:chevron-left"></ha-icon>${t("Instellingen")}</button>`}
+        ${ad ? nothing : p.thEd && tab === "look" && !results ? html`<button class="sback pgback" @click=${() => { p.thEd = null; toTop(p); }}><ha-icon icon="mdi:chevron-left"></ha-icon>${cat.label}</button>
         <div class="shead"><ha-icon icon="mdi:palette-outline"></ha-icon><div><h2>${t("Eigen thema")}</h2><p>${t("Eén CSS-bestand dat HaCasa restylet. Wat je kiest zie je meteen in het voorbeeld.")}</p></div></div>
-        <div class="scols one">${themeEditor(p)}</div>` : sp ? html`<button class="sback pgback" @click=${() => { p.spage = null; p.sgrpOpen = null; toTop(p); }}><ha-icon icon="mdi:chevron-left"></ha-icon>${cat.label}</button>
+        <div class="scols one">${themeEditor(p)}</div>` : sp ? html`${p._phEdit ? nothing : html`<button class="sback pgback" @click=${() => { p.spage = null; p.sgrpOpen = null; toTop(p); }}><ha-icon icon="mdi:chevron-left"></ha-icon>${cat.label}</button>`}
         <div class="shead"><ha-icon icon=${sp.key === "home" ? "mdi:home-outline" : hass.areas?.[sp.key]?.icon || "mdi:door-open"}></ha-icon><div><h2>${pageName(sp.key)}</h2><p>${t("Instellingen van deze pagina: kop, achtergrond, kaarten en de meldingenregel")}</p></div></div>
-        <div class="scols">${pagePanel(p, sp, true)}</div>` : html`<div class="shead"><ha-icon icon=${cat.icon}></ha-icon><div><h2>${cat.label}</h2><p>${cat.note || cat.sub}${split && HOUSE_TABS.has(cat.id) ? html` <b class="shouse-n">${t("Deze instellingen gelden voor iedereen in huis.")}</b>` : nothing}</p></div></div>
+        <div class="scols">${p._phEdit ? nothing : addButton(p, sp.key)}${pagePanel(p, sp, true)}</div>` : html`${cat.in && !ad ? html`<button class="sback pgback" @click=${() => leaveFest(p)}><ha-icon icon="mdi:chevron-left"></ha-icon>${p._festFrom?.spage ? pageName(p._festFrom.spage.key) : cats.find(c => c.id === (p._festFrom?.stab || cat.in))?.label}</button>` : nothing}<div class="shead"><ha-icon icon=${cat.icon}></ha-icon><div><h2>${cat.label}</h2><p>${cat.note || cat.sub}${split && HOUSE_TABS.has(cat.id) ? html` <b class="shouse-n">${t("Deze instellingen gelden voor iedereen in huis.")}</b>` : nothing}</p></div></div>
         <div class="scols">${content[tab]()}</div>`}
       </div>
     </div>
-    ${side ? html`<footer class="sbar">
+    ${ad?.foot ? html`<footer class="sbar">${ad.foot}</footer>` : side ? html`<footer class="sbar">
       <button class="und" title=${t("Ongedaan maken")} aria-label=${t("Ongedaan maken")} ?disabled=${!p.sundo?.length} @click=${undo}><ha-icon icon="mdi:undo"></ha-icon></button>
-      ${p.saved ? html`<span class="ok"><ha-icon icon="mdi:check-circle-outline"></ha-icon>${t("Opgeslagen")}</span>` : dirty ? changeButton(p, d, base, nChg) : nothing}
+      ${p.saved ? html`<span class="ok"><ha-icon icon="mdi:check-circle-outline"></ha-icon>${t("Opgeslagen")}</span>` : dirty && !phSheet(p) ? changeButton(p, d, base, nChg) : nothing}
       <span class="sp"></span>
-      <button @click=${leave}>${t("Annuleren")}</button>
-      ${forAll ? html`<span class="dsplit">
+      ${phSheet(p) ? nothing : html`<button @click=${leave}>${t("Annuleren")}</button>`}
+      ${phSheet(p) ? html`<button class="primary" @click=${() => closeSheet(p)}>${t("Klaar")}</button>` : forAll ? html`<span class="dsplit">
         <button class="primary pulse" @click=${() => done(false)}>${t("Klaar")}</button><button class="primary dmore" title=${t("Meer manieren om op te slaan")} aria-label=${t("Meer manieren om op te slaan")} aria-haspopup="menu" aria-expanded=${p.doneMenu ? "true" : "false"} @click=${() => { p.doneMenu = !p.doneMenu; p.requestUpdate(); }}><ha-icon icon="mdi:chevron-up"></ha-icon></button>
         ${p.doneMenu ? html`<div class="chgcatch" @click=${() => { p.doneMenu = false; p.requestUpdate(); }}></div><div class="dmenu" role="menu">${p.doneMenu === "confirm" ? html`<div class="dconf"><b>${nChg === 1 ? t("1 wijziging voor iedereen opslaan?") : t("{n} wijzigingen voor iedereen opslaan?", { n: nChg })}</b><small>${t("Dit verandert het dashboard van alle gebruikers. Wat je niet gewijzigd hebt, blijft bij ieder zoals het is.")}</small>
           <div class="dcb"><button @click=${() => { p.doneMenu = true; p.requestUpdate(); }}>${t("Annuleren")}</button><button class="go" @click=${() => done(true)}>${t("Bevestigen")}</button></div></div>`
@@ -576,8 +608,14 @@ export const settingsStyles = `
   .settings .sbanner>button{background:var(--acc);border-radius:999px}
   .settings .sgrp{margin-bottom:22px;scroll-margin-top:12px}
   .settings .sgrp h3{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13.5px;font-weight:600;color:var(--fg-2);margin:0 0 8px 4px}
-  .settings .sgrp h3 .shouse{display:inline-flex;align-items:center;gap:4px;padding:2px 8px 2px 6px;border-radius:999px;background:var(--hc-fill-2);color:var(--hc-ink-2);font-style:normal;font-size:11px;font-weight:600;white-space:nowrap}
-  .settings .sgrp h3 .shouse ha-icon{--mdc-icon-size:13px}
+  .settings .sgrp :is(h3,.f) .shouse{display:inline-flex;align-items:center;gap:4px;padding:2px 8px 2px 6px;border-radius:999px;background:var(--hc-fill-2);color:var(--hc-ink-2);font-style:normal;font-size:11px;font-weight:600;white-space:nowrap}
+  .hlock{border:0;padding:0;margin:0;min-width:0;opacity:.75}
+  .hlock :is(button,input,select),.hlock :is(button,input,select):disabled{cursor:default;pointer-events:none;opacity:1 !important}
+  .hlnote{display:flex;align-items:flex-start;gap:8px;margin:8px 0 4px;font-size:13px;line-height:1.45;font-weight:500;color:var(--hc-ink-2)}
+  .hlnote ha-icon{--mdc-icon-size:17px;flex:none;margin-top:1px}
+  .settings .hlnote{margin:0;padding:13px 16px 2px}
+  .settings .sgrp .f .shouse{margin-left:8px;vertical-align:middle}
+  .settings .sgrp :is(h3,.f) .shouse ha-icon{--mdc-icon-size:13px}
   .settings .sgrp h3 small{font-size:12px;font-weight:500;text-align:right;color:var(--fg-3)}
   .settings .sfoot{font-size:12.5px;color:var(--fg-3);margin:8px 4px 0;line-height:1.45}
   .settings .list{border-radius:var(--hc-radius-lg);background:var(--lst);overflow:hidden}
@@ -588,6 +626,7 @@ export const settingsStyles = `
   .settings .f small{display:block;font-size:12.5px;font-weight:500;color:var(--fg-3);margin-top:3px;line-height:1.4}
   .settings .f>button,.settings .f>.ok,.settings .f>.sval{justify-self:end}
   .settings .f>input[type=checkbox],.settings .f .two>input[type=checkbox]{justify-self:end;appearance:none;-webkit-appearance:none;width:48px;height:28px;padding:0;border-radius:999px;cursor:pointer;background:radial-gradient(circle 11px at 14px 50%,var(--hc-ink) 96%,transparent) no-repeat,var(--hc-fill-6);transition:background .18s}
+  .settings .f>input[type=checkbox]:disabled{opacity:.4;cursor:default}
   .settings .f>input[type=checkbox]:checked,.settings .f .two>input[type=checkbox]:checked{background:radial-gradient(circle 11px at 34px 50%,var(--hc-ink) 96%,transparent) no-repeat,var(--acc)}
   .settings .f>input[type=checkbox]:focus-visible{outline:2px solid var(--hc-ink);outline-offset:2px}
   .settings .f .two{display:flex;align-items:center;gap:8px;justify-content:flex-end}
@@ -657,6 +696,7 @@ export const settingsStyles = `
   .settings .row{display:grid;grid-template-columns:1fr 1fr max-content;gap:6px;margin-bottom:4px}
   .settings .row.r4{grid-template-columns:1fr 1fr 1fr max-content}
   .settings .add{margin-top:4px}
+  ${diagStyles}
   .settings .actions{display:flex;gap:8px;align-items:center;flex:none;flex-wrap:wrap;justify-content:flex-end}
   .settings .actions button{height:44px;padding:0 18px;letter-spacing:1px;text-transform:uppercase;font-size:12px;background:var(--hc-fill-4);backdrop-filter:blur(var(--hc-blur));border-radius:999px}
   .settings .actions button.primary{background:var(--hc-fill-8)}

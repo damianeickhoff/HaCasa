@@ -12,6 +12,7 @@ import { isOn, unavailable } from "./util.js";
 import { name, deviceName } from "./model.js";
 import { applianceState } from "./extras2.js";
 import { pressDir, ico } from "./cards.js";
+import { isAdmin, profilesOn } from "./profiles.js";
 
 export const SITUATIONS = ["morning", "day", "evening", "night", "away", "leaving"];
 export const SITUATION_LABEL = () => ({ morning: t("Ochtend"), day: t("Dag"), evening: t("Avond"), night: t("Nacht"), away: t("Niemand thuis"), leaving: t("Weggaan") });
@@ -108,7 +109,8 @@ export function leavingCard(p) {
 /** the popup: every item, tappable for its own controls, and the button for all. "Kiezen" switches to picking: a tap
     leaves an item out of the card (config.leavingHide), e.g. the covers of a pergola; left-out items are listed to bring back */
 export function leavingPopup(p, pop, ui) {
-  const pick = !!pop.pick, hide = new Set(p.config.leavingHide || []);
+  const choose = isAdmin() || !profilesOn();   // what stays out of the card is the whole house's
+  const pick = choose && !!pop.pick, hide = new Set(p.config.leavingHide || []);
   const s = stillOn(p, pick), nm = e => name(p.hass, e), more = id => () => p.moreInfo(id);
   const toggle = k => { const next = hide.has(k) ? [...hide].filter(x => x !== k) : [...hide, k]; p.saveUser({ leavingHide: next.length ? next : undefined }); };
   const tap = x => pick ? () => toggle(itemKey(x)) : more(String(x.id || "").startsWith("device:") ? x.key : x.id);
@@ -131,9 +133,9 @@ export function leavingPopup(p, pop, ui) {
     ${rest.length ? html`<div class="prow"><span>${t("Verborgen")}</span><b>${rest.length}</b></div>
       <ul>${rest.map(k => ui.li("mdi:eye-off-outline", restName(k), t("Verborgen"), { onclick: () => toggle(k) }))}</ul>` : nothing}
     ${!any && !rest.length ? html`<div class="sub">${t("Geen lampen aan, niets open, niets speelt")}</div>` : nothing}
-    <div class=${classMap({ modes: true, n2: !pick && live.lights.length + live.media.length > 0, n1: pick || !(live.lights.length + live.media.length) })} style="margin-top:16px">
+    <div class=${classMap({ modes: true, n2: choose && !pick && live.lights.length + live.media.length > 0, n1: !choose || pick || !(live.lights.length + live.media.length) })} style="margin-top:16px">
       ${!pick && live.lights.length + live.media.length ? html`<button class="on" @click=${() => allOff(p, live)}>${t("Alles uit")}</button>` : nothing}
-      <button class=${pick ? "on" : ""} @click=${() => p.openPopup({ ...pop, pick: !pick })}>${pick ? t("Klaar") : t("Kiezen")}</button></div>`);
+      ${choose ? html`<button class=${pick ? "on" : ""} @click=${() => p.openPopup({ ...pop, pick: !pick })}>${pick ? t("Klaar") : t("Kiezen")}</button>` : nothing}</div>`);
 }
 
 /** home card "All covers": how many are open, all up / stop / down; a tap lists them */

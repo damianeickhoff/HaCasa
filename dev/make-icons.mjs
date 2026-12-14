@@ -65,6 +65,7 @@ const icons = {
   harddisk: `<rect x="8" y="5" width="34" height="40" rx="3"/><circle cx="25" cy="21" r="10"/><circle cx="25" cy="21" r="2"/><path d="M27 23l6 8"/><circle cx="15" cy="39" r="1.3"/>`,
   update: `<path d="M40 22A15 15 0 0 0 12.5 15M10 28a15 15 0 0 0 27.5 7"/><path d="M12 6v9.5h9.5M38 44v-9.5h-9.5"/>`,
   home: `<path d="M6 23L25 7l19 16"/><path d="M11 19v25h28V19"/><path d="M21 44V32h8v12"/>`,
+  plane: `<path transform="rotate(45 25 25)" d="M25 4c2.4 0 4 3.4 4 7.6V20l16 9.6v4.2L29 29.4v9.2l5 4v3.2l-9-2.6-9 2.6v-3.2l5-4v-9.2L5 33.8v-4.2L21 20v-8.4C21 7.4 22.6 4 25 4Z"/>`,
   solar: `<path d="M9 20h32l5 19H4Z"/><path d="M6.5 29.5h37M19 20l-2 19M31 20l2 19"/><path d="M25 39v6M18 45h14"/><path d="M25 5v6M15 8l3 4M35 8l-3 4"/>`,
   timer: `<circle cx="25" cy="28" r="17"/><path d="M25 28V18M20 5h10M25 5v6M39 13l3-3"/>`,
   devices: `<rect x="4" y="9" width="30" height="22" rx="2"/><path d="M12 39h14M19 31v8"/><rect x="31" y="20" width="15" height="24" rx="2.5"/><line x1="36" y1="40" x2="41" y2="40"/>`,

@@ -4,20 +4,25 @@ import { t, locale, timeOpts } from "./i18n.js";
 import { html, nothing } from "lit";
 import { directive, Directive, PartType } from "lit/directive.js";
 import { classMap } from "lit/directives/class-map.js";
-import { icon, isOn, unavailable, num, relTime, shortDate, sinceText, domain, vpPhone } from "./util.js";
+import { icon, isOn, unavailable, num, relTime, shortDate, sinceText, domain, vpPhone, localDate } from "./util.js";
 import { name, deviceName } from "./model.js";
 import { washDataQuiet } from "./integrations/washdata.js";
 import { mlibReady, mlibCard } from "./integrations/medialib.js";
 import { leavingCard, coversCard, lightsAllCard } from "./situation.js";
 import { muReady, muCard } from "./integrations/musiclib.js";
 import { phoReady, phoCard } from "./integrations/photolib.js";
-import { applianceState, applianceEnd, eventDate, eventWhen, nextEvent } from "./extras2.js";
+import { applianceState, applianceEnd, eventDate, nextEvent } from "./extras2.js";
+import { agendaCard, isAgenda } from "./agenda-card.js";
 import { spark } from "./extras3.js";
 import { tw } from "./motion.js";
 import { ua, napLine } from "./naps.js";
-import { sky, condNow, feelsLike, precipUnit, precipText } from "./sky.js";
+import { outsideSources, warnings, uvAqi, UV_WORD, AQI_WORD } from "./weather-info.js";
+import { sky, cardIcon, nightAt, condNow, feelsLike, precipUnit, precipText } from "./sky.js";
 import { graphCard, stepGraph } from "./graph.js";
-import { peopleCard, securityCard, todoCard, todoEntity, evCard, evReady, timersCard, timerList, solarCard, solarReady, gardenCard, gardenReady } from "./cards2.js";
+import { peopleCard, securityCard, todoCard, todoEntity, evCard, evReady, timersCard, timerList, energyCard, energyReady, gardenCard, gardenReady } from "./cards2.js";
+import { planesCard } from "./planes-card.js";
+import { wasteCard } from "./waste-card.js";
+import { planesReady } from "./planes.js";
 import "./camsnap.js";
 import { timerLeft } from "./plugtimer.js";
 
@@ -58,7 +63,7 @@ const OWN = {
   "mdi:television-classic": "tv", "mdi:palette-outline": "sparkles", "mdi:checkbox-blank-circle-outline": "sensor", "mdi:smoke-detector-outline": "smoke",
   "mdi:battery": "battery", "mdi:battery-20": "battery", "mdi:battery-50": "battery", "mdi:robot-outline": "robot", "mdi:code-braces": "code", "mdi:swap-vertical": "swap",
   "mdi:server": "server", "mdi:server-outline": "server", "mdi:chip": "chip", "mdi:harddisk": "harddisk", "mdi:update": "update", "mdi:home-import-outline": "home",
-  "mdi:home-assistant": "home", "mdi:solar-power-variant-outline": "solar", "mdi:timer-outline": "timer", "mdi:devices": "devices", "mdi:floor-plan": "floorplan",
+  "mdi:home-assistant": "home", "mdi:solar-power-variant-outline": "solar", "mdi:airplane": "plane", "mdi:timer-outline": "timer", "mdi:devices": "devices", "mdi:floor-plan": "floorplan",
   "mdi:counter": "counter", "mdi:shape-outline": "shapes", "mdi:lan-disconnect": "network_off", "mdi:radar": "radar", "mdi:cctv": "camera", "mdi:door": "door",
   "mdi:window-closed-variant": "window", "mdi:fire": "gas", "mdi:flash-outline": "electric", "mdi:lightning-bolt-outline": "electric", "mdi:lightbulb-outline": "lamp",
   "mdi:trash-can-outline": "trash", "mdi:calendar-blank-outline": "calendar", "mdi:fan": "fan", "mdi:lock": "lock", "mdi:lock-open-variant": "lock_open", "mdi:lock-clock": "lock",
@@ -656,6 +661,9 @@ export function valueCard(p, e) {
 }
 /** card kind of a binary sensor: the "Soort" card setting, else the device class */
 export const kindOf = (p, e) => cardCfg(p, e.id).kind || (() => { const dc = e.state?.attributes?.device_class; return ["door", "garage_door", "opening", "garage"].includes(dc) ? "door" : dc === "window" ? "window" : ["motion", "occupancy", "presence"].includes(dc) ? "motion" : "binary"; })();
+/** whether a room shows a card for this entity by itself once it is in the room's area (roomCards in panel.js); anything else
+    only shows when it is in the page's add list, also after Add card moved it to the area in Home Assistant (issue 283) */
+export const showsByItself = (p, id) => ["light", "switch", "input_boolean", "cover"].includes(domain(id)) || (domain(id) === "binary_sensor" && kindOf(p, { id, state: p.hass.states[id] }) === "motion");
 /** the card for an entity picked by hand (home view additions, the add-card preview), by domain */
 export function cardFor(p, e) {
   switch (domain(e.id)) {
@@ -705,6 +713,7 @@ export function addedCard(p, key, pageKey) {
   }
   if (key.startsWith("tpl:")) { const m = templateInstance(p, key); return m ? { label: m.name || t("Template"), tpl: templateCard(p, m, 0) } : null; }
   if (key.includes(".")) { const s = p.hass.states[key]; if (!s) return null; const e = { id: key, state: s, reg: p.hass.entities?.[key] || {} }; const tpl = cardFor(p, e); return tpl ? { label: label(p, e), tpl } : null; }
+  if (isAgenda(key)) return p.events && (key !== "agenda" || p.home.calendars.length || cardCfg(p, key).cals) ? { label: cardCfg(p, key).name || t("Agenda"), tpl: agendaCard(p, key) } : null;
   const c = findCard(p, key, pageKey); return c ? { label: c.label, tpl: c.tpl } : null;
 }
 /** one of the panel's own cards by key: "room:<id>:<key>" for a room-bound card, else a home card or a card of any room.
@@ -731,7 +740,7 @@ function birthdayCard(p, events, next) {
 }
 
 /** cards the home view shows by itself: attention, weather, household, and security / agenda when the entities exist.
-    Everything else (thermostat, waste, scenes, energy, list, timers, car, solar, garden, a media player …) is picked through Add card and
+    Everything else (thermostat, waste, scenes, energy, list, timers, car, garden, a media player …) is picked through Add card and
     lives in pages.home.add, so the bin in edit mode removes it again. Groups, graphs and template cards made for the home view stay. */
 const HOME_DEFAULT = ["attention", "weather", "people", "security", "agenda", "birthdays"];
 export function homeCards(p, h, all = false) {
@@ -748,13 +757,13 @@ function homeAllCards(p, h) {
     <div class="c">${h.attention.length ? `${h.attention.length} ${h.attention.length === 1 ? t("melding") : t("meldingen")}` : t("Alles in orde")}</div>
     <div class="n">${t("Aandacht")}</div>
     <div class="s">${h.attention.length ? pickAttention(h.attention).map(a => html`<span>${ico(a.icon)}<b>${a.name}</b><em>${a.text}</em></span>`) : html`<span>${t("Geen onbereikbare apparaten, lege batterijen of updates")}</span>`}</div></div>`);
-  // cards new in 3.1: security (with an alarm or a lock), household, to-do list, timers, EV, solar; edit mode hides what you do not want
+  // cards new in 3.1: security (with an alarm or a lock), household, to-do list, timers, EV; edit mode hides what you do not want
   if (h.alarm || p.rooms.some(r => r.ents.locks.length)) add("security", t("Beveiliging"), securityCard(p, h));
   if (h.persons.length) add("people", t("Huishouden"), peopleCard(p, h));
   { const td = todoEntity(p); if (td) add("todo", t("Lijst"), todoCard(p, td)); }
   if (timerList(p).length) add("timers", t("Timers"), timersCard(p));
   if (evReady(p)) add("ev", t("Auto"), evCard(p));
-  if (solarReady(p)) add("solar", t("Zon"), solarCard(p));
+  if (planesReady(p)) add("planes", t("Vliegtuigen"), planesCard(p));
   if (mlibReady(p)) add("medialib", t("Nieuw in de mediatheek"), mlibCard(p));
   add("leaving", t("Alles dicht?"), leavingCard(p));
   if (p.rooms.some(r => r.ents.covers.length)) add("covers", t("Alle rolluiken"), coversCard(p));   // these come with the situations (config.situations) or once added
@@ -770,20 +779,12 @@ function homeAllCards(p, h) {
       <div class="s">${open.length ? open.slice(0, 2).map((e, i) => html`${i ? html`<br>` : nothing}<b>${nm(e)}</b> ${t("open sinds {t}", { t: relTime(e.state?.last_changed) })}`) : html`${t("Alles dicht")}${dot()}${sinceText(latest)}`}</div>
       <div class="lbl">${footList((open.length ? closed : all).map(nm))}</div></div>`); };
   if (h.weather) add("weather", t("Weer"), weatherCard(p, h.weather));
-  if (h.waste.length) { const w = h.waste[0], later = h.waste.slice(1, 3);
-    add("waste", t("Afval"), html`<div class=${classMap({ card: true, hassub: later.length > 0 })} ${pressDir(p, { tap: () => p.openPopup({ type: "waste" }) })}>
-    <div class="i">${ico("mdi:trash-can-outline", wasteIcon(w.label))}</div>
-    <div class="n">${w.label}</div><div class="s">${t("Ophalen")}${dot()}${w.days === 0 ? t("vandaag") : w.days === 1 ? t("morgen") : wasteWhen(w)}</div>
-    ${later.length ? html`<div class="subc">${later.map(x => html`<div><b>${wasteWhen(x)}</b><span>${x.label}</span></div>`)}</div><div class="lbl mob"><span>${later[0].label}${dot()}${wasteWhen(later[0])}</span></div>` : nothing}</div>`); }
+  if (h.waste.length) add("waste", t("Afval"), wasteCard(p, h.waste));
   if (h.scenes.length) add("scenes", t("Scènes"), html`<div class="card scenes" ${pressDir(p, {})}>
     <div class="i">${ico("mdi:shape-outline", "shapes")}</div>
     <div class="n">${t("Scènes")}</div><div class="s">${h.scenes.slice(0, 4).map(s => html`<button title=${s.attributes.friendly_name} @click=${ev => { ev.stopPropagation(); p.call("scene", "turn_on", { entity_id: s.entity_id }); }}><ha-icon icon=${s.attributes.icon || "mdi:palette-outline"}></ha-icon><small>${s.attributes.friendly_name}</small></button>`)}</div></div>`);
-  // agenda: next event (events are fetched by the panel into p.events)
-  if (h.calendars.length && p.events) { const ev = nextEvent(p.events), later = p.events.filter(x => x !== ev && x.end > new Date()).slice(0, 2);
-    add("agenda", t("Agenda"), html`<div class=${classMap({ card: true, hassub: later.length > 0 })} ${pressDir(p, { tap: () => p.openPopup({ type: "agenda" }) })}>
-    <div class="i">${ico("mdi:calendar-blank-outline", "calendar")}</div>
-    <div class="n">${ev ? ev.summary : t("Niets gepland")}</div><div class="s">${ev ? eventWhen(ev) : t("vandaag en morgen")}</div>
-    ${later.length ? html`<div class="subc">${later.map(x => html`<div><b>${eventWhen(x, true)}</b><span>${x.summary}</span></div>`)}</div><div class="lbl mob"><span>${later[0].allDay ? eventWhen(later[0], true).replace(t("hele dag"), "").trim() || t("Vandaag") : eventWhen(later[0], true)}${dot()}${later[0].summary}</span></div>` : nothing}</div>`); }
+  // agenda: the next events of the calendars this card shows (agenda-card.js)
+  if (p.events && (h.calendars.length || cardCfg(p, "agenda").cals)) add("agenda", t("Agenda"), agendaCard(p, "agenda"));
   const birthday = nextEvent(p.birthdayEvents || []);
   if (birthday) add("birthdays", t("Verjaardagen"), birthdayCard(p, p.birthdayEvents, birthday));
   for (const g of (p.config.groups || []).filter(g => (!g.room || g.room === "home") && g.members?.length)) add("group:" + g.id, g.name || t("Groep"), groupCard(p, g));
@@ -792,9 +793,7 @@ function homeAllCards(p, h) {
   (p.config.templates || []).filter(tc => (!tc.room || tc.room === "home") && !condHidden(p, tc.id, tc.visible, tc.visibleInvert)).forEach((tc, i) => add(tc.id, tc.name || t("Template"), templateCard(p, tc, i)));
   // cards added to the home view by hand (edit mode → Kaart toevoegen): entities, template instances, the panel's own cards
   if (!p._noAdded) for (const key of (p.config.pages?.home?.add || [])) { if (cards.some(c => c.key === key)) continue; const c = addedCard(p, key, "home"); if (c) add(key, c.label, c.tpl); }
-  if (h.energy.power) add("energy", t("Energie"), html`<div class="card" ${pressDir(p, { tap: () => p.openPopup({ type: "energy" }) })}>
-    <div class="n">${t("Energie")}</div><div class="s">${tw(`${Math.round(num(h.energy.power.state) ?? 0)} W`)}</div>
-    <div class="lbl">${h.energy.today ? t("Vandaag {n} kWh", { n: num(h.energy.today.state)?.toFixed(1) }) : ""}</div><div class="i">${ico("mdi:flash-outline", "electric")}</div></div>`);
+  if (energyReady(p)) add("energy", t("Energie"), energyCard(p));
   if (gardenReady(p)) add("garden", t("Tuin"), gardenCard(p));
   return cards;
 }
@@ -808,8 +807,8 @@ export function wxExpect(p, short = false) {
   if (short) return soon ? t("{what} rond {t}", { what: t(PRECIP[soon.condition]), t: at }) : p.wx?.hourly?.length ? t("Droog") : "";
   return soon ? t("{what} verwacht rond {t}", { what: t(PRECIP[soon.condition]), t: at }) : p.wx?.hourly?.length ? t("Droog de komende uren") : "";
 }
-/* ---------- weather card: the sky of sky.js behind a big temperature, high / low and today's precipitation in the corner,
-   tomorrow as one sentence at the bottom ("Morgen half bewolkt met 16° en 20% kans op regen") ---------- */
+/* ---------- weather card: the sky of sky.js behind a big temperature, a warning or the rain to come, UV and air quality,
+   and today and tomorrow side by side at the bottom ---------- */
 const sameDay = (a, b) => a.toDateString() === b.toDateString();
 /** today's and tomorrow's daily forecast, found by date (some integrations start the list at tomorrow) */
 export function wxDays(p) {
@@ -819,28 +818,31 @@ export function wxDays(p) {
 const snowy = c => c === "snowy" || c === "snowy-rainy";
 const DROP = html`<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1C3.6 3 2.5 4.6 2.5 6.1a2.5 2.5 0 0 0 5 0C7.5 4.6 6.4 3 5 1z" fill="currentColor"/></svg>`;
 const FLAKE = html`<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" aria-hidden="true"><path d="M5 1v8M1.5 3l7 4M1.5 7l7-4M4 1.6 5 2.6 6 1.6M4 8.4l1-1 1 1"/></svg>`;
-/** the condition as a word inside the sentence about tomorrow */
-const wxAdj = c => ({ sunny: t("zonnig"), "clear-night": t("helder"), partlycloudy: t("half bewolkt"), cloudy: t("bewolkt"), rainy: t("regenachtig"), pouring: t("stortregen"), lightning: t("onweerachtig"), "lightning-rainy": t("onweerachtig"),
-  snowy: t("sneeuw"), "snowy-rainy": t("natte sneeuw"), hail: t("hagel"), fog: t("mistig"), windy: t("winderig"), "windy-variant": t("winderig") }[c] || t("wisselvallig"));
-/** the sentence about tomorrow; the chance only from 20%, a flake for snow; short = the phone version without "kans op regen" */
-function tomorrowLine(f, short) {
-  const temp = Math.round(num(f.temperature) ?? 0), pc = num(f.precipitation_probability), wet = pc != null && pc >= 20, snow = snowy(f.condition), what = wxAdj(f.condition);
-  const s = !wet ? t("Morgen {what} met {temp}", { what }) : short ? t("Morgen {what} met {temp} en {chance}", { what })
-    : snow ? t("Morgen {what} met {temp} en {chance} kans op sneeuw", { what }) : t("Morgen {what} met {temp} en {chance} kans op regen", { what });
-  return s.split(/(\{temp\}|\{chance\})/).map(x => x === "{temp}" ? html`<b>${temp}°</b>` : x === "{chance}" ? html`<span class="pp">${snow ? FLAKE : DROP}${Math.round(pc)}%</span>` : x);
+/** today and tomorrow side by side: high, low and the rain, both days in the same unit (the chance when the forecast has it for both, else the amount) */
+function dayPair(today, tomorrow, unit, snowNow) {
+  const days = [[t("Vandaag"), today, snowNow], [t("Morgen"), tomorrow, snowy(tomorrow?.condition)]].filter(([, f]) => f), chance = days.every(([, f]) => num(f.precipitation_probability) != null);
+  return days.map(([l, f, snow]) => { const hi = num(f.temperature), lo = num(f.templow), v = num(chance ? f.precipitation_probability : f.precipitation);
+    return html`<div><small>${l}</small><div class=${classMap({ dv: true, wide: [hi, lo, v].reduce((n, x) => n + (x == null ? 0 : String(Math.round(x)).length), 0) > 7 })}>${hi != null ? html`<b>${Math.round(hi)}°</b>` : nothing}${lo != null ? html`<span>${Math.round(lo)}°</span>` : nothing}${v != null ? html`<span class=${classMap({ pp: true, dry: chance ? v < 20 : !v })}>${snow ? FLAKE : DROP}${chance ? Math.round(v) + "%" : html`${precipText(v, "").trim()}<u> ${unit}</u>`}</span>` : nothing}</div></div>`; });
+}
+/** the colour of a UV index or an air quality index, from good to bad */
+const QC = (v, steps) => ["#58b368", "#e9b83a", "#ee8434", "#dc4c4c", "#9a5bc4"][steps.filter(x => v >= x).length];   // literal: the usual UV / AQI scale
+/** UV and air quality under the icon, each with its own switch in the card's settings; no UV while it is dark */
+function outsideNow(p, w, cfg, src) {
+  const { uv, aqi } = uvAqi(p, src, w), bits = [];
+  if (!cfg.hideUv && uv != null && !(nightAt(p.hass) && uv < .5)) bits.push(["UV", Math.round(uv), QC(Math.round(uv), [3, 6, 8, 11]), UV_WORD(uv)]);
+  if (!cfg.hideAqi && aqi != null) bits.push([t("Lucht"), Math.round(aqi), QC(aqi, [51, 101, 151, 201]), AQI_WORD(aqi)]);
+  return bits.length ? html`<div class="wxq">${bits.map(([l, v, col, word]) => html`<span title=${word}>${l}</span><b>${v}</b><i style=${"--qc:" + col}></i>`)}</div>` : nothing;
 }
 export function weatherCard(p, w) {
-  const a = w.attributes, { today, tomorrow } = wxDays(p), feels = feelsLike(a), temp = Math.round(num(a.temperature) ?? 0);
-  const hi = num(today?.temperature), lo = num(today?.templow), mm = num(today?.precipitation), pc = num(today?.precipitation_probability), snow = snowy(w.state) || snowy(today?.condition);
-  const expect = wxExpect(p) || (a.wind_speed != null ? `${t("wind")} ${Math.round(a.wind_speed)} ${a.wind_speed_unit || t("km/u")}` : "");
-  const rainBit = mm != null ? html`<span class=${classMap({ mm: true, dry: !mm })}>${snow ? FLAKE : DROP}${precipText(mm, precipUnit(a))}</span>`
-    : pc != null ? html`<span class=${classMap({ mm: true, dry: pc < 20 })}>${snow ? FLAKE : DROP}${Math.round(pc)}%</span>` : nothing;
-  return html`<div class="card wxsky" ${pressDir(p, { tap: () => p.openPopup({ type: "weather" }) })}>
-    ${sky(p, w.state)}
+  const a = w.attributes, { today, tomorrow } = wxDays(p), feels = feelsLike(a), temp = Math.round(num(a.temperature) ?? 0), cfg = cardCfg(p, "weather"), src = outsideSources(p), cond = condText(condNow(p, w)) || "";
+  const snow = snowy(w.state) || snowy(today?.condition), wind = a.wind_speed != null ? `${t("wind")} ${Math.round(a.wind_speed)} ${a.wind_speed_unit || t("km/u")}` : "", warn = cfg.hideWarn ? null : warnings(p.hass.states[src.warn])[0];
+  return html`<div class="card wxsky" ${pressDir(p, { tap: () => p.openPopup({ type: "weather", ...(warn ? { focus: "warn" } : {}) }) })}>
+    ${sky(p, w.state)}${cardIcon(condNow(p, w))}
     <div class="tnow"><b>${tw(String(temp))}<sup>°</sup></b>${feels != null ? html`<span>${t("voelt als {v}", { v: Math.round(feels) + "°" })}</span>` : nothing}</div>
-    ${hi != null || rainBit !== nothing ? html`<div class="c wxc">${hi != null ? html`<span class="hl">${Math.round(hi)}°${lo != null ? html`<em>/${Math.round(lo)}°</em>` : nothing}</span>` : nothing}${rainBit}</div>` : nothing}
-    <div class="n">${condText(condNow(p, w))}</div><div class="s">${expect}</div>
-    ${tomorrow ? html`<div class="snt"><span class="lg">${tomorrowLine(tomorrow, false)}</span><span class="sh">${tomorrowLine(tomorrow, true)}</span></div>` : nothing}
+    <div class=${classMap({ n: true, long: cond.length > 14 })}>${cond}</div>
+    ${warn ? html`<div class="s ww" style=${"--wc:" + warn.color}><ha-icon icon="mdi:alert"></ha-icon><span>${warn.name}</span></div>` : html`<div class="s"><span class="lg">${wxExpect(p) || wind}</span><span class="sh">${wxExpect(p, true) || wind}</span></div>`}
+    ${outsideNow(p, w, cfg, src)}
+    ${today || tomorrow ? html`<div class="snt">${dayPair(today, tomorrow, precipUnit(a), snow)}</div>` : nothing}
   </div>`;
 }
 /* ---------- group card: user-defined set of lights (kind "light") or switches / fans / plugs (kind "plug") ---------- */
@@ -903,9 +905,7 @@ export function groupCard(p, g0) {
 }
 
 /* ---------- helpers ---------- */
-export const wasteIcon = l => /gft|groen|bio|organic|garden|food|compost/i.test(l) ? "gft" : /pmd|plastic|pbd|packaging/i.test(l) ? "pmd" : /papier|paper|karton|cardboard/i.test(l) ? "papier" : /rest|grijs|grey|general|residual|landfill/i.test(l) ? "rest" : "trash";
-export const wasteColor = l => /gft|groen/i.test(l) ? "#8fd16a" : /pmd|plastic/i.test(l) ? "#ffb24d" : /papier|paper/i.test(l) ? "#7fb6ff" : /rest/i.test(l) ? "#bbb" : "#fff";   // literal: waste type colours (content)
-export const wasteWhen = w => w.days == null ? w.state : w.days === 0 ? t("vandaag") : w.days === 1 ? t("morgen") : w.days <= 7 ? new Date(w.date).toLocaleDateString(locale(), { weekday: "long" }) : new Date(w.date).toLocaleDateString(locale(), { day: "numeric", month: "short" }).replace(".", "");
+export const wasteWhen = w => w.days == null ? w.state : w.days === 0 ? t("vandaag") : w.days === 1 ? t("morgen") : w.days <= 7 ? localDate(w.date).toLocaleDateString(locale(), { weekday: "long" }) : localDate(w.date).toLocaleDateString(locale(), { day: "numeric", month: "short" }).replace(".", "");
 export const wasteSentence = w => w.days == null ? `${w.label}: ${w.state}` : w.days <= 7 ? t("{label} wordt {when} opgehaald", { label: w.label, when: wasteWhen(w) }) : t("{label} wordt op {when} opgehaald", { label: w.label, when: wasteWhen(w) });
 export const condText = c => ({ "clear-night": t("Helder"), cloudy: t("Bewolkt"), fog: t("Mist"), hail: t("Hagel"), lightning: t("Onweer"), "lightning-rainy": t("Onweer"), partlycloudy: t("Half bewolkt"), "partlycloudy-night": t("Half bewolkt"), pouring: t("Stortregen"), rainy: t("Regen"), snowy: t("Sneeuw"), "snowy-rainy": t("Natte sneeuw"), sunny: t("Zonnig"), windy: t("Winderig"), "windy-variant": t("Winderig"), exceptional: t("Uitzonderlijk") }[c] || c || "");
 /** thin SVG icon for a weather condition (see icons/) */
@@ -914,17 +914,6 @@ export const condSvg = c => ({ "clear-night": "moon", cloudy: "cloud", fog: "fog
 const WX_EMOJI = { sunny: "☀️", "clear-night": "🌙", partlycloudy: "⛅", cloudy: "☁️", rainy: "🌧️", pouring: "🌧️", lightning: "⛈️", "lightning-rainy": "⛈️", snowy: "🌨️", "snowy-rainy": "🌨️", hail: "🌨️", fog: "🌫️", windy: "💨", "windy-variant": "💨", exceptional: "⚠️" };
 export const wxEmoji = c => html`<span class="wxe">${WX_EMOJI[c] || "☁️"}</span>`;
 export const condIcon = c => ({ "clear-night": "mdi:weather-night", cloudy: "mdi:weather-cloudy", fog: "mdi:weather-fog", hail: "mdi:weather-hail", lightning: "mdi:weather-lightning", "lightning-rainy": "mdi:weather-lightning-rainy", partlycloudy: "mdi:weather-partly-cloudy", "partlycloudy-night": "mdi:weather-night-partly-cloudy", pouring: "mdi:weather-pouring", rainy: "mdi:weather-rainy", snowy: "mdi:weather-snowy", "snowy-rainy": "mdi:weather-snowy-rainy", sunny: "mdi:weather-sunny", windy: "mdi:weather-windy", "windy-variant": "mdi:weather-windy-variant" }[c] || "mdi:weather-cloudy");
-
-/** Drag on the in-card slider: converts pointer x to percent and calls fn on release (and while dragging, throttled). */
-function sliderDrag(ev, fn) {
-  ev.stopPropagation();
-  const el = ev.currentTarget, r = el.getBoundingClientRect();
-  const pct = x => Math.max(1, Math.min(100, Math.round((x - r.left) / r.width * 100)));
-  let last = 0;
-  const move = e => { const v = pct(e.clientX); el.style.setProperty("--v", v + "%"); if (Date.now() - last > 250) { last = Date.now(); fn(v); } };
-  const up = e => { fn(pct(e.clientX)); el.closest(".card").__skipClick = Date.now(); removeEventListener("pointermove", move); removeEventListener("pointerup", up); };
-  move(ev); addEventListener("pointermove", move); addEventListener("pointerup", up);
-}
 
 /** Preview a snapped setpoint locally and commit once when the pointer is released. */
 function railDrag(ev, lo, hi, step, target, commit) {
@@ -961,15 +950,21 @@ function railDrag(ev, lo, hi, step, target, commit) {
   move(ev);
 }
 
-/** Drag on the vertical bar: pointer y -> percent (bottom = 0), fn on release and while dragging (throttled). */
+/** Drag on the vertical bar: pointer y -> percent (bottom = 0), fn on release and while dragging (throttled).
+ *  The browser can take the finger away (pointercancel) or the window can lose focus, and then there is no release: the last
+ *  value counts and the drag ends, instead of following the next finger or mouse that moves (#198). */
 function vsliderDrag(ev, fn) {
   ev.stopPropagation();
-  const el = ev.currentTarget, r = el.getBoundingClientRect();
+  const el = ev.currentTarget, r = el.getBoundingClientRect(), ends = ["pointerup", "pointercancel", "blur"];
   const pct = y => Math.max(0, Math.min(100, Math.round((r.bottom - y) / r.height * 100)));
-  let last = 0;
-  const move = e => { const v = pct(e.clientY); el.style.setProperty("--v", v + "%"); if (Date.now() - last > 250) { last = Date.now(); fn(v); } };
-  const up = e => { fn(pct(e.clientY)); el.closest(".card").__skipClick = Date.now(); removeEventListener("pointermove", move); removeEventListener("pointerup", up); };
-  move(ev); addEventListener("pointermove", move); addEventListener("pointerup", up);
+  let last = 0, at = 0;
+  const move = e => { const v = at = pct(e.clientY); el.style.setProperty("--v", v + "%"); if (Date.now() - last > 250) { last = Date.now(); fn(v); } };
+  const up = e => {
+    removeEventListener("pointermove", move); for (const n of ends) removeEventListener(n, up);
+    const card = el.closest(".card"); if (card) card.__skipClick = Date.now();
+    fn(e.type === "pointerup" ? pct(e.clientY) : at);
+  };
+  move(ev); addEventListener("pointermove", move); for (const n of ends) addEventListener(n, up);
 }
 
 /* press() as a lit directive so it can be used inline in templates */

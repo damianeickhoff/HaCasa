@@ -7,7 +7,7 @@
 // `node build.mjs --dev` builds the dev variant into dist-dev/hacasa-nova-dev.js: element <hacasa-nova-dev>,
 // card custom:hacasa-nova-dev-card and its own settings key, so it runs next to the HACS install.
 import * as esbuild from "esbuild";
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const watch = process.argv.includes("--watch");
@@ -96,6 +96,15 @@ const stamp = {
   },
 };
 
+// Your own tools while working on the panel (see src/lab.js): only in dev builds, and only when the git-ignored file is there.
+const lab = {
+  name: "lab",
+  setup(build) {
+    const own = resolve("dev/private/lab/lab.js");
+    if ((dev || local) && existsSync(own)) build.onResolve({ filter: /^\.{1,2}\/lab\.js$/ }, a => a.importer === own ? undefined : { path: own });
+  },
+};
+
 const ctx = await esbuild.context({
   entryPoints: ["src/panel.js"],
   define: { __VERSION__: JSON.stringify(version), __SUFFIX__: JSON.stringify(dev ? "-dev" : "") },
@@ -107,7 +116,7 @@ const ctx = await esbuild.context({
   outfile: `${outdir}/${name}.js`,
   legalComments: "eof",
   banner: { js: `/*! HaCasa Nova ${version} · MIT · https://github.com/damianeickhoff/HaCasa */` },
-  plugins: [icons, langs, mdi, font, stamp],
+  plugins: [lab, icons, langs, mdi, font, stamp],
 });
 
 if (watch) await ctx.watch();

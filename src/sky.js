@@ -3,6 +3,7 @@
 // The scene is plain HTML built once per condition and cached, so Lit re-renders never restart the animations.
 // Cloud textures are value-noise drawn on a canvas once, in small idle steps, and handed to the shadow tree as
 // custom properties on the panel host (--sk-<name>); until they are ready the sky simply has no clouds.
+import { html, nothing } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { num } from "./util.js";
 import { locale } from "./i18n.js";
@@ -38,6 +39,8 @@ let WXS = "real", WXSKY = "colour";
 /** the style and sky in use; the Classic theme defaults to drawn, Nova to realistic */
 export const wxStyleOf = c => ({ style: ["real", "simple", "drawn"].includes(c.wxStyle) ? c.wxStyle : c.theme === "classic" ? "drawn" : "real", sky: c.wxSky === "soft" ? "soft" : "colour" });
 export const setWxStyle = (v, sk) => { WXS = v === "simple" || v === "drawn" ? v : "real"; WXSKY = sk === "soft" ? "soft" : "colour"; };
+/** the simple sky is only a tint, so the card adds this style's own line icon (the drawn sky has its icon in the drawing) */
+export const cardIcon = c => WXS === "simple" ? html`<div class="wxci">${wxIcon(c, 62)}</div>` : nothing;
 const CLOUD_D = "M64 150 H138 A30 30 0 0 0 140 90 A42 42 0 0 0 60 98 A26 26 0 0 0 64 150 Z";
 function lineGlyph(c) {
   const sun = (cx, cy, k, mask = "") => `<g transform="translate(${cx - 100 * k} ${cy - 100 * k}) scale(${k})"${mask}><circle cx="100" cy="100" r="28"/><g class="w-rot">${Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return `<line x1="${(100 + Math.cos(a) * 46).toFixed(1)}" y1="${(100 + Math.sin(a) * 46).toFixed(1)}" x2="${(100 + Math.cos(a) * 60).toFixed(1)}" y2="${(100 + Math.sin(a) * 60).toFixed(1)}"/>`; }).join("")}</g></g>`;
@@ -67,6 +70,10 @@ function lineGlyph(c) {
   }
   return `<svg viewBox="16 16 168 168" aria-hidden="true" class="wl" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">${g}</svg>`;
 }
+// the realistic cloud, 130 × 88 from (38,52)
+const PUFF = `<circle cx="66" cy="112" r="28"/><circle cx="104" cy="92" r="40"/><circle cx="142" cy="114" r="26"/><rect x="66" y="108" width="76" height="32"/>`;
+// and the drawn one, bottom-centre at (0,0)
+const CLP = `<circle cx="-12" cy="-9" r="9"/><circle cx="-1" cy="-15" r="12"/><circle cx="11" cy="-9" r="9"/><rect x="-12" y="-10" width="23" height="10"/>`;
 const DEFS = `<defs>
   <radialGradient id="hcw-sun" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#fff3c4"/><stop offset=".55" stop-color="#ffd166"/><stop offset="1" stop-color="#ffa53d"/></radialGradient>
   <linearGradient id="hcw-cl" gradientUnits="userSpaceOnUse" x1="0" y1="52" x2="0" y2="140"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d6deea"/></linearGradient>
@@ -74,30 +81,33 @@ const DEFS = `<defs>
   <linearGradient id="hcw-cld" gradientUnits="userSpaceOnUse" x1="0" y1="52" x2="0" y2="140"><stop offset="0" stop-color="#b9b3cf"/><stop offset="1" stop-color="#6f6890"/></linearGradient>
   <radialGradient id="hcw-moon" cx="35%" cy="35%" r="75%"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#c9d4f0"/></radialGradient>
   <radialGradient id="hcw-moonw" cx="35%" cy="35%" r="75%"><stop offset="0" stop-color="#fff4cf"/><stop offset="1" stop-color="#f2d27a"/></radialGradient>
+  <linearGradient id="hcw-pg" gradientUnits="userSpaceOnUse" x1="0" y1="52" x2="0" y2="140"><stop offset="0" stop-color="#666"/><stop offset="1" stop-color="#fff"/></linearGradient>
+  <mask id="hcw-pf" maskUnits="userSpaceOnUse" x="38" y="52" width="130" height="88"><g fill="url(#hcw-pg)">${PUFF}</g></mask>
+  <mask id="hcw-df" maskUnits="userSpaceOnUse" x="-21" y="-27" width="41" height="27"><g fill="#fff">${CLP}</g></mask>
   <mask id="hcw-mm"><rect width="200" height="200" fill="#fff"/><circle cx="122" cy="80" r="44" fill="#000"/></mask>
   <mask id="hcw-dm" maskContentUnits="objectBoundingBox"><rect x="-.2" y="-.2" width="1.4" height="1.4" fill="#fff"/><circle cx=".8" cy=".26" r=".44" fill="#000"/></mask>
   <mask id="hcw-pc" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><rect width="200" height="200" fill="#fff"/><path d="${CLOUD_D}" transform="translate(-14 22)" fill="#000" stroke="#000" stroke-width="18" stroke-linejoin="round"/></mask></defs>`;
 function glyph(c) {
   const sun = (cx, cy, k) => `<g transform="translate(${cx - 100 * k} ${cy - 100 * k}) scale(${k})"><g class="w-rot">${Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6; return `<line x1="${(100 + Math.cos(a) * 58).toFixed(1)}" y1="${(100 + Math.sin(a) * 58).toFixed(1)}" x2="${(100 + Math.cos(a) * 78).toFixed(1)}" y2="${(100 + Math.sin(a) * 78).toFixed(1)}" stroke="#ffd166" stroke-width="12" stroke-linecap="round"/>`; }).join("")}</g><circle cx="100" cy="100" r="46" fill="url(#hcw-sun)"/></g>`;
-  const cloud = (fill, dx = 0, dy = 0, k = 1) => `<g class="w-bob"><g transform="translate(${dx} ${dy}) scale(${k})" fill="url(#${fill})"><circle cx="66" cy="112" r="28"/><circle cx="104" cy="92" r="40"/><circle cx="142" cy="114" r="26"/><rect x="66" y="108" width="76" height="32"/></g></g>`;
-  const drops = (n, x0, y0, step = 26, col = "#a9d3ff") => Array.from({ length: n }, (_, i) => `<line class="w-drop" style="animation-delay:-${((i * .37) % 1.1).toFixed(2)}s" x1="${x0 + i * step}" y1="${y0 + (i % 2) * 8}" x2="${x0 + i * step - 5}" y2="${y0 + 16 + (i % 2) * 8}" stroke="${col}" stroke-width="9" stroke-linecap="round"/>`).join("");
-  const dots = (n, x0, y0, r = 7, cls = "w-flk") => Array.from({ length: n }, (_, i) => `<circle class="${cls}" style="animation-delay:-${((i * .8) % 2.4).toFixed(1)}s" cx="${x0 + i * 28}" cy="${y0 + (i % 2) * 10}" r="${r}" fill="#fff"/>`).join("");
+  const cloud = (fill, dx = 0, dy = 0, k = 1) => `<g class="w-bob"><g transform="translate(${dx} ${dy}) scale(${k})" fill="url(#${fill})">${PUFF}${fill === "hcw-cl" ? `<rect class="w-ink" x="38" y="52" width="130" height="88" mask="url(#hcw-pf)"/>` : ""}</g></g>`;
+  const drops = (n, x0, y0, step = 26) => Array.from({ length: n }, (_, i) => `<line class="w-drop w-blue" style="animation-delay:-${((i * .37) % 1.1).toFixed(2)}s" x1="${x0 + i * step}" y1="${y0 + (i % 2) * 8}" x2="${x0 + i * step - 5}" y2="${y0 + 16 + (i % 2) * 8}" stroke-width="9" stroke-linecap="round"/>`).join("");
+  const dots = (n, x0, y0, r = 7, cls = "w-flk") => Array.from({ length: n }, (_, i) => `<circle class="${cls} w-white" style="animation-delay:-${((i * .8) % 2.4).toFixed(1)}s" cx="${x0 + i * 28}" cy="${y0 + (i % 2) * 10}" r="${r}"/>`).join("");
   const bolt = `<polygon class="w-bolt" points="106,114 82,156 100,156 90,192 128,140 108,140 120,114" fill="#ffd166"/>`;
-  const wind = (y0, k = 1) => [[y0, 120], [y0 + 26, 150], [y0 + 52, 100]].map(([y, l], i) => `<path class="w-wind" style="animation-delay:-${i * .9}s" d="M${30} ${y} H${30 + l * k}${i === 1 ? ` a16 16 0 1 0 -16 -16` : ""}" fill="none" stroke="#e8edf5" stroke-width="10" stroke-linecap="round"/>`).join("");
+  const wind = (y0, k = 1) => [[y0, 120], [y0 + 26, 150], [y0 + 52, 100]].map(([y, l], i) => `<path class="w-wind w-pale" style="animation-delay:-${i * .9}s" d="M${30} ${y} H${30 + l * k}${i === 1 ? ` a16 16 0 1 0 -16 -16` : ""}" fill="none" stroke-width="10" stroke-linecap="round"/>`).join("");
   let g;
   switch (c) {
     case "sunny": g = sun(100, 100, 1); break;
-    case "clear-night": g = `<circle cx="100" cy="100" r="54" fill="url(#hcw-moon)" mask="url(#hcw-mm)"/>` + [[156, 56, 7], [164, 124, 5], [58, 46, 5]].map(([x, y, r], i) => `<circle class="w-tw" style="animation-delay:-${i * .8}s" cx="${x}" cy="${y}" r="${r}" fill="#fff"/>`).join(""); break;
+    case "clear-night": g = `<circle cx="100" cy="100" r="54" fill="url(#hcw-moon)" mask="url(#hcw-mm)"/><circle class="w-ink" cx="100" cy="100" r="54" mask="url(#hcw-mm)"/>` + [[156, 56, 7], [164, 124, 5], [58, 46, 5]].map(([x, y, r], i) => `<circle class="w-tw w-white" style="animation-delay:-${i * .8}s" cx="${x}" cy="${y}" r="${r}"/>`).join(""); break;
     case "partlycloudy": g = sun(124, 76, .8) + cloud("hcw-cl", -8, 24, .95); break;
-    case "partlycloudy-night": g = `<g transform="translate(50 -4) scale(.74)"><circle cx="100" cy="100" r="54" fill="url(#hcw-moonw)" mask="url(#hcw-mm)"/></g><circle class="w-tw" cx="62" cy="50" r="5" fill="#fff"/>` + cloud("hcw-cl", -8, 24, .95); break;
+    case "partlycloudy-night": g = `<g transform="translate(50 -4) scale(.74)"><circle cx="100" cy="100" r="54" fill="url(#hcw-moonw)" mask="url(#hcw-mm)"/></g><circle class="w-tw w-white" cx="62" cy="50" r="5"/>` + cloud("hcw-cl", -8, 24, .95); break;
     case "rainy": g = cloud("hcw-cl", 0, -12) + drops(4, 66, 146); break;
     case "pouring": g = cloud("hcw-clg", 0, -16) + drops(6, 56, 140, 19); break;
     case "lightning": g = cloud("hcw-cld", 0, -16) + bolt; break;
     case "lightning-rainy": g = cloud("hcw-cld", 0, -16) + bolt + drops(1, 60, 146) + drops(1, 146, 150); break;
     case "snowy": g = cloud("hcw-cl", 0, -12) + dots(4, 64, 152); break;
-    case "snowy-rainy": g = cloud("hcw-cl", 0, -12) + drops(2, 66, 146, 56) + [[96, 156], [150, 162]].map(([x, y], i) => `<circle class="w-flk" style="animation-delay:-${i * 1.2}s" cx="${x}" cy="${y}" r="7" fill="#fff"/>`).join(""); break;
+    case "snowy-rainy": g = cloud("hcw-cl", 0, -12) + drops(2, 66, 146, 56) + [[96, 156], [150, 162]].map(([x, y], i) => `<circle class="w-flk w-white" style="animation-delay:-${i * 1.2}s" cx="${x}" cy="${y}" r="7"/>`).join(""); break;
     case "hail": g = cloud("hcw-clg", 0, -12) + dots(4, 64, 152, 8, "w-hail"); break;
-    case "fog": g = cloud("hcw-clg", 0, -26) + [128, 150, 172].map((y, i) => `<line class="w-fog" style="animation-delay:-${i * 1.3}s" x1="${44 + i * 10}" y1="${y}" x2="${156 - i * 6}" y2="${y}" stroke="#e6e9ef" stroke-width="10" stroke-linecap="round"/>`).join(""); break;
+    case "fog": g = cloud("hcw-clg", 0, -26) + [128, 150, 172].map((y, i) => `<line class="w-fog w-pale" style="animation-delay:-${i * 1.3}s" x1="${44 + i * 10}" y1="${y}" x2="${156 - i * 6}" y2="${y}" stroke-width="10" stroke-linecap="round"/>`).join(""); break;
     case "windy": g = wind(70, 1); break;
     case "windy-variant": g = cloud("hcw-cl", 10, -30, .8) + wind(130, .9); break;
     case "exceptional": g = `<path d="M100 36 L176 168 H24 Z" fill="#ffb24d" stroke="#ffb24d" stroke-width="10" stroke-linejoin="round"/><rect x="93" y="84" width="14" height="46" rx="7" fill="#3a2a10"/><circle cx="100" cy="148" r="8" fill="#3a2a10"/>`; break;
@@ -127,8 +137,7 @@ export const condNow = (p, w) => nightCond(w.state, nightAt(p.hass));
 // colour paints a sky behind the card and the popup header and turns their text white; soft keeps the card's own surface
 // with the simple style's tint, the shapes on top.
 const f1 = v => v.toFixed(1), f2 = v => v.toFixed(2), an = (d, del) => `animation-duration:${f2(d)}s;animation-delay:-${f2(del)}s`;
-// one cloud, bottom-centre at (0,0): 41 wide, 27 high, and a highlight on its top lobes
-const CLP = `<circle cx="-12" cy="-9" r="9"/><circle cx="-1" cy="-15" r="12"/><circle cx="11" cy="-9" r="9"/><rect x="-12" y="-10" width="23" height="10"/>`;
+// the highlight on the top lobes of a drawn cloud (CLP, 41 × 27)
 const CLH = `<path d="M-9.6 -15.6A9 9 0 0 1 -5.2 -22.4A12 12 0 0 1 9.2 -20.8A11 11 0 0 0 -2.6 -18.4A8 8 0 0 0 -9.6 -15.6Z"/>`;
 const BOLT = "M34.5 40 L27.5 51.5 H32.5 L29 61 L39.5 47.5 H34 L37.5 40 Z", BOLT2 = "M34.5 40 L37.5 40 L34 47.5 H39.5 L29 61 L32.5 51.5 Z";
 const GUSTS = ["M8 24 H38 C44 24 46 18 42 15 C39 13 35 15 36 18", "M6 33 H50", "M12 42 H36 C43 42 45 48 41 51 C38 53 34 51 35 48"];
@@ -143,7 +152,7 @@ const sparkle = (x, y, s, fill, cls, style = "") => `<path class="${cls}" style=
 const dCloud = (x, y, s, t, belly) => { const [hi, f, sh] = DT[t];
   return `<g transform="translate(${x} ${y}) scale(${s})"><g fill="${sh}" transform="translate(0 1.2)">${CLP}</g><g fill="${f}" transform="translate(0 -1.6) scale(.96)">${CLP}</g>`
     + (belly ? `<g class="xd-belly" style="${belly}" fill="#fff0b8" transform="translate(0 -1.6) scale(.96)" opacity="0">${CLP}</g>` : "")
-    + `<g fill="${hi}" transform="translate(0 -1.6) scale(.96)">${CLH}</g></g>`; };
+    + ("LG".includes(t) ? `<rect class="w-ink" opacity="0" transform="translate(0 -1.6) scale(.96)" x="-21" y="-27" width="41" height="27" mask="url(#hcw-df)"/>` : "") + `<g fill="${hi}" transform="translate(0 -1.6) scale(.96)">${CLH}</g></g>`; };
 const dSun = (x, y, r) => `<g class="xd-pulse">`
     + `<circle cx="${x}" cy="${y}" r="${r}" fill="#ffbe2e"/><circle cx="${f1(x - r * .14)}" cy="${f1(y - r * .14)}" r="${f1(r * .78)}" fill="#ffcf4d"/>`
     + `<path d="M${f1(x - r * .62)} ${f1(y - r * .05)}A${f1(r * .62)} ${f1(r * .62)} 0 0 1 ${f1(x - r * .05)} ${f1(y - r * .62)}" fill="none" stroke="#fff2c4" stroke-width="${f1(r * .16)}" stroke-linecap="round"/></g>`;
@@ -196,8 +205,9 @@ Object.assign(DCLOUDS, { bolt: DCLOUDS.storm, sleet: DCLOUDS.snow, hail: DCLOUDS
 let dzN = 0;
 /** the drawn sky. W × H is the slot's own frame (the svg slices to the real size, anchored right, where the icon sits);
     colour: its own sky behind everything; soft: shapes over the card's surface (light: a white Classic or Nova light card) */
+const WING = "M.6 -.6C-1.4 -3.5 -4.6 -4.5 -10.6 -2.4C-6.8 -2.5 -3.6 -1.5 -1.2 1.1Z";   // the left wing, from the shoulder at 0,0
 function drawnScene(cond, k, night, still, slot, soft, light) {
-  const [W, H, sx, sy, size] = slot === "popup" ? [570, 240, 478, 124, 96] : [320, 200, 262, 96, 80];
+  const [W, H, sx, sy, size] = slot === "popup" ? [570, 240, 478, 124, 96] : slot === "card" ? [320, 200, 271, 47, 74] : [320, 200, 262, 96, 80];
   const moon = k === "night" || (night && k === "partly"), sunny = !night && (k === "sun" || k === "partly"), dark = !soft || night || !light;
   const P = dark ? { cl: ["#ffffff", "#dce5f1"], dk: ["#c3cddd", "#97a5bb"], st: ["#8e88b8", "#625d8c"], fall: "#e8f1ff", fallO: .7, flake: "#ffffff", ring: "#ffffff", ringO: .075, bird: "#ffffff", fog: "#ffffff", gust: "#ffffff" }
     : { cl: ["#ffffff", "#dfe6f0"], dk: ["#d3dbe7", "#b3bfd1"], st: ["#c9c5e3", "#a29dc8"], fall: "#6f9edc", fallO: .55, flake: "#a6bfe2", ring: "#ffb84d", ringO: .085, bird: "#7b8aa3", fog: "#dde3ec", gust: "#a7b9d3" };
@@ -212,13 +222,15 @@ function drawnScene(cond, k, night, still, slot, soft, light) {
       + `<line class="xs-shoot" style="animation-delay:-${f1(rnd(0, 10))}s" x1="${f1(W * .1)}" y1="${f1(H * .12)}" x2="${f1(W * .1 + 24)}" y2="${f1(H * .12 + 10)}" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>`; }
   for (const [s, y, dur, pos, pal, op] of DCLOUDS[k] || []) { const [f, sh] = P[pal], w = 42 * s, d = dur * W / 320;
     g += `<g class="xs-cl" style="--run:${f1(W + w)}px;${an(d, pos * d)}" opacity="${f2(soft ? op * (dark ? .55 : .8) : op)}"><g transform="translate(${f1(-w / 2)} ${f1(y * sy2)}) scale(${s})"><g fill="${sh}" transform="translate(0 1.4)">${CLP}</g><g fill="${f}" transform="translate(0 -1.4) scale(.96)">${CLP}</g></g></g>`; }
-  // birds on a fine day, flapping as they cross
+  // birds on a fine day: a small body and two tapered wings that turn at the shoulder, a few beats and then a glide
   if (sunny) [[.34, 0], [.42, 3.5], [.3, 9]].slice(0, k === "sun" ? 3 : 2).forEach(([py, d], i) =>
-    g += `<g class="xs-fly" style="--W:${W + 60}px;${an(22, d + i * .6)}"><g transform="translate(-30 ${f1(H * py + i * 9)}) scale(${f2(1 - i * .18)})"><path class="xs-flap" style="animation-delay:-${f2(i * .17)}s" d="M-7 0Q-3.5 -4.5 0 0Q3.5 -4.5 7 0" fill="none" stroke="${P.bird}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/></g></g>`);
-  // rain: teardrops at one slant, splashes along the bottom
+    g += `<g class="xs-fly" style="--W:${W + 60}px;${an(22, d + i * .6)}"><g transform="translate(-30 ${f1(H * py + i * 9)}) scale(${f2(1 - i * .18)})"><g class="xs-bird" style="animation-delay:-${f2(i * 1.3)}s" fill="${P.bird}" opacity=".9"><path d="M-3.4 .5C-1.6 -.9 1.4 -1.1 3.6 .1C1.6 1.1 -1 1.4 -3.4 .5Z"/>${["", ' transform="scale(-1 1)"'].map(m => `<g${m}><path class="xs-wing" style="animation-delay:-${f2(i * 1.3)}s" d="${WING}"/></g>`).join("")}</g></g></g>`);
+  // rain: at one slant, splashes along the bottom. On the card long thin drops in three depths that fall fast (short round ones looked like snow)
   const wet = { rain: 1, storm: 1.2, pour: 1.9, sleet: .5, bolt: .2 }[k];
   if (wet) { const ang = k === "pour" || k === "storm" ? 16 : 11, fall = H + 30, dx = f1(-Math.tan(ang * Math.PI / 180) * fall);
-    for (let i = 0; i < Math.round(20 * wet * W / 320); i++) { const x = rnd(0, W + 40), s = rnd(.7, 1.25), near = s > 1.05;
+    if (slot === "card") for (let i = 0; i < Math.round(34 * wet); i++) { const z = i % 3, x = rnd(0, W + 60), L = [11, 16, 23][z] * rnd(.85, 1.15), r = [.5, .75, 1.05][z], d = [.8, .62, .48][z] * (k === "pour" || k === "storm" ? .82 : 1) * rnd(.92, 1.08);
+      g += `<g class="xs-fall" style="--dx:${dx}px;--fall:${fall}px;${an(d, rnd(0, d))}"><path transform="rotate(${ang} ${f1(x)} -4)" d="M${f1(x)} ${f1(-4 - L)}L${f1(x + r)} ${f1(-4 - r)}A${r} ${r} 0 0 1 ${f1(x - r)} ${f1(-4 - r)}Z" fill="${P.fall}" fill-opacity="${f2(P.fallO * [.5, .75, 1][z])}"/></g>`; }
+    else for (let i = 0; i < Math.round(20 * wet * W / 320); i++) { const x = rnd(0, W + 40), s = rnd(.7, 1.25), near = s > 1.05;
       g += `<g class="xs-fall" style="--dx:${dx}px;--fall:${fall}px;${an((k === "pour" ? .7 : .95) * (near ? .8 : 1) * fall / 230, rnd(0, 1))}"><path transform="rotate(${ang} ${f1(x)} -14)" d="${tear(x, -14, s)}" fill="${P.fall}" fill-opacity="${f2(P.fallO * (near ? 1 : .7))}"/></g>`; }
     for (let i = 0; i < Math.round(9 * wet * W / 320); i++) { const x = rnd(8, W - 8), y = H - rnd(3, 14);
       g += `<path class="xs-splash" style="${an(rnd(.9, 1.3), rnd(0, 1.3))}" d="M${f1(x - 4)} ${f1(y)}l-2 -3.4M${f1(x)} ${f1(y - 1)}v-4.2M${f1(x + 4)} ${f1(y)}l2 -3.4" fill="none" stroke="${P.fall}" stroke-opacity="${P.fallO}" stroke-width="1.4" stroke-linecap="round"/>`; } }
@@ -433,6 +445,13 @@ export const skyStyles = `
   .wxdefs{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
   .wxi{width:var(--s);height:var(--s);display:inline-grid;place-items:center;flex:none;vertical-align:middle}
   .wxi svg{width:100%;height:100%;display:block;overflow:visible}
+  /* the white parts take a little of the text colour around them, which always reads on its surface: grey on a light card,
+     still white on a dark one, so a cloud, the snow or the moon never goes white on white */
+  .wxi .w-ink{fill:color-mix(in srgb,#3f74c4 35%,currentColor);opacity:.34}
+  :is(.wxi.drawn,.sky.drawn.simple) .w-ink{fill:color-mix(in srgb,#3f74c4 35%,currentColor);opacity:.2}   /* also the soft sky on a light card; the colour sky keeps its white clouds */
+  .wxi .w-white{fill:color-mix(in srgb,white 66%,currentColor)}
+  .wxi .w-pale{stroke:color-mix(in srgb,#dfe6f2 66%,currentColor)}
+  .wxi .w-blue{stroke:color-mix(in srgb,#8cc4ff 75%,currentColor)}
   .wxi .w-rot{transform-origin:100px 100px;animation:w-spin 30s linear infinite}
   .wxi .w-bob{animation:w-bob 5s ease-in-out infinite}
   .wxi .w-drop{animation:w-drop 1.1s linear infinite}
@@ -519,8 +538,9 @@ export const skyStyles = `
   @keyframes sk-farflash{0%,40%{opacity:0}40.4%{opacity:.35}41%{opacity:.08}41.5%{opacity:.28}43.5%{opacity:0}100%{opacity:0}}
 
   /* ===== the drawn style: icons (xd-) and sky (xs-) ===== */
-  .xd-spin,.xd-pulse,.xd-halo,.xd-splash,.xd-flake,.xd-tw,.xd-rock,.xs-ring,.xs-flap,.xs-splash{transform-box:fill-box;transform-origin:center}
-  .xs-flap,.xs-splash{transform-origin:50% 100%}
+  .xd-spin,.xd-pulse,.xd-halo,.xd-splash,.xd-flake,.xd-tw,.xd-rock,.xs-ring,.xs-splash{transform-box:fill-box;transform-origin:center}
+  .xs-splash{transform-origin:50% 100%}
+  .xs-wing{transform-origin:0 0}
   .xd-spin{animation:xd-spin 28s linear infinite}
   .xd-pulse{animation:xd-pulse 3.4s ease-in-out infinite alternate}
   .xd-halo{animation:xd-halo 4.2s ease-out infinite}
@@ -557,7 +577,8 @@ export const skyStyles = `
   .sky.drawn .xs-grain{position:absolute;inset:0;opacity:.14;mix-blend-mode:overlay;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
   .xs-ring{animation:xs-ring ease-in-out infinite alternate}
   .xs-fly{animation:xs-fly linear infinite}
-  .xs-flap{animation:xs-flap .55s ease-in-out infinite alternate}
+  .xs-wing{animation:xs-wing 4.2s ease-in-out infinite}
+  .xs-bird{animation:xs-bird 4.2s ease-in-out infinite}
   .xs-splash{opacity:0;animation:xs-splash ease-out infinite}
   .xs-cl{animation:xs-cl linear infinite}
   .xs-fall{animation:xs-fall linear infinite}
@@ -568,7 +589,8 @@ export const skyStyles = `
   .xs-shoot{opacity:0;animation:xs-shoot 11s linear infinite}
   @keyframes xs-ring{from{transform:scale(.93)}to{transform:scale(1.07)}}
   @keyframes xs-fly{0%{transform:translate(0,0)}25%{transform:translate(calc(var(--W) * .25),-6px)}50%{transform:translate(calc(var(--W) * .5),3px)}75%{transform:translate(calc(var(--W) * .75),-4px)}100%{transform:translate(var(--W),0)}}
-  @keyframes xs-flap{from{transform:scaleY(1)}to{transform:scaleY(-.35)}}
+  @keyframes xs-wing{0%,56%,100%{transform:rotate(4deg)}6%,18%,30%,42%{transform:rotate(24deg)}12%,24%,36%,48%{transform:rotate(-19deg) scaleX(.96)}78%{transform:rotate(-2deg)}}
+  @keyframes xs-bird{0%,6%,18%,30%,42%,56%,100%{transform:translateY(0)}12%,24%,36%,48%{transform:translateY(-1.1px)}78%{transform:translateY(.5px)}}
   @keyframes xs-splash{0%,55%{transform:scale(.2);opacity:0}62%{opacity:1}100%{transform:scale(1.15);opacity:0}}
   @keyframes xs-cl{from{transform:translateX(0)}to{transform:translateX(var(--run))}}
   @keyframes xs-fall{from{transform:translate(0,0)}to{transform:translate(var(--dx),var(--fall))}}
@@ -579,35 +601,41 @@ export const skyStyles = `
   @keyframes xs-shoot{0%,88%{opacity:0;transform:translate(0,0)}89%{opacity:1}94%{opacity:0;transform:translate(90px,36px)}100%{opacity:0;transform:translate(90px,36px)}}
   /* the colour sky (host class wxdc, panel.js): the card and the popup header are the sky, with white text */
   :host(.wxdc) .card.wxsky{--hc-ink-rgb:255,255,255;--icof:none;${INK} ${ALIASES} color:var(--hc-ink);text-shadow:0 1px 8px rgba(0,0,0,.14)}
+  :host(.wxdc) .card.card.wxsky:is(*,:hover){background:none!important;border-width:0;backdrop-filter:none;-webkit-backdrop-filter:none}   /* the sky is the card: its own background and border showed as a light line around it */
   :host(.wxdc) .card.wxsky .snt{border-top-color:rgba(255,255,255,.3)}
-  :host(.wxdc) .card.wxsky :is(.c.wxc .mm:not(.dry),.snt .pp){color:#e3efff}
-  :host(.classic.wxdc) .card.wxsky :is(.c.wxc .mm:not(.dry),.snt .pp){color:#e3efff}
+  :host(.wxdc) .card.wxsky .snt .pp{color:#e3efff}
+  :host(.classic.wxdc) .card.wxsky .snt .pp{color:#e3efff}
   :host(:is(.classic,.nlight)) .card.wxsky .snt span.pp{background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}   /* the pill look of Classic and of Nova in light (.pp) boxed the chance of rain */
-  :host(.wxdc) .popup.wxsky>.big{position:relative;margin-bottom:24px;text-shadow:0 1px 10px rgba(0,0,0,.14)}
-  :host(.wxdc) .popup.wxsky .skybg{top:-74px;bottom:-18px;left:-30px;right:-30px;height:auto;-webkit-mask-image:none;mask-image:none;overflow:hidden}   /* from the popup's top edge to under the temperature: the popup's padding, the title row and the gap */
+  :host(.wxdc) .popup.wxsky>.big{position:relative;margin-bottom:56px;text-shadow:0 1px 10px rgba(0,0,0,.14)}
+  :host(.wxdc) .popup.wxsky .skybg{top:-76px;bottom:-102px;left:-30px;right:-30px;height:auto;-webkit-mask-image:var(--wxf);mask-image:var(--wxf);overflow:hidden;--wxf:linear-gradient(to bottom,#000 calc(100% - 102px),rgba(0,0,0,.86) calc(100% - 82px),rgba(0,0,0,.6) calc(100% - 59px),rgba(0,0,0,.28) calc(100% - 34px),rgba(0,0,0,.08) calc(100% - 13px),transparent)}   /* from the popup's top edge (its padding, the title row and the gap), whole behind the text and fading out right below it, however tall the text is */
   :host(.wxdc) .popup.wxsky>h2,:host(.wxdc) .popup.wxsky>.big{--hc-ink-rgb:255,255,255;--icof:none;${INK} ${ALIASES} color:var(--hc-ink)}
   :host(.wxdc) .popup.wxsky>h2 .hb button{background:rgba(255,255,255,.16);border-color:transparent}
 
-  /* ===== weather card: big temperature with "voelt als", high / low + precipitation in the corner, tomorrow as a sentence ===== */
-  .card.wxsky{grid-template-rows:max-content 1fr max-content max-content 12px max-content;grid-template-areas:"i c" ". ." "n n" "s s" ". ." "l l";text-shadow:0 1px 10px rgba(0,0,0,.18)}
+  /* ===== weather card: big temperature with "voelt als", the icon in the corner, UV and air quality under it, today and tomorrow side by side; the same on a phone ===== */
+  .card.wxsky{grid-template-rows:max-content 1fr max-content max-content 12px max-content;grid-template-areas:"i i" ". ." "n q" "s q" ". ." "l l";column-gap:12px;text-shadow:0 1px 10px rgba(0,0,0,.18)}
   :where(.card.wxsky)>*:not(.sky){position:relative;z-index:1}
+  .card.wxsky>.sky{inset:-1px}   /* past the edge, which the card cuts off: half a pixel of the card itself showed as a light line */
+  .card.card.wxsky>.wxci{position:absolute;right:20px;top:16px;line-height:0;pointer-events:none}   /* where the drawn sky has its icon */
   .card.wxsky .tnow{grid-area:i;display:flex;align-items:baseline;gap:10px;margin-left:-2px;white-space:nowrap;min-width:0}
   .card.wxsky .tnow b{font-size:56px;font-weight:600;letter-spacing:-2.8px;line-height:.8}
   .card.wxsky .tnow b sup{font-size:22px;letter-spacing:0;vertical-align:top;line-height:1;margin-left:1px;font-weight:500;color:var(--fg-2)}
   .card.wxsky .tnow span{font-size:13px;font-weight:400;color:var(--fg-2);opacity:.8;letter-spacing:0}
-  .card.wxsky .c.wxc{flex-direction:column;align-items:flex-end;justify-content:center;gap:5px;letter-spacing:.6px;overflow:visible}
-  .card.wxsky .c.wxc span{display:flex;align-items:center;gap:4px;line-height:1}
-  .card.wxsky .c.wxc .hl{color:var(--hc-ink);font-size:12px;gap:0}
-  .card.wxsky .c.wxc .hl em{font-style:normal;color:var(--fg-3)}
-  .card.wxsky .c.wxc .mm{color:#a9d3ff;text-transform:none;letter-spacing:.4px}
-  .card.wxsky .c.wxc .mm.dry{color:var(--fg-3)}
-  .card.wxsky .c.wxc svg,.card.wxsky .snt svg{width:.85em;height:.85em;flex:none}
+  .card.wxsky .snt svg{width:.85em;height:.85em;flex:none}
   .card.wxsky .s{color:var(--fg-2)}
-  .card.wxsky .snt{grid-area:l;padding-top:10px;border-top:1px solid rgba(var(--hc-ink-rgb),.18);font-size:13px;font-weight:500;line-height:1.4;color:rgba(var(--hc-ink-rgb),.62);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}
+  .card.wxsky .s.ww{display:flex;align-items:center;gap:5px;color:var(--hc-ink);font-weight:700}
+  .card.wxsky .s.ww ha-icon{--mdc-icon-size:16px;flex:none;color:color-mix(in srgb,var(--wc) 82%,var(--hc-ink))}
+  .card.wxsky .s.ww span{overflow:hidden;text-overflow:ellipsis}
+  .card.wxsky .s .sh,.card.wxsky .s.ww .sh{display:none}
+  .card.wxsky .wxq{grid-area:q;align-self:end;display:grid;grid-template-columns:max-content max-content 7px;align-items:center;gap:6px 5px;font-size:13px;font-weight:500;line-height:1;color:rgba(var(--hc-ink-rgb),.72);padding-bottom:1px}
+  .card.wxsky .wxq b{font-weight:700;color:var(--hc-ink);text-align:right}
+  .card.wxsky .wxq i{width:7px;height:7px;border-radius:50%;background:var(--qc)}
+  .card.wxsky .snt{grid-area:l;display:grid;grid-template-columns:1fr 1fr;gap:14px;padding-top:10px;border-top:1px solid rgba(var(--hc-ink-rgb),.18);font-size:13px;font-weight:500;line-height:1;white-space:nowrap}
+  .card.wxsky .snt small{display:block;font-size:12px;font-weight:500;margin-bottom:7px;color:rgba(var(--hc-ink-rgb),.62)}
   .card.wxsky .snt b{color:var(--hc-ink);font-weight:700}
-  .card.wxsky .snt .pp{color:#a9d3ff;font-weight:700;white-space:nowrap}
-  .card.wxsky .snt .pp svg{display:inline-block;vertical-align:-.08em;margin-right:2px}
-  .card.wxsky .snt .sh{display:none}
+  .card.wxsky .snt .dv{display:flex;align-items:center;gap:5px;color:rgba(var(--hc-ink-rgb),.62)}
+  .card.wxsky .snt .pp{display:flex;align-items:center;gap:3px;margin-left:5px;color:#a9d3ff;font-weight:700}
+  .card.wxsky .snt .pp u{text-decoration:none}
+  .card.wxsky .snt .pp.dry{color:rgba(var(--hc-ink-rgb),.62)}
   /* drops on the window: sharp, in front of the soft sky */
   .glass{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;border-radius:inherit}
   .glass i{position:absolute;display:block;pointer-events:none}
@@ -634,26 +662,41 @@ export const skyStyles = `
   .pwx .sky::before{display:none}
   .pwx .sk-mist{height:30%;filter:blur(30px)}
   /* the weather popup: the header is the same sky, fading into the popup */
-  .popup.wxsky{position:relative}
+  .popup.wxsky{position:relative;isolation:isolate}   /* the sky (z-index:-1) stays above the popup's own background and its glass, below its content */
   .popup.wxsky .skybg{position:absolute;left:0;right:0;top:0;height:240px;z-index:-1;pointer-events:none;-webkit-mask-image:linear-gradient(to bottom,#000 40%,rgba(0,0,0,.45) 70%,transparent 100%);mask-image:linear-gradient(to bottom,#000 40%,rgba(0,0,0,.45) 70%,transparent 100%)}
   .popup.wxsky .skybg .sky{filter:blur(1.1px)}
-  .popup.wxsky .wxhd b{font-size:44px}
   .popup .wxi{display:block;margin:6px auto}
   .popup .wd .wxi{margin:0 auto}
   @media (max-width:900px){
-    .card.wxsky{grid-template-rows:max-content 1fr max-content 0 6px max-content}
-    .card.wxsky .tnow b{font-size:30px;letter-spacing:-1.4px}
-    .card.wxsky .tnow b sup{font-size:13px}
-    .card.wxsky .tnow span,.card.wxsky .s{display:none}
-    .card.wxsky .n{font-size:calc(13px * var(--hc-title-k,1))}
-    .card.wxsky .c.wxc{gap:3px;font-size:8.5px;letter-spacing:.3px}
-    .card.wxsky .c.wxc .hl{font-size:9px}
-    .card.wxsky .snt{padding-top:6px;font-size:10px;line-height:1.3}
-    .card.wxsky .snt .lg{display:none}
-    .card.wxsky .snt .sh{display:inline}
+    .card.wxsky{grid-template-rows:max-content 1fr max-content max-content 7px max-content;column-gap:6px}
+    .card.card.wxsky>.wxci{right:11px;top:8px}
+    .card.wxsky .wxci .wxi{--s:40px!important}
+    .card.wxsky .tnow{gap:5px;align-items:flex-end}
+    .card.wxsky .tnow b{font-size:34px;letter-spacing:-1.6px}
+    .card.wxsky .tnow b sup{font-size:14px}
+    .card.wxsky .tnow span{font-size:9.5px;line-height:1.15;max-width:46px;white-space:normal}   /* two short lines, clear of the icon */
+    .card.wxsky .n{font-size:calc(13.5px * var(--hc-title-k,1));-webkit-line-clamp:1}
+    .card.wxsky .n.long{font-size:calc(11.5px * var(--hc-title-k,1))}
+    .card.wxsky .s{font-size:calc(10.5px * var(--hc-small-k,1));margin-top:1px}
+    .card.wxsky .s.ww ha-icon{--mdc-icon-size:13px}
+    .card.wxsky .s .lg{display:none}
+    .card.wxsky .s .sh{display:inline}
+    .card.wxsky .wxq{font-size:10px;gap:4px 3px;grid-template-columns:max-content max-content 5px}
+    .card.wxsky .wxq i{width:5px;height:5px}
+    .card.wxsky .snt{padding-top:7px;gap:8px;font-size:10.5px}
+    .card.wxsky .snt small{font-size:9.5px;margin-bottom:4px}
+    .card.wxsky .snt .dv{gap:3px}
+    .card.wxsky .snt .pp{gap:2px;margin-left:3px}
+    .card.wxsky .snt .wide span:not(.pp){display:none}   /* ten below and a hundred percent: the low makes way */
+    .card.wxsky .snt .pp u{display:none}   /* the unit of an amount: no room beside two temperatures */
     .sky{filter:blur(.8px)}
     .sky .sk-o{display:none}
     .card .sky.k-sun::before,.card .sky.k-partly::before,.card .sky.k-night::before{width:124px;height:124px;right:-48px;top:-54px}
-    :host(.wxdc) .popup.wxsky .skybg{top:-72px;left:-24px;right:-24px}
+    :host(.wxdc) .popup.wxsky .skybg{top:-74px;left:-24px;right:-24px}
+  }
+  @media (max-width:600px){
+    :host(.wxdc) .popup.wxsky .skybg .sky{right:-38px}   /* the drawing a bit to the right, so its icon is clear of the text */
+    :host(.wxdc) .popup.wxsky .wt>div{max-width:150px}
+    :host(.wxdc) .popup.wxsky .wxhd p{max-width:228px}
   }
 `;

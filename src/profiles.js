@@ -11,10 +11,12 @@ import { t } from "./i18n.js";
 const HOUSE = new Set(["title", "setupDone", "importedAt", "templates", "modes", "situations", "situationEntity", "nightDim", "leavingArm", "leavingDoor", "leavingHide",
   "media", "music", "photos", "outUv", "outAqi"]);
 /** inside "home": the connections and the doorbell are the house's, the rest of the start page is personal */
-const HOUSE_HOME = new Set(["energy", "calendars", "waste", "doorbell", "birthdays"]);
+const HOUSE_HOME = new Set(["energy", "calendars", "waste", "doorbell", "birthdays", "planes"]);
 /** groups of the settings page that only an admin sees (the whole Connections section too) */
 export const HOUSE_GROUPS = new Set(["Situatie", "Modi", "Deurbel / camera-popup", "Templatekaarten", "Instellingenbestand", "Opnieuw beginnen"]);
 export const HOUSE_TABS = new Set(["conn"]);
+/** personal settings that say who you are: never passed on with "save for everyone" or "start from my dashboard" */
+const OWN = new Set(["jellyfin"]);
 /** is this setting (a path of keys) the house's? */
 export const isHouse = path => HOUSE.has(path[0]) || (path[0] === "home" && HOUSE_HOME.has(path[1]));
 
@@ -165,7 +167,7 @@ export async function saveProfile(hass, key, value, writeOwn, readOwn, whole = f
 /** the changes of one editing session (paths and new values) also for everyone else: only the personal ones (the house's
  *  are shared already), and only these; the rest of each person's dashboard stays theirs */
 export async function applyToAll(hass, key, changes, writeOwn) {
-  const mine = changes.filter(c => !isHouse(c.path));
+  const mine = personalChanges(changes);
   if (!mine.length) return 0;
   const list = await people(hass), fresh = (await hass.callWS({ type: "frontend/get_system_data", key: key + "_users" }))?.value;
   const users = { ...(isObj(fresh) ? fresh : {}) }, shown = S.view || S.me;
@@ -179,18 +181,59 @@ export async function applyToAll(hass, key, changes, writeOwn) {
   await hass.callWS({ type: "frontend/set_system_data", key: key + "_users", value: users }); S.users = users;
   return n;
 }
-export const personalChanges = list => list.filter(c => !isHouse(c.path));
+/** the changes that can go to everyone's dashboard */
+export const personalChanges = list => list.filter(c => !isHouse(c.path) && !OWN.has(c.path[0]));
+/** does "save for everyone" do anything for the others with these changes? */
+export const sharedChanges = list => list.some(c => !OWN.has(c.path[0]));
 /** is there anyone else to apply changes to? */
 export const othersExist = () => (PEOPLE || []).length > 1;
 /** someone's profile as a copy of yours (the person switch: "start from my dashboard") */
 export async function copyMineTo(hass, key, id) {
   const fresh = (await hass.callWS({ type: "frontend/get_system_data", key: key + "_users" }))?.value;
   const users = { ...(isObj(fresh) ? fresh : {}) };
-  users[id] = stamp(users[id], splitConfig(newest(S.users[S.me], S.own)).mine);
+  const mine = splitConfig(newest(S.users[S.me], S.own)).mine;
+  for (const k of OWN) { if (users[id]?.[k] === undefined) delete mine[k]; else mine[k] = users[id][k]; }   // what is theirs alone stays as it is
+  users[id] = stamp(users[id], mine);
   await hass.callWS({ type: "frontend/set_system_data", key: key + "_users", value: users }); S.users = users;
 }
 /** has an admin set anything up for this person yet? */
 export const hasProfile = id => Object.keys(strip(S.users[id] || {})).length > 0;
+
+/* ---------- settings changed on another screen (or by an admin, for this person) ---------- */
+let BUSY = 0, LIVE = null;
+/** while settings are being stored: what comes in is looked at afterwards, or your own change could be undone halfway */
+export async function storing(work) { BUSY++; try { return await work(); } finally { BUSY--; } }
+/** follow the stored settings. Home Assistant sends them when they change, and again after the connection was lost. A panel
+ *  that is in use (ready() is false: a popup, editing, the settings) gets them when it's done. Several HaCasa cards on one
+ *  page share this, as they share the settings read here.
+ *  panel: { ready, apply(settings) }. Returns a function that stops it */
+export function watchProfile(hass, key, panel) {
+  if (!LIVE) {
+    const live = LIVE = { panels: new Set(), got: {}, timer: 0, unsubs: [] };
+    const later = ms => { clearTimeout(live.timer); live.timer = setTimeout(look, ms); };
+    const look = () => {
+      if (!Object.keys(live.got).length) return;
+      if (BUSY || S.view || ![...live.panels].every(x => x.ready())) return later(3000);
+      const { own, house, users } = live.got; live.got = {};
+      if (own) S.own = own;
+      if (S.sys) { if (house) S.house = house; if (users) S.users = users; }
+      const u = S.sys && S.house ? combine(S.house, newest(S.users[S.me], S.own)) : S.own ? strip(S.own) : null;
+      if (!u) return;
+      const now = splitConfig(u);
+      if (S.seen && !leaves(now, S.seen).length) return;   // what this screen shows already, such as its own save coming back
+      S.seen = now; for (const x of live.panels) x.apply(structuredClone(u));
+    };
+    const follow = (type, k, name) => { const sub = hass.connection.subscribeMessage(m => { if (isObj(m?.value)) { live.got[name] = m.value; later(800); } }, { type, key: k }); sub?.catch?.(() => {}); live.unsubs.push(sub); };   // an older Home Assistant doesn't know these: then a reload shows the changes, as before
+    follow("frontend/subscribe_user_data", key, "own");
+    if (S.sys) { follow("frontend/subscribe_system_data", key, "house"); follow("frontend/subscribe_system_data", key + "_users", "users"); }
+  }
+  const live = LIVE; live.panels.add(panel);
+  return () => {
+    live.panels.delete(panel); if (live.panels.size) return;
+    clearTimeout(live.timer); if (LIVE === live) LIVE = null;
+    for (const sub of live.unsubs) Promise.resolve(sub).then(f => typeof f === "function" && f()).catch(() => {});
+  };
+}
 
 /** the people to pick from (admin only): active, not Home Assistant's own system users */
 let PEOPLE = null;
