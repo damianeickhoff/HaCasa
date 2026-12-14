@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.2.0-beta.13 (beta)
 
 - **New look for the Library, Music and Photos pages.** The tabs, filters and search now sit in one line at the top, and the big picture below it shows in full colour instead of behind a dark veil: a film or series on its own artwork, your photo of this day with two more beside it. Posters have their title underneath, rows are easier to tell apart, and the page takes its colours from what you're looking at. A film without a backdrop (Plex) shows its poster.
 - **A real player on the Music page.** A big cover with the title, the time line, the controls and the volume. Scroll down, open an album or search, and it stays in view as a bar at the bottom. Something playing in another room too? Switch to it with one tap.
@@ -86,6 +86,8 @@
 - **The Household card no longer searches all your entities,** for every person and at every change. That makes each redraw of the home page faster, also without performance mode.
 - **Sharper live landscapes.** They are now drawn at the full resolution of your screen, clouds and sun included, instead of a smaller picture that was stretched. You see it most on 4K screens, tablets and phones. A device that can't keep up goes back to the smaller picture by itself.
 - **Birds fly in front of the mountains.** In the live landscapes, flocks, geese, birds of prey and starlings disappeared behind the peaks and the towers. Now they all pass in front of them.
+- **The weather at night shows a moon (#314).** A partly cloudy evening kept its sun until the morning. Next to the temperature, in the hours and in the screensavers it's now a moon, or a moon behind a cloud, and the words agree with it. Thanks coasting24!
+- **More fixes by coasting24:** *Shadow* in the theme editor did nothing on cards, pills and popups in Classic (#312), the weather popup no longer shows an empty rain chart when it stays dry (#313), and status text such as "Off" on the security card and "maintenance due" is readable in light mode (#315).
 
 ## 3.2.0-beta.12 (beta)
 
