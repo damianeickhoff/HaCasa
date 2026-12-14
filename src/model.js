@@ -133,6 +133,14 @@ function linkMedia(hass, media, config, pinned, players) {
   return out;
 }
 
+/** the lights of a room that count: the ones the panel shows. Hidden on the room's page or everywhere (a clock's LED matrix, a
+ *  tablet's screen) is left out of every count, of "all off" and of the lights-on photo; a light that is only hidden because
+ *  it sits in a group card still counts */
+function shownLights(config, areaId, lights) {
+  const hid = new Set(config.pages?.[areaId]?.hidden || []), grouped = new Set((config.groups || []).flatMap(g => g.members || []));
+  return lights.filter(e => !config.cards?.[e.id]?.hidden && (!hid.has(e.id) || grouped.has(e.id)));
+}
+
 /** Rooms in navigation order. */
 export function buildRooms(hass, config) {
   const byArea = entitiesByArea(hass);
@@ -147,6 +155,7 @@ export function buildRooms(hass, config) {
     const extra = [...add].filter(id => hass.states[id] && !own.some(e => e.id === id)).map(id => ({ id, reg: hass.entities?.[id] || {}, state: hass.states[id], added: true }));
     const ents = classify([...own, ...extra], config, hass);
     ents.media = linkMedia(hass, ents.media, config, new Set(config.pages?.[a.area_id]?.add || []), players);
+    const lights = shownLights(config, a.area_id, ents.lights);
     const s = [roomSlug(a.name, a.area_id), slug(a.area_id)].find(x => x && !taken.has(x)) || a.area_id, pg = config.pages?.[a.area_id] || {}; taken.add(s);
     const tempId = pg.temperature === "none" ? null : pg.temperature || null;
     const humId = pg.humidity === "none" ? null : pg.humidity || null;
@@ -160,8 +169,8 @@ export function buildRooms(hass, config) {
       headerSensors: headerReadings(hass, pg.headerSensors),
       motion: latest(ents.motion),
       motionOn: ents.motion.filter(e => !config.home?.bannerSensors || config.home.bannerSensors.includes(e.id)).some(e => isOn(e.state)),
-      lightsOn: ents.lights.filter(e => isOn(e.state)).length,
-      active: activeCount(hass, ents),   // things on, for the dynamic order and the count in the top bar (active.js)
+      lights, lightsOn: lights.filter(e => isOn(e.state)).length,
+      active: activeCount(hass, { ...ents, lights }),   // things on, for the dynamic order and the count in the top bar (active.js)
     };
   });
   const cfg = config.rooms, list0 = rooms;
@@ -198,7 +207,7 @@ export function buildHome(hass, config, rooms, notifications = []) {
   const h = config.home || {};
   rooms = labHome(rooms, hass);
   const all = rooms.flatMap(r => r.ents.all.map(e => ({ ...e, room: r })));
-  const lights = all.filter(e => domain(e.id) === "light" && !e.reg.entity_category);
+  const lights = all.filter(e => domain(e.id) === "light" && !e.reg.entity_category && e.room.lights.some(x => x.id === e.id));
   const doors = rooms.flatMap(r => r.ents.doors.map(e => ({ ...e, room: r })));
   const windows = rooms.flatMap(r => r.ents.windows.map(e => ({ ...e, room: r })));
   const everyone = Object.values(hass.states).filter(s => domain(s.entity_id) === "person");

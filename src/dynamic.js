@@ -115,7 +115,7 @@ export function forgotItems(p, only = null) {
   for (const r of only ? [only] : p.rooms || []) {
     if (skip.has(r.id)) continue;
     const mot = r.ents.motion.filter(e => e.state); if (!mot.length || mot.some(e => isOn(e.state))) continue;
-    const things = [...r.ents.lights, ...(c.plugs ? [...r.ents.switches, ...r.ents.strips.flatMap(s => s.switches)] : [])].filter(e => stateActive(e.state));
+    const things = [...r.lights, ...(c.plugs ? [...r.ents.switches, ...r.ents.strips.flatMap(s => s.switches)] : [])].filter(e => stateActive(e.state));
     if (!things.length) continue;
     const since = Math.max(...[...mot, ...things].map(e => +new Date(e.state.last_changed || 0)));
     const mins = Math.floor((now - since) / 60000); if (mins < min) continue;
