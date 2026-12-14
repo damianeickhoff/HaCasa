@@ -652,7 +652,7 @@ export const settingsStyles = `
   .settings .rooms li>button{min-width:36px}
   .settings button.ib{display:grid;place-items:center;width:36px;height:36px;padding:0;flex:none}
   .settings button.ib ha-icon{--mdc-icon-size:19px}
-  .settings button.danger{color:color-mix(in srgb, var(--hc-ui-accent) 62%, white)}
+  .settings button.danger{color:color-mix(in srgb, var(--hc-ui-accent) 62%, var(--hc-ink))}
   .settings .chips{display:flex;flex-wrap:wrap;gap:6px}
   .settings .row{display:grid;grid-template-columns:1fr 1fr max-content;gap:6px;margin-bottom:4px}
   .settings .row.r4{grid-template-columns:1fr 1fr 1fr max-content}
