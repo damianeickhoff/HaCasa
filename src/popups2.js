@@ -24,17 +24,17 @@ const stop = ev => ev.stopPropagation();
 /** on for a while in a room whose motion sensor has been quiet just as long */
 const forgotten = (r, e) => { const m = r.motion; if (!m || r.motionOn) return false; const quiet = Date.now() - new Date(m.last_changed), on = Date.now() - new Date(e.state?.last_changed); return quiet > 45 * 60000 && on > 45 * 60000; };
 export function lightsPopup(p, ui) {
-  const home = p.home, sliders = p.config.lightSliders !== false, rooms = p.rooms.filter(r => r.ents.lights.some(e => !cardCfg(p, e.id).hidden));
+  const home = p.home, sliders = p.config.lightSliders !== false, rooms = p.rooms.filter(r => r.lights.length);
   const row = (r, e) => { const s = e.state, on = isOn(s), caps = lightCaps(s), pct = on ? Math.round((s.attributes.brightness || 255) / 2.55) : 0, lost = on && forgotten(r, e);
     return html`<li class=${classMap({ on, tap: true, lrow: true, sl: sliders && caps.dim })} @click=${() => p.call("light", "toggle", { entity_id: e.id })}>
       <img class="ico" src=${icon("lamp")} alt="">
       <div>${label(p, e)}<small>${on ? sinceText(s.last_changed) : t("Uit")}${lost ? html` · <b class="hint">${t("niemand in de kamer")}</b>` : nothing}</small>
         ${sliders && caps.dim ? html`<input type="range" class="ls" min="1" max="100" .value=${String(pct)} @click=${stop} @pointerdown=${stop} @change=${ev => p.call("light", "turn_on", { entity_id: e.id, brightness_pct: +ev.target.value })}>` : nothing}</div>
       <span class="st">${on ? (caps.dim ? `${pct}%` : t("Aan")) : t("Uit")}</span></li>`; };
-  const roomBlock = r => { const ls = r.ents.lights.filter(e => !cardCfg(p, e.id).hidden), on = ls.filter(e => isOn(e.state)); if (!on.length) return nothing;
+  const roomBlock = r => { const ls = r.lights, on = ls.filter(e => isOn(e.state)); if (!on.length) return nothing;
     return html`<div class="prow lr"><span>${r.name}<b>${on.length ? ` · ${tn(on.length, "{n} aan", "{n} aan")}` : ""}</b></span>${on.length ? html`<button class="lnk" @click=${() => p.call("light", "turn_off", { entity_id: on.map(e => e.id) })}>${t("uit")}</button>` : html`<button class="lnk" @click=${() => p.call("light", "turn_on", { entity_id: ls.map(e => e.id) })}>${t("aan")}</button>`}</div>
       <ul style="margin-top:6px">${on.map(e => row(r, e))}</ul>`; };
-  const sorted = [...rooms].sort((a, b) => (b.ents.lights.some(e => isOn(e.state)) ? 1 : 0) - (a.ents.lights.some(e => isOn(e.state)) ? 1 : 0));
+  const sorted = [...rooms].sort((a, b) => (b.lightsOn ? 1 : 0) - (a.lightsOn ? 1 : 0));
   return ui.wrap(t("Lampen"), home.lightsOn.length ? t("{n} aan", { n: home.lightsOn.length }) : t("Alles uit"), t("van {n} lampen", { n: home.lights.length }), html`
     ${ui.modes([{ label: t("Alles uit"), go: () => home.lightsOn.length && p.call("light", "turn_off", { entity_id: home.lightsOn.map(e => e.id) }) }, { label: sliders ? t("Sliders verbergen") : t("Sliders tonen"), on: sliders, go: () => p.saveUser({ lightSliders: sliders ? false : undefined }) }], "n2")}
     ${home.lightsOn.length ? sorted.map(roomBlock) : html`<div class="sub" style="margin-top:16px">${t("Alle lampen zijn uit")}</div>`}`, "lights");
