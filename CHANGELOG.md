@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Hidden lights no longer count as on (#317).** A light you hid on its room's page or everywhere, like the LED matrix of a clock or the screen of a tablet, kept a room on "1 on" with nothing to see. Now only the lights the panel shows count: under the room's name, in the lights popup, for forgotten lights, for the lights-on photo and for the order of the rooms. *All off* leaves hidden lights alone. A light that is only hidden because it sits in a group card still counts. Thanks coasting24!
+
 ## 3.2.0-beta.14 (beta)
 
 - **The new version shows up by itself after an update.** Browsers keep the old file for up to a month, so a screen could go on with the previous version, also after a reload. HaCasa now notices that, fetches the new one and reloads once, when nobody is using the screen. A wall tablet that's always open does it too. This works from this version on: coming from an older one, press Ctrl + F5 once (Cmd + Shift + R on a Mac), or clear the cache in the app.
