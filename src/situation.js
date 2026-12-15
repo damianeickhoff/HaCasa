@@ -11,7 +11,7 @@ import { t } from "./i18n.js";
 import { isOn, unavailable } from "./util.js";
 import { name, deviceName } from "./model.js";
 import { applianceState } from "./extras2.js";
-import { pressDir, ico } from "./cards.js";
+import { pressDir, ico, coverText } from "./cards.js";
 import { isAdmin, profilesOn } from "./profiles.js";
 
 export const SITUATIONS = ["morning", "day", "evening", "night", "away", "leaving"];
@@ -155,7 +155,7 @@ export function coversCard(p) {
 }
 export function coversPopup(p, pop, ui) {
   const all = p.rooms.flatMap(r => r.ents.covers.map(c => ({ ...c, room: r }))).filter(c => c.state);
-  return ui.wrap(t("Alle rolluiken"), html`<div class="big">${t("{n} rolluiken", { n: all.length })}</div>`, "", html`<ul>${all.map(c => ui.li("mdi:window-shutter", name(p.hass, c), c.state.attributes.current_position != null ? `${c.state.attributes.current_position}%` : c.state.state, { sub: c.room.name, onclick: () => p.moreInfo(c.id) }))}</ul>`);
+  return ui.wrap(t("Alle rolluiken"), html`<div class="big">${t("{n} rolluiken", { n: all.length })}</div>`, "", html`<ul>${all.map(c => ui.li("mdi:window-shutter", name(p.hass, c), c.state.attributes.current_position != null ? `${c.state.attributes.current_position}%` : unavailable(c.state) ? t("Onbereikbaar") : coverText(c.state), { sub: c.room.name, onclick: () => p.moreInfo(c.id) }))}</ul>`);
 }
 /** home card "Lights": how many are on, all off; a tap opens the lights list */
 export function lightsAllCard(p) {

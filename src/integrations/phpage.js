@@ -17,7 +17,7 @@ const stop = ev => ev.stopPropagation();
 const cap1 = v => v ? v[0].toUpperCase() + v.slice(1) : v;
 const ok = d => d && !isNaN(d);
 const monthKey = d => ok(d) ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}` : "";
-const dayKey = d => ok(d) ? d.toISOString().slice(0, 10) : "";
+const dayKey = d => ok(d) ? `${monthKey(d)}-${String(d.getDate()).padStart(2, "0")}` : "";   // the local day, like the label
 
 /* the shape of each photo (width / height), learnt when its thumbnail loads, so the timeline rows keep it */
 const ASP = new Map(); let aspT = null;

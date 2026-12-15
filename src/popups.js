@@ -39,7 +39,7 @@ import { actionCardEditor, addPopup, hiddenPopup, canEdit, isBuiltin, TPL_ASK, g
 import { wasteList } from "./waste.js";
 import { binColor } from "./waste-art.js";
 import { wasteOutItems } from "./waste-card.js";
-import { homeCards, templateOf, pressDir, lightState, addedCard, climateCard, climateModeLabel } from "./cards.js";
+import { homeCards, templateOf, pressDir, lightState, addedCard, climateCard, climateModeLabel, coverText } from "./cards.js";
 import { GRAPH_HOURS, graphCard } from "./graph.js";
 import { topbarPopup } from "./topbar.js";
 import { iconInput } from "./iconpicker.js";
@@ -412,7 +412,7 @@ export function renderPopup(p, pop) {
     case "cover": {
       const s = hass.states[pop.e.id], pos = num(s.attributes.current_position);
       const call = (svc, data = {}) => p.call("cover", svc, { entity_id: pop.e.id, ...data });
-      return wrap(roomName, label(p, pop.e), { open: t("Open"), closed: t("Dicht"), opening: t("Gaat open"), closing: t("Gaat dicht") }[s.state] || s.state, html`
+      return wrap(roomName, label(p, pop.e), coverText(s), html`
         ${modes([{ label: t("Open"), go: () => call("open_cover") }, { label: t("Stop"), go: () => call("stop_cover") }, { label: t("Dicht"), go: () => call("close_cover") }, { label: t("Half"), go: () => call("set_cover_position", { position: 50 }) }])}
         ${pos != null ? range(t("Positie"), pos, v => call("set_cover_position", { position: v })) : nothing}
         <ul>${li("mdi:history", t("Laatst bewogen"), relTime(s.last_changed))}</ul>`);
