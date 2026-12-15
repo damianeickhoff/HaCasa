@@ -82,6 +82,11 @@ export function navigate(path) {
   history.pushState(null, "", path);
   window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
 }
+/** does this entity support a feature (a bit of supported_features)? */
+export const can = (s, bit) => !!((s?.attributes?.supported_features || 0) & bit);
+export const MEDIA = { pause: 1, off: 256, stop: 4096 }, COVER = { open: 1, close: 2, stop: 8 };
+/** silence a player with what it can do: pause, else stop, else off */
+export const quiet = (p, s) => p.call("media_player", can(s, MEDIA.pause) ? "media_pause" : can(s, MEDIA.stop) ? "media_stop" : can(s, MEDIA.off) ? "turn_off" : "media_pause", { entity_id: s.entity_id });
 // buttons, scenes and events are "unknown" until first used: only a real "unavailable" counts as offline for them
 const STATELESS = ["button", "input_button", "scene", "event", "notify"];
 export const isDown = e => STATELESS.includes(domain(e.id)) ? e.state?.state === "unavailable" : unavailable(e.state);
