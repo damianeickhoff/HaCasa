@@ -59,13 +59,31 @@ function effect(kind) {
      or with pc.nightBy "dark": in dark mode (Classic's colour mode, otherwise Home Assistant's dark mode)
    - "time": a different photo per time of day (pc.times: [{ from: "07:00", image }]); the latest start before now wins,
      and before the first start of the day the last one of the evening still holds
+   - "weather": a photo per weather (pc.skies: [{ wx: "rain", at: "night", image }], at: a part of the day or nothing for all of it);
+     where none fits, the page's own photo
    - "live": the lights-on photo and the effects above
    Pages saved before the modes existed, with a lights-on photo or effects, count as "live". */
 export const bgMode = pc => pc?.bgMode || (pc?.imageLit || pc?.fx?.length ? "live" : "one");
 const mins = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(s || ""); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
-/** the photo for this moment in "time" mode, or null (another mode, or no time set yet) */
+/* the weather a photo can be for, with Home Assistant's conditions that count as it (partly cloudy has the blue sky: clear) */
+const SKIES = { clear: /^(sunny|clear|partlycloudy)/, cloudy: /^(cloudy|windy)/, rain: /rain|pouring|lightning|hail|exceptional/, snow: /^snowy/, fog: /^fog/ };
+const skyOf = c => c === "snowy-rainy" ? "snow" : Object.keys(SKIES).find(k => SKIES[k].test(c || ""));
+/** morning and evening: the sun within a few degrees of the horizon. Without its height it is only day or night */
+const partOf = ({ sun, night }) => { const el = sun?.elevation; return !Number.isFinite(el) ? night ? "night" : "day" : el < -6 ? "night" : el < 8 ? sun.rising ? "morning" : "evening" : "day"; };
+/** the photo for this weather, or null: one for this part of the day goes before one for all of it. Without one for the morning
+ *  or evening that of the day or the night holds, and fog falls back to cloudy */
+function skyImage(pc, env) {
+  const part = partOf(env), parts = [part, ...(part === "morning" || part === "evening" ? [env.night ? "night" : "day"] : []), ""], wx = skyOf(env.weather);
+  for (const w of wx === "fog" ? ["fog", "cloudy"] : [wx]) for (const at of parts) { const x = (pc.skies || []).find(s => s.image && s.wx === w && (s.at || "") === at); if (x) return x.image; }
+  return null;
+}
+/** every photo a background shows in its kind, base: the page's own one */
+export const bgPhotos = (d, mode, base = d.image) => { const tl = (d.times || []).map(x => x.image).filter(Boolean);
+  return mode === "time" ? tl.length ? tl : [base] : mode === "daynight" ? [base, d.imageNight || base] : mode === "weather" ? [base, ...(d.skies || []).map(x => x.image).filter(Boolean)] : [base]; };
+/** the photo for this moment in "time", "daynight" or "weather" mode, or null (another mode, or nothing set for now) */
 export function timedImage(pc, d = new Date(), env = {}) {
   if (bgMode(pc) === "daynight") return (pc.nightBy === "dark" ? env.dark : env.night) && pc.imageNight || null;   // by day / in light mode: the page's own photo
+  if (bgMode(pc) === "weather") return skyImage(pc, env);
   if (bgMode(pc) !== "time") return null;
   const list = (pc.times || []).map(x => ({ image: x.image, m: mins(x.from) })).filter(x => x.image && x.m != null).sort((a, b) => a.m - b.m);
   if (!list.length) return null;
@@ -83,9 +101,12 @@ const timeSelect = (v, on) => html`<input type="time" class="ltime" aria-label=$
 export function bgEditor(p, { d, upd, pick, mode, modes, setMode = k => upd({ bgMode: k }), none, placeholder = "", clear = { image: undefined }, def, live, abs = false, tryAt }) {
   const times = d.times || [];
   const setTimes = list => upd({ times: list.length ? list : undefined }), patch = (i, k, v) => setTimes(times.map((x, j) => j === i ? { ...x, [k]: v || undefined } : x));
-  const names = { default: t("Standaard"), one: t("Eén foto"), land: t("Landschap"), daynight: t("Dag en nacht"), time: t("Per tijdstip"), live: t("Licht en effecten") };
+  const skies = d.skies || [], setSkies = list => upd({ skies: list.length ? list : undefined }), sky = (i, k, v) => setSkies(skies.map((x, j) => j === i ? { ...x, [k]: v || undefined } : x));
+  const WX = { clear: t("Helder"), cloudy: t("Bewolkt"), rain: t("Regen"), snow: t("Sneeuw"), fog: t("Mist") }, AT = { "": t("hele dag"), morning: t("Ochtend"), day: t("Overdag"), evening: t("Avond"), night: t("Nacht") };
+  const choose = (label, opts, v, on) => html`<select aria-label=${label} @change=${e => on(e.target.value)}>${Object.entries(opts).map(([k, l]) => html`<option value=${k} ?selected=${k === v}>${l}</option>`)}</select>`;
+  const names = { default: t("Standaard"), one: t("Eén foto"), land: t("Landschap"), daynight: t("Dag en nacht"), time: t("Per tijdstip"), weather: t("Met het weer"), live: t("Licht en effecten") };
   const sub = { default: t("volgt de standaardachtergrond uit Instellingen → Pagina's"), one: t("altijd dezelfde foto"), land: t("een levend landschap: de zon, de maan en het weer zijn die van bij jou thuis"), daynight: t("twee foto's: overdag en 's nachts, of licht en donker"),
-    time: t("een andere foto per moment van de dag"), live: t("de foto komt tot leven: een tweede foto met de lampen aan en effecten bij apparaten") }[mode];
+    time: t("een andere foto per moment van de dag"), weather: p.home?.weather ? t("een andere foto bij regen, sneeuw, mist …, ook apart voor overdag en 's nachts") : t("een andere foto per weer; kies eerst een weer-entiteit bij Startpagina"), live: t("de foto komt tot leven: een tweede foto met de lampen aan en effecten bij apparaten") }[mode];
   const ph = (k, hint = placeholder, rm = { [k]: undefined }) => photoField(p, d[k], () => upd(rm), hint, () => pick(d[k], id => ({ [k]: id })), none);
   const sun = p.hass?.states["sun.sun"];
   return html`
@@ -94,6 +115,7 @@ export function bgEditor(p, { d, upd, pick, mode, modes, setMode = k => upd({ bg
         return html`<button class=${mode === k ? "on" : ""} ?disabled=${off} title=${off ? t("niet bij een achtergrond van HaCasa: kies eerst een eigen foto") : ""} @click=${() => { if (k !== mode) setMode(k); }}>${names[k]}</button>`; })}</div></div>
       ${mode === "default" ? html`<div class="f"><span>${t("Nu te zien")}</span>${def}</div>` : nothing}
       ${mode === "one" || mode === "live" ? html`<div class="f"><span>${t("Foto")}${mode === "live" && abs ? html`<small>${t("licht en effecten werken niet op een achtergrond van HaCasa; kies een eigen foto van de kamer")}</small>` : nothing}</span>${ph("image", placeholder, mode === "one" ? clear : undefined)}</div>` : nothing}
+      ${mode === "weather" ? html`<div class="f"><span>${t("Foto")}<small>${t("als er hieronder geen foto bij het weer van nu past")}</small></span>${ph("image")}</div>` : nothing}
       ${mode === "land" ? landFields(p, landOf(d.image), x => upd({ image: landId({ ...landOf(d.image), ...x }) }), { where: tryAt }) : nothing}
       ${mode === "daynight" ? (() => { const dk = d.nightBy === "dark", dark = p.isDark;
         return html`<div class="f"><span>${t("Wisselen bij")}<small>${dk ? t("de donkere modus van Classic of van Home Assistant; nu: {now}", { now: dark ? t("donker") : t("licht") })
@@ -108,6 +130,12 @@ export function bgEditor(p, { d, upd, pick, mode, modes, setMode = k => upd({ bg
         ${photoField(p, x.image, v => patch(i, "image", v), "", () => pick(x.image, id => ({ times: times.map((y, j) => j === i ? { ...y, image: id } : y) })), t("Nog geen foto"))}
         </div>`)}
       <button class="addline" @click=${() => setTimes([...times, { from: ["07:00", "12:00", "18:00", "22:00"][times.length] || "" }])}>${t("+ tijdstip")}</button>
+    </div>` : nothing}
+    ${mode === "weather" ? html`<div class="form lfxed">
+      ${skies.map((x, i) => html`<div class="ltrow lwxrow">${choose(t("Weer"), WX, x.wx, v => sky(i, "wx", v))}${choose(t("Moment van de dag"), AT, x.at || "", v => sky(i, "at", v))}<button title=${t("Verwijderen")} aria-label=${t("Verwijderen")} @click=${() => setSkies(skies.filter((_, j) => j !== i))}><ha-icon icon="mdi:close"></ha-icon></button>
+        ${photoField(p, x.image, v => sky(i, "image", v), "", () => pick(x.image, id => ({ skies: skies.map((y, j) => j === i ? { ...y, image: id } : y) })), t("Nog geen foto"))}
+        </div>`)}
+      <button class="addline" @click=${() => setSkies([...skies, { wx: Object.keys(WX).find(k => !skies.some(x => x.wx === k)) || "clear" }])}>${t("+ weer")}</button>
     </div>` : nothing}`;
 }
 /** the photo's brightness in percent (100: as it is) and its blur in px. The words are from before the sliders */
@@ -238,6 +266,8 @@ export const liveStyles = `
   .popup .ltrow{display:grid;grid-template-columns:minmax(0,1fr) 36px;gap:8px;align-items:center}
   .popup .ltrow+.ltrow{padding-top:12px;border-top:1px solid var(--sep,rgba(127,127,127,.2))}
   .popup .ltrow .phf{grid-column:1 / -1}
+  .popup .ltrow.lwxrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px}
+  .popup .ltrow.lwxrow select{width:100%;min-width:0}
   .popup .ltrow .ltime{justify-self:start;width:auto;min-width:130px}
   .popup .ltrow>button ha-icon{--mdc-icon-size:18px}
   .popup .ltrow button{height:36px;border-radius:10px;border:1px solid var(--line);background:rgba(var(--hc-ink-rgb),.08);color:inherit;font:inherit;font-size:13px;cursor:pointer}

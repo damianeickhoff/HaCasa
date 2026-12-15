@@ -6,7 +6,7 @@
 // A picture set on the area in Home Assistant counts as that room's own. config.homeImage, the start page's photo from the
 // setup wizard, counts as the start page's own one unless it is just the standard path.
 import { slug } from "./util.js";
-import { bgMode, timedImage } from "./livephoto.js";
+import { bgMode, bgPhotos, timedImage } from "./livephoto.js";
 import { isLand, landId } from "./saver-land.js";
 
 export const ROOM_PHOTO = "/local/images/rooms/{slug}.jpg", HOME_PHOTO = "/local/images/rooms/home.jpg";
@@ -21,8 +21,8 @@ export function toKind(mem, cur, k) {
   if (cur.image) mem[isLand(cur.image) ? "land" : "photo"] = cur.image;
   return { bgMode: k === "land" ? "one" : k, image: k === "land" ? mem.land || landId() : isLand(cur.image) ? mem.photo : cur.image };
 }
-/** the pictures a background can show: one, day and night, or one per time of day */
-const imagesOf = pc => { const m = pageMode(pc), tl = (pc.times || []).map(x => x.image).filter(Boolean); return m === "time" && tl.length ? tl : m === "daynight" ? [pc.image, pc.imageNight || pc.image] : [pc.image]; };
+/** the pictures a background can show: one, day and night, or one per time of day or weather */
+const imagesOf = pc => bgPhotos(pc, pageMode(pc));
 /** which pages have a live landscape in config c: "all", "some" or "" (it brings its own weather, so "Weather on the page" does nothing there) */
 export function landPages(p, c) {
   const imgs = [null, ...(p.rooms || [])].flatMap(r => { const pc = pageBg(c, r ? r.id : "home"); return pageMode(pc) !== "default" ? imagesOf(pc) : r?.pic ? [r.pic] : imagesOf(defaultBg(c)); });
@@ -47,4 +47,4 @@ export function lookOf(p, key) {
   const d = lv(defaultBg(p.config), ""), { wash, washColor, washA } = pc.wash ? pc : d; return { dim: pc.dim ?? d.dim, bgBlur: pc.bgBlur ?? d.bgBlur, bgPos: pc.bgPos || d.bgPos, bgMove: pc.bgMove || d.bgMove, wash, washColor, washA };
 }
 /** everything about a page's background, to put aside or clear in one go */
-export const BG_KEYS = ["image", "bgMode", "imageNight", "nightBy", "times", "imageLit", "fx", "dim", "bgBlur", "bgPos", "bgMove", "wash", "washColor", "washA"];
+export const BG_KEYS = ["image", "bgMode", "imageNight", "nightBy", "times", "skies", "imageLit", "fx", "dim", "bgBlur", "bgPos", "bgMove", "wash", "washColor", "washA"];

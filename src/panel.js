@@ -687,7 +687,7 @@ class HacasaNova extends LitElement {
   get isNight() { const s = this.home?.sun?.state || this.hass?.states["sun.sun"]?.state; if (s) return s === "below_horizon"; const h = new Date().getHours(); return h < 7 || h >= 20; }
   /** dark mode for a "day and night" background that follows it: Classic's colour mode, otherwise Home Assistant's */
   get isDark() { return this.classList.contains("classic") ? this.classList.contains("cdark") : this.classList.contains("nlight") ? false : this.config?.themeMode === "dark" || this.config?.themeMode === "sun" || !!this.hass?.themes?.darkMode; }   // "sun" at night: nlight is off, so dark
-  get bgEnv() { return { night: this.isNight, dark: this.isDark }; }
+  get bgEnv() { return { night: this.isNight, dark: this.isDark, weather: this.home?.weather?.state, sun: this.hass?.states["sun.sun"]?.attributes }; }
   /** no cache-bust for an area picture from HA: a new upload gets a new image id, so its address never shows a stale photo
    *  and the (full size) original is not downloaded again every hour */
   bgVer(u) { return !u || u.includes("?") || u.startsWith("/api/image/serve/") || /^(blob|data):/.test(u) ? u : u + "?v=" + BUILD; }

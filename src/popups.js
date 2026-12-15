@@ -10,7 +10,7 @@ import { name, deviceName } from "./model.js";
 import { mlibHelp } from "./integrations/medialib.js";
 import { muSpeakers, muPlaylists } from "./integrations/musiclib.js";
 import { PAGES, SENSOR_PAGE_SETTINGS, SENSOR_PAGE_DOMAINS, sensorPageDefaultIds, libHidden } from "./pages.js";
-import { bgEditor, bgLookFields, bgMoveField, washFields, liveEditor } from "./livephoto.js";
+import { bgEditor, bgPhotos, bgLookFields, bgMoveField, washFields, liveEditor } from "./livephoto.js";
 import { BG_KEYS, pageBg, pageMode, toKind, defaultBg, defaultList } from "./pagebg.js";
 import { isAbstract } from "./abstract.js";
 import { isLand } from "./saver-land.js";
@@ -747,9 +747,9 @@ export function pagePanel(p, pop, side = false) {
           <button class="addline" @click=${() => upd({ lines: [...(d.lines || []), { icon: "mdi:text", text: "" }] })}>${t("+ eigen regel")}</button></div>
         ${pillEditor(p, pop, key, d, upd)}
         </div>`,
-    bg: () => { const mode = pageMode(d), def = p.pickBg(r?.pic ? [r.pic] : defaultList(p, r)), base = d.image || def.raw, tl = (d.times || []).filter(x => x.image);
+    bg: () => { const mode = pageMode(d), def = p.pickBg(r?.pic ? [r.pic] : defaultList(p, r)), base = d.image || def.raw;
       // a colour field from HaCasa has nothing to dim, blur or crop; a live landscape can be dimmed and blurred
-      const imgs = mode === "time" ? (tl.length ? tl.map(x => x.image) : [base]) : mode === "daynight" ? [base, d.imageNight || base] : [base];
+      const imgs = bgPhotos(d, mode, base);
       const own = imgs.every(x => isAbstract(x) && !isLand(x));   // only HaCasa's colour fields on this page
       // back to the default: what was picked is put aside, so choosing another kind brings it back (until the panel is closed)
       const aside = p._bgAside || (p._bgAside = {}), off = Object.fromEntries(BG_KEYS.map(k => [k, undefined]));
@@ -759,7 +759,7 @@ export function pagePanel(p, pop, side = false) {
       const follows = mode === "default" && !r?.pic ? defaultBg(p.config) : null, land = imgs.every(isLand), live = side ? key : undefined;
       const pick = (c, fn) => p.openPopup({ type: "photopick", cur: c, back: { ...pop, draft: d }, pick: id => p.openPopup({ ...pop, draft: { ...d, ...fn(id) } }) });
       return html`<div class="ptab">
-        ${bgEditor(p, { d, upd, pick, mode, modes: ["default", "one", "land", "daynight", "time", "live"], setMode, none: t("Nog geen foto"), placeholder: t("tot je er een kiest blijft de standaardachtergrond staan"), clear: { image: undefined, bgMode: undefined },
+        ${bgEditor(p, { d, upd, pick, mode, modes: ["default", "one", "land", "daynight", "time", "weather", "live"], setMode, none: t("Nog geen foto"), placeholder: t("tot je er een kiest blijft de standaardachtergrond staan"), clear: { image: undefined, bgMode: undefined },
           def: bgTile(p, def, r?.pic ? t("de foto van deze ruimte in Home Assistant") : t("standaardachtergrond")), live: () => liveEditor(p, pop, d, upd, p.bgUrl(r)), abs: isAbstract(base), tryAt: side ? "page:" + key : undefined })}
         <div class="form" style="margin-top:8px">
           ${imgs.some(isAbstract) ? bgMoveField(p, d, upd, follows?.bgMove, imgs.some(isLand)) : nothing}
@@ -806,11 +806,11 @@ export function pagePanel(p, pop, side = false) {
 export async function commitPage(p, key, d) {
   const isHome = key === "home";
   if (isHome) { const hm = { ...(p.userConfig?.home || {}), temperature: d.temperature, humidity: d.humidity, headerSensors: d.headerSensors }; if (hm.temperature !== p.userConfig?.home?.temperature || hm.humidity !== p.userConfig?.home?.humidity || JSON.stringify(hm.headerSensors) !== JSON.stringify(p.userConfig?.home?.headerSensors) || !!d.wxMobile !== !!p.config.home?.wxMobile) await p.saveGlobal({ home: { temperature: d.temperature, humidity: d.humidity, headerSensors: d.headerSensors, wxMobile: d.wxMobile || undefined } }); }
-  await p.savePage(key, { title: d.title, image: d.image, dim: d.dim, bgBlur: d.bgBlur, bgPos: d.bgPos, bgMove: d.bgMove, wash: d.wash, washColor: d.washColor, washA: d.washA, weather: d.weather, cardRows: d.cardRows, showDown: d.showDown, bgMode: d.bgMode, times: (d.times || []).filter(x => x.from && x.image).length ? d.times.filter(x => x.from && x.image) : undefined, imageNight: d.imageNight, nightBy: d.nightBy, imageLit: d.imageLit, fx: (d.fx || []).filter(f => f.entity && f.at).length ? d.fx.filter(f => f.entity && f.at) : undefined, temperature: isHome ? undefined : d.temperature, humidity: isHome ? undefined : d.humidity, headerSensors: isHome ? undefined : d.headerSensors, lines: (d.lines || []).filter(l => l.text).length ? d.lines.filter(l => l.text) : undefined, hidden: d.hidden.length ? d.hidden : undefined, order: d.order.length ? d.order : undefined, ticker: Object.values(d.ticker).some(v => v === false) ? Object.fromEntries(Object.entries(d.ticker).filter(([, v]) => v === false)) : undefined, tickerSkip: d.tickerSkip.length ? d.tickerSkip : undefined, tickerWhen: d.tickerWhen, add: d.add, keep: d.keep, pills: d.pills, dyn: d.dyn && Object.keys(d.dyn).length ? d.dyn : undefined, widgets: d.widgets }, true);
+  await p.savePage(key, { title: d.title, image: d.image, dim: d.dim, bgBlur: d.bgBlur, bgPos: d.bgPos, bgMove: d.bgMove, wash: d.wash, washColor: d.washColor, washA: d.washA, weather: d.weather, cardRows: d.cardRows, showDown: d.showDown, bgMode: d.bgMode, times: (d.times || []).filter(x => x.from && x.image).length ? d.times.filter(x => x.from && x.image) : undefined, skies: (d.skies || []).filter(x => x.image).length ? d.skies.filter(x => x.image) : undefined, imageNight: d.imageNight, nightBy: d.nightBy, imageLit: d.imageLit, fx: (d.fx || []).filter(f => f.entity && f.at).length ? d.fx.filter(f => f.entity && f.at) : undefined, temperature: isHome ? undefined : d.temperature, humidity: isHome ? undefined : d.humidity, headerSensors: isHome ? undefined : d.headerSensors, lines: (d.lines || []).filter(l => l.text).length ? d.lines.filter(l => l.text) : undefined, hidden: d.hidden.length ? d.hidden : undefined, order: d.order.length ? d.order : undefined, ticker: Object.values(d.ticker).some(v => v === false) ? Object.fromEntries(Object.entries(d.ticker).filter(([, v]) => v === false)) : undefined, tickerSkip: d.tickerSkip.length ? d.tickerSkip : undefined, tickerWhen: d.tickerWhen, add: d.add, keep: d.keep, pills: d.pills, dyn: d.dyn && Object.keys(d.dyn).length ? d.dyn : undefined, widgets: d.widgets }, true);
   // "for all pages": the background of this page onto the home page and every room (photos, look; not the lights-on
   // photo and effects, they belong to one photo)
   if (d.applyAll) {
-    const bg = { image: d.image, imageNight: d.imageNight, nightBy: d.nightBy, dim: d.dim, bgBlur: d.bgBlur, bgPos: d.bgPos, bgMove: d.bgMove, wash: d.wash, washColor: d.washColor, washA: d.washA, bgMode: d.bgMode === "live" ? undefined : d.bgMode, times: d.bgMode === "time" ? (d.times || []).filter(x => x.from && x.image) : undefined };
+    const bg = { image: d.image, imageNight: d.imageNight, nightBy: d.nightBy, dim: d.dim, bgBlur: d.bgBlur, bgPos: d.bgPos, bgMove: d.bgMove, wash: d.wash, washColor: d.washColor, washA: d.washA, bgMode: d.bgMode === "live" ? undefined : d.bgMode, times: d.bgMode === "time" ? (d.times || []).filter(x => x.from && x.image) : undefined, skies: d.bgMode === "weather" ? (d.skies || []).filter(x => x.image) : undefined };
     const pages = { ...(p.userConfig?.pages || {}) };
     for (const k of ["home", ...p.rooms.map(x => x.id)]) if (k !== key) { const n = { ...(pages[k] || {}), ...bg }; if (bg.bgMode !== "live" && n.bgMode === undefined) { delete n.imageLit; delete n.fx; } pages[k] = n; }
     await p.saveUser({ pages }); if (p.draft) p.draft = { ...p.draft, pages: p.config.pages };

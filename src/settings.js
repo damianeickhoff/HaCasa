@@ -15,7 +15,7 @@ import { domain, slug, roomSlug, SUFFIX, VERSION, labelClick } from "./util.js";
 import { topbarFields } from "./topbar.js";
 import { pagePanel } from "./popups.js";
 import { addOpen, addSide, addButton } from "./addpanel.js";
-import { bgEditor, bgLookFields, bgMoveField, washFields } from "./livephoto.js";
+import { bgEditor, bgPhotos, bgLookFields, bgMoveField, washFields } from "./livephoto.js";
 import { isAbstract } from "./abstract.js";
 import { isLand } from "./saver-land.js";
 import { planesReady, planesCfg, distText } from "./planes.js";
@@ -291,9 +291,9 @@ export function renderSettings(p) {
   const defBg = () => {
     const b = { ...(d.pageBg || {}), image: !d.roomImage || d.roomImage === ROOM_PHOTO ? undefined : d.roomImage }, mode = b.bgMode && b.bgMode !== "one" ? b.bgMode : isLand(b.image) ? "land" : "one";
     const upd = patch => { const { image, ...rest } = { ...b, ...patch }, keep = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)); setAll({ roomImage: image || ROOM_PHOTO, pageBg: Object.keys(keep).length ? keep : undefined }); };
-    const tl = (b.times || []).filter(x => x.image), imgs = mode === "time" && tl.length ? tl.map(x => x.image) : mode === "daynight" ? [b.image, b.imageNight || b.image] : [b.image];
+    const imgs = bgPhotos(b, mode);
     return html`<div class="popup pinline bgdef"><div class="ptab">
-      ${bgEditor(p, { d: b, upd, mode, modes: ["one", "land", "daynight", "time"], tryAt: "page:", setMode: k => { const n = toKind(p._bgKindDef || (p._bgKindDef = {}), b, k); upd({ ...n, bgMode: n.bgMode === "one" ? undefined : n.bgMode }); }, none: t("Foto per kamer"), placeholder: ROOM_PHOTO,
+      ${bgEditor(p, { d: b, upd, mode, modes: ["one", "land", "daynight", "time", "weather"], tryAt: "page:", setMode: k => { const n = toKind(p._bgKindDef || (p._bgKindDef = {}), b, k); upd({ ...n, bgMode: n.bgMode === "one" ? undefined : n.bgMode }); }, none: t("Foto per kamer"), placeholder: ROOM_PHOTO,
         pick: (cur, fn) => p.openPopup({ type: "photopick", cur, pick: id => { upd(fn(id)); p.popup = null; } }) })}
       ${imgs.some(isAbstract) ? html`<div class="form">${bgMoveField(p, b, upd, undefined, imgs.some(isLand))}</div>` : nothing}
       ${imgs.every(x => isAbstract(x) && !isLand(x)) ? nothing : html`<div class="form">${bgLookFields(p, b, upd, { crop: !imgs.every(isAbstract), live: "" })}</div>`}

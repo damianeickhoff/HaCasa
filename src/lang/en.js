@@ -865,6 +865,12 @@ export default {
   "Achtergrond": "Background",
   "pad of URL, bv. /local/images/rooms/avond.jpg": "path or URL, e.g. /local/images/rooms/evening.jpg",
   "+ tijdstip": "+ time",
+  "Met het weer": "With the weather",
+  "+ weer": "+ weather",
+  "een andere foto bij regen, sneeuw, mist …, ook apart voor overdag en 's nachts": "a different photo for rain, snow, fog …, by day and by night too if you like",
+  "een andere foto per weer; kies eerst een weer-entiteit bij Startpagina": "a different photo for each weather; choose a weather entity under Home page first",
+  "als er hieronder geen foto bij het weer van nu past": "when no photo below fits the weather right now",
+  "Moment van de dag": "Part of the day",
   // from coasting24's fork: unreachable devices, waste calendars, covers, groups, weather info, situations
   "Stoppen": "Stop",
   "Alles dicht?": "All shut?",
