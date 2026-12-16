@@ -97,6 +97,9 @@ export const classicStyles = `
   @media (min-width:901px){ :host(.reflect) .strip .card{-webkit-box-reflect:below 4px linear-gradient(transparent calc(100% - var(--rf,34px)),rgba(0,0,0,.03) calc(100% - var(--rf,34px) * .75),rgba(0,0,0,.1) calc(100% - var(--rf,34px) * .48),rgba(0,0,0,.22) calc(100% - var(--rf,34px) * .2),rgba(0,0,0,.36))}   /* strongest where the card stands and gone before the row ends, along a curve: no edge to see */
     :host(.reflect) .strip .cardrow:not(:last-child) .card{-webkit-box-reflect:initial}   /* two rows: only the bottom one stands on the table; the top row mirrored behind the cards under it */
   }
+  /* Safari doesn't fade the glass (the blur behind a card) along with the card when the card has a reflection: of a card that
+     left the row a blurred piece stayed beside the first one. So there a card loses its reflection as soon as it leaves */
+  @supports (font:-apple-system-body) and (-webkit-box-reflect:below 1px){ :host(.reflect) .strip .card.fmout{-webkit-box-reflect:initial} }
   @media (min-width:901px) and (min-height:860px){ :host(.reflect) .strip{bottom:calc(85px - 42px - 28px - 64px);padding-bottom:140px} :host(.reflect){--rf:60px} }   /* a longer reflection on a tall screen: the row reaches further down, the cards stay where they are */
 
   /* Classic: no dark shadow at the ends of the card row; the cards themselves fade out to see-through there. The row runs from one

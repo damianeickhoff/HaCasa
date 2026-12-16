@@ -768,7 +768,7 @@ class HacasaNova extends LitElement {
   _fadeCards(st) {
     const on = !this.preview && !this.config.perfMode && vpW() > 900 && !["classic", "in-card"].some(c => this.classList.contains(c));
     if (on !== this.classList.contains("cardfade")) { this.classList.toggle("cardfade", on); st.__geo = null; }
-    if (!on) { for (const c of st.querySelectorAll(".card.fm")) { c.classList.remove("fm"); c.__fm = ""; } return; }
+    if (!on) { for (const c of st.querySelectorAll(".card.fm")) { c.classList.remove("fm", "fmout"); c.__fm = ""; } return; }
     // measured once per render, not while scrolling: a scroll frame only writes
     const g = st.__geo ||= (l0 => ({ W: st.clientWidth, max: st.scrollWidth - st.clientWidth, P: parseFloat(getComputedStyle(st).paddingLeft) || 0,
       cards: [...st.querySelectorAll(".card")].filter(c => !c.parentElement.closest(".card")).map(c => { const r = c.getBoundingClientRect(); return { c, l: r.left - l0, w: r.width, z: parseFloat(getComputedStyle(c).zoom) || 1 }; }) }))(st.getBoundingClientRect().left - st.scrollLeft);
@@ -787,7 +787,7 @@ class HacasaNova extends LitElement {
         m = `linear-gradient(to right,${xs.map(v => `rgba(0,0,0,${at(v).toFixed(3)}) ${((v - a) / z + O).toFixed(1)}px`).join(",")})`;
       }
       if (g.done && m === (c.__fm || "")) continue;   // unchanged: no repaint; after a render every mask is written once more (it may have reset the card's class or style)
-      c.__fm = m; c.classList.toggle("fm", !!m); if (m) c.style.setProperty("--fm", m);
+      c.__fm = m; c.classList.toggle("fm", !!m); c.classList.toggle("fmout", !!m && left && a < P - .5); if (m) c.style.setProperty("--fm", m);
     }
     g.done = true;
     // the left fade eases in and out over .25s, as the shadow did
