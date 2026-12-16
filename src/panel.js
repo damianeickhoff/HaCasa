@@ -813,11 +813,14 @@ class HacasaNova extends LitElement {
     // two rows always run exactly from the title to the end of the weather block: the largest card that still fits the
     // screen height (and 1.5) decides how many go in a row (5 on a 1080p screen), then the card grows a little to fill it;
     // one column fewer when that would make it smaller than MIN
-    const fill = c => (inner - (c - 1) * gap) / c / 320, cap = Math.min(1.5, (vpH() - 480) / (406 + gap));
-    let cols = Math.max(1, Math.ceil((inner + gap) / (320 * cap + gap) - 1e-6));
-    if (cols > 1 && fill(cols) < MIN) cols--;
+    // how many cards go in a row, and whether one row is enough, is counted with the normal gap: a theme with more room
+    // between the cards only makes them a little smaller (with its own gap one card fewer could fit, and all got much bigger)
+    const G = 6, fill = (c, g = gap) => (inner - (c - 1) * g) / c / 320, cap = Math.min(1.5, (vpH() - 480) / (406 + G));
+    let cols = Math.max(1, Math.ceil((inner + G) / (320 * cap + G) - 1e-6));
+    if (cols > 1 && fill(cols, G) < MIN) cols--;
     const u2 = fill(cols);
-    return { room, gap, u1: cl(Math.min(fill(5), .12 * vpH() / 100)) * ts, u2, cols: room === inner ? cols : this.cardsFit(room, u2, gap) };
+    const one = cl(Math.min(fill(5, G), .12 * vpH() / 100)) * ts, fits = this.cardsFit(room, one, G), u1 = Math.min(one, (room - (fits - 1) * gap) / fits / 320);
+    return { room, gap, fits, u1, u2, cols: room === inner ? cols : this.cardsFit(room, u2, gap) };
   }
   /** cards that fit side by side in the width between the margins at scale u */
   cardsFit(room, u, gap = 6) { return Math.max(1, Math.floor((room + gap) / (320 * u + gap) + 1e-6)); }
@@ -825,7 +828,7 @@ class HacasaNova extends LitElement {
   stripRows(list, key) {
     const sc = this.cardScale(), n = list.length, own = key ? this.pageCfg(key)?.cardRows : null;   // a page can pick its own number of rows
     // two rows only when the option is on, the screen is tall enough (same test as the CSS) and the cards don't fit in one row
-    const two = !!sc && (own ? own === "2" : this.config.cardRows === 2) && vpH() >= 850 && n > this.cardsFit(sc.room, sc.u1, sc.gap);
+    const two = !!sc && (own ? own === "2" : this.config.cardRows === 2) && vpH() >= 850 && n > sc.fits;
     this.classList.toggle("rows2", two);
     if (sc) { const u = two ? sc.u2 : sc.u1; this.style.setProperty("--u", u + "px"); this.style.setProperty("--cz", u); }
     if (!two) return list;
