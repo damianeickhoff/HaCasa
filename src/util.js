@@ -102,3 +102,21 @@ export const isPhone = () => innerWidth < 600 || (innerWidth <= 900 && Math.min(
 export const vpSmall = () => VP ? Math.min(VP.w, VP.h) < 600 : isPhone();
 /** the phone layout (max-width:900px) */
 export const vpPhone = () => VP ? VP.w <= 900 : matchMedia("(max-width:900px)").matches;
+
+/* Safari (seen up to 26.3) gives the place and size of a zoomed element in the element's own zoomed px, other browsers in px of the
+   page. The cards on a tablet or computer are zoomed (--cz), so there everything measured on a card came out too small and
+   too far to the top left. Measured once, so a Safari that follows the standard needs no change here */
+let ownPx;
+const zoomedRects = () => {
+  if (ownPx == null && document.body) {
+    const e = document.createElement("div"), k = e.cloneNode(); e.style.cssText = "position:fixed;left:0;top:0;width:10px;height:0;visibility:hidden;pointer-events:none"; k.style.cssText = "zoom:2;width:10px;height:0"; e.append(k); document.body.append(e);
+    ownPx = k.getBoundingClientRect().width < e.getBoundingClientRect().width * 1.5; e.remove();
+  }
+  return !!ownPx;
+};
+/** getBoundingClientRect() in px of the page, also for a zoomed card and what is in it */
+export function rectOf(el) {
+  const r = el.getBoundingClientRect(); if (!zoomedRects()) return r;
+  let z = 1; for (let e = el; e; e = e.parentElement) z *= parseFloat(getComputedStyle(e).zoom) || 1;
+  return z === 1 ? r : new DOMRect(r.x * z, r.y * z, r.width * z, r.height * z);
+}

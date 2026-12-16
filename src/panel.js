@@ -55,7 +55,7 @@ import { graphCard } from "./graph.js";
 import { fetchNumeric, thin, batteryEta, modeList, toggleMode } from "./extras3.js";
 import { airCard, enCfg, oneEnergy } from "./cards2.js";
 import { deviceName } from "./model.js";
-import { setViewport, vpW, vpH, vpPhone, vpSmall, isPhone } from "./util.js";
+import { setViewport, vpW, vpH, vpPhone, vpSmall, isPhone, rectOf } from "./util.js";
 import { VERSION, BASE, TAG, icon, slug, isOn, unavailable, isDown, comfort, humidityText, greeting, clock, relTime, navigate, num, sinceText } from "./util.js";
 import { ghost, tw, afterRender, setMotion } from "./motion.js";
 import { imageSrc } from "./photopick.js";
@@ -383,7 +383,7 @@ class HacasaNova extends LitElement {
 
   updated() {
     if (this._viewSwitch && this.libPage()) { const st = this.renderRoot.querySelector(".strip"), c = st?.querySelector(".mlsel");   // a library page: the strip starts at the picked title, not where the last view was
-      if (st) { st.scrollLeft = 0; if (c) st.scrollLeft = Math.max(0, c.getBoundingClientRect().left - st.getBoundingClientRect().left - parseFloat(getComputedStyle(st).paddingLeft || 0)); } }
+      if (st) { st.scrollLeft = 0; if (c) st.scrollLeft = Math.max(0, rectOf(c).left - st.getBoundingClientRect().left - parseFloat(getComputedStyle(st).paddingLeft || 0)); } }
     if (this._viewSwitch) { this._viewSwitch = false; requestAnimationFrame(() => { this.style.transform = "translateZ(0)"; requestAnimationFrame(() => { this.style.transform = ""; }); }); }
     if (this.settings && studioOn(this)) syncPreview(this); else if (this._pv) dropPreview(this);
     afterRender(this);
@@ -771,7 +771,7 @@ class HacasaNova extends LitElement {
     if (!on) { for (const c of st.querySelectorAll(".card.fm")) { c.classList.remove("fm"); c.__fm = ""; } return; }
     // measured once per render, not while scrolling: a scroll frame only writes
     const g = st.__geo ||= (l0 => ({ W: st.clientWidth, max: st.scrollWidth - st.clientWidth, P: parseFloat(getComputedStyle(st).paddingLeft) || 0,
-      cards: [...st.querySelectorAll(".card")].filter(c => !c.parentElement.closest(".card")).map(c => { const r = c.getBoundingClientRect(); return { c, l: r.left - l0, w: r.width, z: parseFloat(getComputedStyle(c).zoom) || 1 }; }) }))(st.getBoundingClientRect().left - st.scrollLeft);
+      cards: [...st.querySelectorAll(".card")].filter(c => !c.parentElement.closest(".card")).map(c => { const r = rectOf(c); return { c, l: r.left - l0, w: r.width, z: parseFloat(getComputedStyle(c).zoom) || 1 }; }) }))(st.getBoundingClientRect().left - st.scrollLeft);
     // 64px wide and as strong as the shadows were (.38). P is the title line: from there a card leaving on the left also fades as
     // a whole, in step with how much of it has left, so it is gone when its right edge reaches the line
     const F = 64, O = 64, S = .38, { P, W } = g, x = st.scrollLeft, kl = st.__fk ??= x > 4 ? 1 : 0, kr = Math.min(1, Math.max(0, (g.max - x) / F));
@@ -904,7 +904,7 @@ class HacasaNova extends LitElement {
   _glide(st, x, snap) {
     const max = st.scrollWidth - st.clientWidth, pad = parseFloat(getComputedStyle(st).paddingLeft) || 0;
     if (snap) {
-      const starts = [...new Set([...(st.querySelector(".cardrow") ? [...st.querySelectorAll(".cardrow>*")] : [...st.children].filter(c => !c.classList.contains("festrow"))).map(c => c.getBoundingClientRect().left - st.getBoundingClientRect().left + st.scrollLeft - pad).filter(v => v > -2 && v < max).map(v => Math.max(0, v)), max])], from = st.scrollLeft, dir = this._wheelDir || 0; this._wheelDir = 0;
+      const starts = [...new Set([...(st.querySelector(".cardrow") ? [...st.querySelectorAll(".cardrow>*")] : [...st.children].filter(c => !c.classList.contains("festrow"))).map(c => rectOf(c).left - st.getBoundingClientRect().left + st.scrollLeft - pad).filter(v => v > -2 && v < max).map(v => Math.max(0, v)), max])], from = st.scrollLeft, dir = this._wheelDir || 0; this._wheelDir = 0;
       const ahead = dir > 0 ? starts.filter(v => v > from + 2) : dir < 0 ? starts.filter(v => v < from - 2).reverse() : [];
       if (ahead.length && Math.abs(x - from) < Math.abs(ahead[0] - from)) x = ahead[0];   // a small nudge still moves one card in that direction
       else if (starts.length) x = starts.reduce((a, b) => Math.abs(b - x) < Math.abs(a - x) ? b : a);
