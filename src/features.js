@@ -33,9 +33,10 @@ export function watchTriggers(p) {
   if (!cfg?.triggers?.length || !cfg.camera) { p._trigPrev = null; return; }
   const prev = p._trigPrev, cur = {}; let fired = null;
   for (const id of cfg.triggers) {
-    const s = p.hass.states[id]; if (!s) continue;
+    const s = p.hass.states[id];
+    if (!s || s.state === "unavailable") { if (prev?.[id] !== undefined) cur[id] = prev[id]; continue; }   // offline: not a ring, and neither is coming back
     cur[id] = domain(id) === "event" ? s.state : isOn(s);           // event entities: the state is the time of the last event
-    if (prev && prev[id] !== undefined && cur[id] !== prev[id] && (domain(id) === "event" || cur[id] === true)) fired = s;
+    if (prev && prev[id] !== undefined && cur[id] !== prev[id] && (domain(id) === "event" ? s.state !== "unknown" : cur[id])) fired = s;
   }
   p._trigPrev = cur;
   if (!fired) return;
