@@ -896,6 +896,12 @@ class HacasaNova extends LitElement {
     const move = ev => { if (!this._down) return; const dx = ev.clientX - this._down.x; this._drag = Math.max(this._drag, Math.abs(dx)); this._down.st.scrollLeft = this._down.s - dx; };
     const up = () => { const st = this._down?.st; this._down = null; removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); removeEventListener("blur", up); setTimeout(() => this._drag = 0, 50); if (st) this._glide(st, st.scrollLeft, true); };
     addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up); addEventListener("blur", up); }
+  /** a tap on the empty room around the cards, on touch screens, where the strip catches it: pass it on to what lies below */
+  _stripTap(e) {
+    const st = e.currentTarget; if (e.target !== st) return;
+    st.style.pointerEvents = "none"; const under = this.renderRoot.elementFromPoint(e.clientX, e.clientY); st.style.pointerEvents = "";
+    if (under && !st.contains(under)) under.click?.();
+  }
   /** wheel scrolls the row sideways with an eased glide instead of jumping per notch */
   _stripWheel(e) {
     if (innerWidth <= 900 || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
@@ -1106,7 +1112,7 @@ class HacasaNova extends LitElement {
     if (m.body) return m.body;   // a page that draws itself (the Mediatheek: libpage.js)
     if (m.carousel) return html`${m.title}${m.carousel}`;   // the music page's own row (an album's tracks, the queue)
     return html`${m.title}
-      <div class="strip" @pointerdown=${this._stripDown} @wheel=${this._stripWheel} @scroll=${this._stripScroll}>${this.stripRows(m.cards)}${festRow(this)}</div>${this.stripFades()}`;
+      <div class="strip" @pointerdown=${this._stripDown} @click=${this._stripTap} @wheel=${this._stripWheel} @scroll=${this._stripScroll}>${this.stripRows(m.cards)}${festRow(this)}</div>${this.stripFades()}`;
   }
   renderLinks(room, isPage) {
     if (this.searchOpen && !this.drawer && !vpPhone()) return html`<div class="links pill srch">${searchBar(this)}</div>`;
@@ -1226,7 +1232,7 @@ class HacasaNova extends LitElement {
     return html`
       ${this.renderTitle(h.temp, t(this.pageCfg("home").title || this.config.home?.greeting || "") || festWish(this) || greeting(), "", vpSmall() ? [] : this.tickerOn("home", items), html`${this.renderPills(h)}${quickRow(this)}`, "home", widgetSpot(this, "home"), h.hum, h.headerSensors)}
       ${editing ? editTools(this, "home") : nothing}
-      <div class="strip" @pointerdown=${this._stripDown} @click=${e => this._stripClick(e, "home")} @wheel=${this._stripWheel} @scroll=${this._stripScroll}>${this.stripRows(cards, "home")}${festRow(this)}</div>${this.stripFades()}
+      <div class="strip" @pointerdown=${this._stripDown} @click=${e => { this._stripTap(e); this._stripClick(e, "home"); }} @wheel=${this._stripWheel} @scroll=${this._stripScroll}>${this.stripRows(cards, "home")}${festRow(this)}</div>${this.stripFades()}
       ${!cards.length ? html`<div class="empty">${t("Geen kaarten: wijs entiteiten toe aan ruimtes in Home Assistant.")}</div>` : nothing}
       ${editing ? editBar(this, "home") : nothing}
       <div class=${classMap({ banner: true, go: vpPhone(), nobnav: this.config.phoneNav === "top", show: h.motion.length > 0 && !editing && !this.searchOpen })} role=${vpPhone() ? "button" : nothing} @click=${() => { if (vpPhone() && h.motion.length) this.go([...h.motion].sort((a, b) => new Date(b.motion?.last_changed || 0) - new Date(a.motion?.last_changed || 0))[0]); }}><img class="ico" src=${icon("motion")} alt=""><span>${t("Beweging in {rooms}", { rooms: h.motion.map(r => inText(r.name)).join(", ") })}</span></div>`;
@@ -1343,7 +1349,7 @@ class HacasaNova extends LitElement {
     return html`
       ${this.renderTitle(r.temp, r.name, "", this.tickerOn(r.id, items), this.renderPills(null, r.id), r.id, widgetSpot(this, r.id, r), r.hum, r.headerSensors)}
       ${editing ? editTools(this, r.id) : nothing}
-      <div class="strip" @pointerdown=${this._stripDown} @click=${e => this._stripClick(e, r.id)} @wheel=${this._stripWheel} @scroll=${this._stripScroll}>${this.stripRows(cards, r.id)}${festRow(this)}</div>${this.stripFades()}
+      <div class="strip" @pointerdown=${this._stripDown} @click=${e => { this._stripTap(e); this._stripClick(e, r.id); }} @wheel=${this._stripWheel} @scroll=${this._stripScroll}>${this.stripRows(cards, r.id)}${festRow(this)}</div>${this.stripFades()}
       ${!cards.length ? html`<div class="empty">${t("Geen apparaten in deze ruimte.")}${down ? " " + (down === 1 ? t("1 is onbereikbaar.") : t("{n} zijn onbereikbaar.", { n: down })) : nothing}</div>` : nothing}
       ${editing ? editBar(this, r.id) : nothing}
       <div class=${classMap({ banner: true, nobnav: this.config.phoneNav === "top", show: r.motionOn && !editing && !this.searchOpen })}><img class="ico" src=${icon("motion")} alt=""><span>${t("Beweging in de {room}", { room: inText(r.name) })}</span></div>`;

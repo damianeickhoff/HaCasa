@@ -268,6 +268,9 @@ const nova = css`
      where they were; the strip lets clicks through, only the cards catch them */
   .strip{position:absolute;left:var(--pad);right:0;bottom:calc(85px - 42px - 64px);display:flex;gap:var(--card-gap);overflow-x:auto;scroll-snap-type:none;scrollbar-width:none;padding:26px 0 112px;pointer-events:none}
   .strip>*{pointer-events:auto}
+  /* touch screens: Safari on the iPad doesn't scroll a row that has pointer-events:none, not even with the finger on a card. There
+     the strip takes the touches itself, and a tap on its empty room goes to what lies below it (_stripTap in panel.js) */
+  @media (any-pointer:coarse){ .strip{pointer-events:auto} }
   @media (pointer:coarse){ .strip{scroll-snap-type:x proximity} }
   .strip::-webkit-scrollbar{display:none}
   /* some browsers on macOS draw the scrollbar all the same: the strip reaches 64px further down than the shadows need, past the
