@@ -1130,6 +1130,7 @@ export default {
   "uit je media, een achtergrond van HaCasa, of een pad of URL": "from your media, a background from HaCasa, or a path or URL",
   "een andere foto per moment van de dag": "a different photo for each part of the day",
   "een zachte, wazige spiegeling van de kaarten eronder, zoals op een tafelblad; op een groot scherm": "a soft, blurred reflection of the cards below them, like on a tabletop; on a large screen",
+  "niet in Safari en op de iPad: die tekenen kaarten met een spiegeling niet goed": "not in Safari and on the iPad: cards with a reflection are not drawn properly there",
   "Weerstijl": "Weather style",
   "realistisch": "realistic",
   "eenvoudig": "simple",
