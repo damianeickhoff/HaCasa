@@ -37,8 +37,9 @@ export function relTime(iso) {
   if (diff < 60000) return t("nu");
   if (diff < 3600000) return t("{n} min geleden", { n: Math.round(diff / 60000) });
   if (d.toDateString() === now.toDateString()) return hm;
-  if (diff < 2 * DAY) return t("gisteren {t}", { t: hm });
-  if (diff < 7 * DAY) return t("{n} dagen geleden", { n: Math.round(diff / DAY) });
+  const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / DAY);   // calendar days: 40 hours ago can be the day before yesterday
+  if (days === 1) return t("gisteren {t}", { t: hm });
+  if (days < 7) return t("{n} dagen geleden", { n: days });
   return d.toLocaleDateString(locale(), { day: "numeric", month: "short" });
 }
 /** a time in the future: "now" / "in 12 min" / "14:30" (later today) / "tomorrow 06:00" / "Sat 06:00". relTime() is for the past */

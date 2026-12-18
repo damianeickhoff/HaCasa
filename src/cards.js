@@ -326,10 +326,12 @@ export function mediaCard(p, e) {
   </div>`;
 }
 
+/** the state of a cover in words */
+export const coverText = s => ({ open: t("Open"), closed: t("Dicht"), opening: t("Gaat open"), closing: t("Gaat dicht") })[s?.state] || s?.state;
 export function coverCard(p, e) {
   const s = e.state, un = unavailable(s), pos = num(s?.attributes?.current_position), cfg = cardCfg(p, e.id);
   const on = s?.state === "open" || s?.state === "opening";
-  const st = { open: t("Open"), closed: t("Dicht"), opening: t("Gaat open"), closing: t("Gaat dicht") }[s?.state] || s?.state;
+  const st = coverText(s);
   const act = (svc) => ev => { ev.stopPropagation(); p.call("cover", svc, { entity_id: e.id }); };
   const feat = s?.attributes?.supported_features || 0, hasPos = pos != null && (feat & 4);
   // up / stop / down along the bottom (stop matters for shutters that don't report their position reliably) and, for a
