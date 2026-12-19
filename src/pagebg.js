@@ -5,7 +5,8 @@
 // background from HaCasa. The rest of it (kind, night photo, times, brightness, blur, crop) is in config.pageBg.
 // A picture set on the area in Home Assistant counts as that room's own. config.homeImage, the start page's photo from the
 // setup wizard, counts as the start page's own one unless it is just the standard path.
-import { slug } from "./util.js";
+import { slug, atHome } from "./util.js";
+import { carTrackerState } from "./car-background.js";
 import { bgMode, timedImage } from "./livephoto.js";
 import { isLand, landId } from "./saver-land.js";
 import { isAbstract } from "./abstract.js";
@@ -23,7 +24,7 @@ export function toKind(mem, cur, k) {
   return { bgMode: k === "land" ? "one" : k, image: k === "land" ? mem.land || landId() : isLand(cur.image) ? mem.photo : cur.image };
 }
 /** the pictures a background can show: one, day and night, or one per time of day */
-const imagesOf = pc => { const m = pageMode(pc), tl = (pc.times || []).map(x => x.image).filter(Boolean); return m === "time" && tl.length ? tl : m === "daynight" ? [pc.image, pc.imageNight || pc.image] : [pc.image]; };
+const imagesOf = pc => { const m = pageMode(pc), tl = (pc.times || []).map(x => x.image).filter(Boolean); return m === "time" && tl.length ? tl : m === "daynight" ? [pc.image, pc.imageNight || pc.image] : m === "car" ? [pc.image, pc.imageCar || pc.image] : [pc.image]; };
 /** which pages have a live landscape in config c: "all", "some" or "" (it brings its own weather, so "Weather on the page" does nothing there) */
 export function landPages(p, c) {
   const imgs = [null, ...(p.rooms || [])].flatMap(r => { const pc = pageBg(c, r ? r.id : "home"); return pageMode(pc) !== "default" ? imagesOf(pc) : r?.pic ? [r.pic] : imagesOf(defaultBg(c)); });
@@ -39,7 +40,13 @@ const expand = (v, room) => !v ? [] : !v.includes("{slug}") ? [v]
 export function defaultList(p, room) { const d = defaultBg(p.config); return [...expand(timedImage(d, undefined, p.bgEnv), room), ...expand(d.image, room), ...(!room && d.image?.includes("{slug}") ? [HOME_PHOTO] : [])]; }
 /** the page's own background right now, or undefined when it follows the default */
 export function ownNow(p, room) { const pc = pageBg(p.config, room ? room.id : "home"); return timedImage(pc, undefined, p.bgEnv) || pc.image || room?.pic || undefined; }
-export function bgList(p, room) { const own = ownNow(p, room); return own ? [own] : defaultList(p, room); }
+export function bgList(p, room) {
+  const own = ownNow(p, room), base = own ? [own] : defaultList(p, room);
+  const pc = room && pageBg(p.config, room.id);
+  // Performance mode blurs the actual background into a bitmap; use the car photo as that background.
+  if (p.config.perfMode && pc && bgMode(pc) === "car" && pc.imageCar && atHome(carTrackerState(p.hass, room, pc.carTracker))) return [pc.imageCar, ...base];
+  return base;
+}
 /** brightness, blur, crop, overlay and whether a background from HaCasa moves: the page's, and where it leaves one alone the
  *  default's ("normal" on the page = not that). Brightness, blur and overlay come from the default on every page, also one
  *  with a photo of its own (an area picture too); crop and movement only where the page shows the default's picture, they
@@ -52,4 +59,4 @@ export function lookOf(p, key) {
   return { dim: pc.dim ?? (field ? undefined : d.dim), bgBlur: pc.bgBlur ?? (field ? undefined : d.bgBlur), bgPos: own ? pc.bgPos : pc.bgPos || d.bgPos, bgMove: own ? pc.bgMove : pc.bgMove || d.bgMove, wash, washColor, washA };
 }
 /** everything about a page's background, to put aside or clear in one go */
-export const BG_KEYS = ["image", "bgMode", "imageNight", "nightBy", "times", "imageLit", "fx", "dim", "bgBlur", "bgPos", "bgMove", "wash", "washColor", "washA"];
+export const BG_KEYS = ["image", "bgMode", "imageNight", "nightBy", "times", "imageLit", "imageCar", "carTracker", "fx", "dim", "bgBlur", "bgPos", "bgMove", "wash", "washColor", "washA"];

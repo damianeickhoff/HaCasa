@@ -1,4 +1,5 @@
 // Popup renderers. `pop` is the panel's open popup descriptor {type, ...}; `p` the panel.
+import { roomCarTrackers } from "./car-background.js";
 import { setupPopup } from "./setup.js";
 import { airflowControls } from "./climate-airflow.js";
 import { t, locale, timeOpts } from "./i18n.js";
@@ -752,29 +753,36 @@ export function pagePanel(p, pop, side = false) {
           <button class="addline" @click=${() => upd({ lines: [...(d.lines || []), { icon: "mdi:text", text: "" }] })}>${t("+ eigen regel")}</button></div>
         ${pillEditor(p, pop, key, d, upd)}
         </div>`,
-    bg: () => { const mode = pageMode(d), def = p.pickBg(r?.pic ? [r.pic] : defaultList(p, r)), base = d.image || def.raw, tl = (d.times || []).filter(x => x.image);
+    bg: () => { const carTrackers = roomCarTrackers(hass, r), mode = pageMode(d), def = p.pickBg(r?.pic ? [r.pic] : defaultList(p, r)), base = d.image || def.raw, tl = (d.times || []).filter(x => x.image);
       // a colour field from HaCasa has nothing to dim, blur or crop; a live landscape can be dimmed and blurred
-      const imgs = mode === "time" ? (tl.length ? tl.map(x => x.image) : [base]) : mode === "daynight" ? [base, d.imageNight || base] : [base];
+      const imgs = mode === "time" ? (tl.length ? tl.map(x => x.image) : [base]) : mode === "daynight" ? [base, d.imageNight || base] : mode === "car" ? [base, d.imageCar || base] : [base];
       const own = imgs.every(x => isAbstract(x) && !isLand(x));   // only HaCasa's colour fields on this page
       // back to the default: what was picked is put aside, so choosing another kind brings it back (until the panel is closed)
       const aside = p._bgAside || (p._bgAside = {}), off = Object.fromEntries(BG_KEYS.map(k => [k, undefined]));
       const toDefault = () => { aside[key] = Object.fromEntries(BG_KEYS.map(k => [k, d[k]])); return { ...off, applyAll: undefined }; };
       const mem = p._bgKind || (p._bgKind = {}), from = mode === "default" ? aside[key] || {} : {};   // and a landscape and a photo each come back with their own kind
-      const setMode = k => upd(k === "default" ? toDefault() : { ...from, ...toKind(mem[key] || (mem[key] = {}), mode === "default" ? from : d, k) });
+      const setMode = k => {
+        const patch = k === "default" ? toDefault() : { ...from, ...toKind(mem[key] || (mem[key] = {}), mode === "default" ? from : d, k) };
+        if (k === "car") {
+          patch.applyAll = undefined;
+          patch.carTracker = patch.carTracker || d.carTracker || (carTrackers.length === 1 ? carTrackers[0] : undefined);
+        }
+        upd(patch);
+      };
       const follows = mode === "default" && !r?.pic ? defaultBg(view) : null, land = imgs.every(isLand), live = side ? key : undefined;
       const lookBase = defaultBg(view);   // brightness, blur and overlay: the default's until this page sets its own (pagebg.js lookOf)
       const pick = (c, fn) => p.openPopup({ type: "photopick", cur: c, back: { ...pop, draft: d }, pick: id => p.openPopup({ ...pop, draft: { ...d, ...fn(id) } }) });
       const ownHere = lk && hasOwn(raw, lk, ["pages:" + key]), backToAll = async () => { await p.saveUser(lookReset(p.rawConfig || p.config, lk, ["pages:" + key])); p.openPopup({ ...pop, draft: undefined }); };
       return html`<div class="ptab">
         ${lk || innerWidth <= 900 ? html`<div class="form">${lookScope(p)}${lk ? html`<div class="f"><span>${t("Op {kind}", { kind: kindName(lk) })}<small>${t("wat je hieronder kiest, geldt alleen op {kind}", { kind: kindName(lk) })}</small></span>${ownHere ? html`<button @click=${backToAll}>${t("Zoals alle apparaten")}</button>` : html`<span class="sval">${t("zoals alle apparaten")}</span>`}</div>` : nothing}</div>` : nothing}
-        ${bgEditor(p, { d, upd, pick, mode, modes: ["default", "one", "land", "daynight", "time", "live"], setMode, none: t("Nog geen foto"), placeholder: t("tot je er een kiest blijft de standaardachtergrond staan"), clear: { image: undefined, bgMode: undefined },
+        ${bgEditor(p, { d, upd, pick, mode, modes: ["default", "one", "land", "daynight", "time", "live", ...(!isHome && (carTrackers.length || mode === "car" || d.carTracker) ? ["car"] : [])], carTrackers, setMode, none: t("Nog geen foto"), placeholder: t("tot je er een kiest blijft de standaardachtergrond staan"), clear: { image: undefined, bgMode: undefined },
           def: bgTile(p, def, r?.pic ? t("de foto van deze ruimte in Home Assistant") : t("standaardachtergrond")), live: () => liveEditor(p, pop, d, upd, p.bgUrl(r)), abs: isAbstract(base), tryAt: side ? "page:" + key : undefined })}
         <div class="form" style="margin-top:8px">
           ${imgs.some(isAbstract) ? bgMoveField(p, d, upd, follows?.bgMove, imgs.some(isLand)) : nothing}
           ${own ? nothing : bgLookFields(p, d, upd, { base: lookBase, cropBase: follows, crop: !imgs.every(isAbstract), live })}
           ${washFields(p, d, upd, { base: lookBase, live })}
           ${land ? nothing : field(t("Weer op de pagina"), opt("weather", [["", t("zoals ingesteld")], ["on", t("aan")], ["off", t("uit")]]), t("regen, sneeuw en mist over de foto; de standaard staat in Instellingen → Weergave"))}
-          ${mode === "default" || (mode === "one" && !d.image) ? nothing : field(t("Voor alle pagina's gebruiken"), check(!!d.applyAll, v => upd({ applyAll: v || undefined })), d.applyAll ? t("bij opslaan krijgen de startpagina en alle kamers deze achtergrond") : t("deze achtergrond bij opslaan ook op de startpagina en alle kamers zetten"))}
+          ${mode === "default" || mode === "car" || (mode === "one" && !d.image) ? nothing : field(t("Voor alle pagina's gebruiken"), check(!!d.applyAll, v => upd({ applyAll: v || undefined })), d.applyAll ? t("bij opslaan krijgen de startpagina en alle kamers deze achtergrond") : t("deze achtergrond bij opslaan ook op de startpagina en alle kamers zetten"))}
         </div>
         </div>`; },
     cards: () => html`<div class="ptab">
@@ -814,14 +822,14 @@ export function pagePanel(p, pop, side = false) {
 export async function commitPage(p, key, d) {
   const isHome = key === "home", lk = lookFor(p), baseBg = () => { const c = p.rawConfig || p.config; return isHome ? pageBg(c, "home") : c.pages?.[key] || {}; };
   if (isHome) { const hm = { ...(p.userConfig?.home || {}), temperature: d.temperature, humidity: d.humidity, headerSensors: d.headerSensors }; if (hm.temperature !== p.userConfig?.home?.temperature || hm.humidity !== p.userConfig?.home?.humidity || JSON.stringify(hm.headerSensors) !== JSON.stringify(p.userConfig?.home?.headerSensors) || !!d.wxMobile !== !!p.config.home?.wxMobile) await p.saveGlobal({ home: { temperature: d.temperature, humidity: d.humidity, headerSensors: d.headerSensors, wxMobile: d.wxMobile || undefined } }); }
-  const page = { title: d.title, image: d.image, dim: d.dim, bgBlur: d.bgBlur, bgPos: d.bgPos, bgMove: d.bgMove, wash: d.wash, washColor: d.washColor, washA: d.washA, weather: d.weather, cardRows: d.cardRows, showDown: d.showDown, bgMode: d.bgMode, times: (d.times || []).filter(x => x.from && x.image).length ? d.times.filter(x => x.from && x.image) : undefined, imageNight: d.imageNight, nightBy: d.nightBy, imageLit: d.imageLit, fx: (d.fx || []).filter(f => f.entity && f.at).length ? d.fx.filter(f => f.entity && f.at) : undefined, temperature: isHome ? undefined : d.temperature, humidity: isHome ? undefined : d.humidity, headerSensors: isHome ? undefined : d.headerSensors, lines: (d.lines || []).filter(l => l.text).length ? d.lines.filter(l => l.text) : undefined, hidden: d.hidden.length ? d.hidden : undefined, order: d.order.length ? d.order : undefined, ticker: Object.values(d.ticker).some(v => v === false) ? Object.fromEntries(Object.entries(d.ticker).filter(([, v]) => v === false)) : undefined, tickerSkip: d.tickerSkip.length ? d.tickerSkip : undefined, tickerWhen: d.tickerWhen, add: d.add, keep: d.keep, pills: d.pills, dyn: d.dyn && Object.keys(d.dyn).length ? d.dyn : undefined, widgets: d.widgets };
+  const page = { title: d.title, image: d.image, dim: d.dim, bgBlur: d.bgBlur, bgPos: d.bgPos, bgMove: d.bgMove, wash: d.wash, washColor: d.washColor, washA: d.washA, weather: d.weather, cardRows: d.cardRows, showDown: d.showDown, bgMode: d.bgMode, times: (d.times || []).filter(x => x.from && x.image).length ? d.times.filter(x => x.from && x.image) : undefined, imageNight: d.imageNight, nightBy: d.nightBy, imageLit: d.imageLit, imageCar: isHome ? undefined : d.imageCar, carTracker: isHome ? undefined : d.carTracker, fx: (d.fx || []).filter(f => f.entity && f.at).length ? d.fx.filter(f => f.entity && f.at) : undefined, temperature: isHome ? undefined : d.temperature, humidity: isHome ? undefined : d.humidity, headerSensors: isHome ? undefined : d.headerSensors, lines: (d.lines || []).filter(l => l.text).length ? d.lines.filter(l => l.text) : undefined, hidden: d.hidden.length ? d.hidden : undefined, order: d.order.length ? d.order : undefined, ticker: Object.values(d.ticker).some(v => v === false) ? Object.fromEntries(Object.entries(d.ticker).filter(([, v]) => v === false)) : undefined, tickerSkip: d.tickerSkip.length ? d.tickerSkip : undefined, tickerWhen: d.tickerWhen, add: d.add, keep: d.keep, pills: d.pills, dyn: d.dyn && Object.keys(d.dyn).length ? d.dyn : undefined, widgets: d.widgets };
   // for some devices only: the page keeps the background all devices have, and this kind gets its own (none when it is the same)
   if (lk) { const b = baseBg(); for (const k of BG_KEYS) page[k] = b[k]; }
   await p.savePage(key, page, true);
   if (lk) { const b = baseBg(), c = p.rawConfig || p.config, same = BG_KEYS.every(k => JSON.stringify(d[k] ?? null) === JSON.stringify(b[k] ?? null)); await p.saveUser(same ? lookReset(c, lk, ["pages:" + key]) : lookPagePatch(c, lk, key, d)); }
   // "for all pages": the background of this page onto the home page and every room (photos, look; not the lights-on
   // photo and effects, they belong to one photo)
-  if (d.applyAll) {
+  if (d.applyAll && d.bgMode !== "car") {
     const bg = { image: d.image, imageNight: d.imageNight, nightBy: d.nightBy, dim: d.dim, bgBlur: d.bgBlur, bgPos: d.bgPos, bgMove: d.bgMove, wash: d.wash, washColor: d.washColor, washA: d.washA, bgMode: d.bgMode === "live" ? undefined : d.bgMode, times: d.bgMode === "time" ? (d.times || []).filter(x => x.from && x.image) : undefined };
     if (lk) { let c = p.rawConfig || p.config; for (const k of ["home", ...p.rooms.map(x => x.id)]) if (k !== key) c = { ...c, ...lookPagePatch(c, lk, k, bg) }; await p.saveUser({ looks: c.looks }); return; }
     const pages = { ...(p.userConfig?.pages || {}) };
