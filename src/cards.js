@@ -67,6 +67,7 @@ const OWN = {
   "mdi:counter": "counter", "mdi:shape-outline": "shapes", "mdi:lan-disconnect": "network_off", "mdi:radar": "radar", "mdi:cctv": "camera", "mdi:door": "door",
   "mdi:window-closed-variant": "window", "mdi:fire": "gas", "mdi:flash-outline": "electric", "mdi:lightning-bolt-outline": "electric", "mdi:lightbulb-outline": "lamp",
   "mdi:trash-can-outline": "trash", "mdi:calendar-blank-outline": "calendar", "mdi:fan": "fan", "mdi:lock": "lock", "mdi:lock-open-variant": "lock_open", "mdi:lock-clock": "lock",
+  "mdi:shield-home-outline": "shield", "mdi:music-box-multiple-outline": "music", "mdi:movie-open-outline": "movie", "mdi:image-multiple-outline": "image", "mdi:dots-horizontal": "dots",
 };
 // entity-provided icons (System Monitor and the like) by keyword
 const OWN_RE = [[/cpu|chip|memory/, "chip"], [/harddisk|disk|database/, "harddisk"], [/thermometer|temperature/, "thermometer"], [/water|humidity/, "water"], [/battery/, "battery"],

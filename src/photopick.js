@@ -6,7 +6,7 @@
 import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { t } from "./i18n.js";
-import { photoNode, photoThumb, photoDrop, photoName } from "./integrations/photolib.js";
+import { photoNode, photoThumb, photoDrop, photoName, cleanId } from "./integrations/photolib.js";
 import { slug, roomSlug } from "./util.js";
 import { ROOM_PHOTO, HOME_PHOTO } from "./pagebg.js";
 import { isLand } from "./saver-land.js";
@@ -29,7 +29,7 @@ export function mediaUrl(p, id) {
   const m = MU.get(id);
   if ((!m || Date.now() - m.at > REFRESH) && !m?.busy && p?.hass) {
     MU.set(id, { url: m?.url || "", at: m?.at || 0, busy: true });
-    p.hass.callWS({ type: "media_source/resolve_media", media_content_id: id, expires: 86400 })
+    p.hass.callWS({ type: "media_source/resolve_media", media_content_id: cleanId(id), expires: 86400 })   // heals photos saved with …/./ too
       .then(r => MU.set(id, { url: r?.url || "", at: Date.now() }), () => MU.set(id, { url: m?.url || "", at: Date.now() }))
       .finally(() => p.requestUpdate());
   }
@@ -105,7 +105,7 @@ export function photoPicker(p, pop) {
       try {
         const r = await p.hass.fetchWithAuth("/api/media_source/local_source/upload", { method: "POST", body: fd });
         if (!r.ok) throw new Error(String(r.status));
-        ids.push((await r.json()).media_content_id);
+        ids.push(cleanId((await r.json()).media_content_id));
       } catch { failed++; }
     }
     photoDrop(here);

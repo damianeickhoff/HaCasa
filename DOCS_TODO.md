@@ -10,6 +10,10 @@ Features that are in the code but not in [`docs/`](docs/) yet. The changelog say
 
 ### `settings.md`
 
+- [x] Looks per device: the device picker above the preview (*All devices*, *Computer*, *Tablet*, *Phone*) decides which devices a change to the look or a background is for; what can differ (theme, colour mode, reflection, font, weather, card rows, margins, animations, performance mode, default background, each page's background) and what can't (cards, pages); the reset button next to a setting; *Only on phones* on screens without that bar; works per person with the person picker; a device counts as a phone or tablet by its screen size, not the window
+- [x] Weather widget: its *Forecast* switch (on by default) hides the bar with the next hours and tomorrow under the weather next to the title (with the other widget options)
+- [x] Default background (Settings → Pages): its brightness, blur and overlay apply to every page, also one with its own photo or an area picture, unless the page sets its own; crop only where the page shows the default's picture (`photos.md` / `settings.md`)
+- [x] Weather card settings: *Weather style* is now *Weather backdrop* (plain, simple = corner glow, realistic, drawn; *Weather sky* only with drawn) and *Weather icons* (realistic, simple, drawn: card, weather window, screensaver); the weather widget has its own *Weather icons* (unset = the card's). Update `cards.md` (weather style paragraph) and `card-settings.md`, and new card pictures
 - [x] Rewrite the page: the table still lists the old tabs. Settings are now Appearance, Screensaver, Pages, Home page, Dynamic, Devices and behaviour, Connections, Cards, and Backup and info, with a search box
 - [x] Settings next to the page: the live preview (computer, tablet, phone), *Edit* and *Preview*, nothing saved until *Done*, the list of changes with undo per change, and the question about unsaved changes after a reload
 - [x] Earlier settings: the last 15 versions and how to put one back
@@ -92,4 +96,5 @@ Features that are in the code but not in [`docs/`](docs/) yet. The changelog say
 
 - [x] Paths such as *Settings → General* and *Settings → Rooms* that no longer exist, also in `troubleshooting.md`, `extras.md`, `first-run.md`, `best-experience.md` and `cards.md`
 - [x] Screenshots that show the 3.1 look
+- [x] On a phone: a room's notification line is in the bell too, under the room's name
 - [x] On a phone: the home page's notification line in the bell (*Now*, *Good to know*, hiding one or stopping a kind), and motion in a pill above the menu bar

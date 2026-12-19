@@ -54,6 +54,8 @@ On a large screen there is room next to the title. The home page shows the weath
 
 The first widget in the list is the usual one. With more than one you **swipe** between them, or tap the dots. A widget that has nothing to show is left out; the settings say what it is missing.
 
+The weather widget has two settings of its own: **Forecast** shows or hides the bar with the next hours and tomorrow, and **Weather icons** picks another style than the weather card has.
+
 On a phone the spot is off. Switch on **Also on phones** for one compact row under the buttons.
 
 ### The right one by itself
@@ -128,7 +130,7 @@ Every page has its own settings. Open them from edit mode, with the gear under *
 | **Widget** | what stands [next to the title](#widgets-next-to-the-title) |
 | **Background** | a photo, a [live landscape](photos.md#a-live-landscape) or [photos that change](photos.md#photos-that-change), brightness, blur and overlay, weather on the page, and *Use for all pages* |
 | **Cards** | one or two rows, which cards show and in which order, and for a room *Hide unavailable devices* |
-| **Notification line** | which kinds of messages appear, and *When*: always, only when someone is home, or only when nobody is. In a room you can also leave out single sensors. On a phone the messages of the home page are in the [bell](extras.md#on-a-phone) |
+| **Notification line** | which kinds of messages appear, and *When*: always, only when someone is home, or only when nobody is. In a room you can also leave out single sensors. On a phone the messages are in the [bell](extras.md#on-a-phone) |
 | **Dynamic** | which of the [Dynamic](settings.md#dynamic) features work on this page |
 
 **Custom lines** are your own messages in the line under the title: plain text, or a Jinja template that Home Assistant renders live.

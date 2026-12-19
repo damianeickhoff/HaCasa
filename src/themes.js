@@ -430,6 +430,10 @@ export const themeStyles = `
   .settings .hct-open:hover{background:var(--hc-fill-4)}
   .settings .hct-open.on{background:var(--hc-accent);color:var(--hc-on-accent)}
   .settings .hct-own{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;justify-self:end}
+  :is(.settings .seg,.stdev) .lkdot{display:inline-block;width:6px;height:6px;margin-left:6px;border-radius:50%;background:currentColor;vertical-align:middle;opacity:.7}   /* a kind of device with a look of its own (looks.js) */
+  .settings .f .lkown{all:unset;display:inline-grid;place-items:center;width:22px;height:22px;margin-left:6px;border-radius:50%;background:var(--hc-fill-1);color:var(--hc-ink);cursor:pointer;vertical-align:middle}   /* a setting this kind of device has of its own: tap = back to all devices */
+  .settings .f .lkown ha-icon{--mdc-icon-size:14px}
+  .settings .f .lkown:focus-visible{outline:2px solid var(--hc-ui-accent);outline-offset:2px}
   .settings.side .hct-own{justify-content:flex-start;justify-self:start}
   .hct{display:flex;flex-direction:column;gap:14px}
   .hct-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;border-radius:999px;background:var(--lst)}

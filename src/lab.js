@@ -9,4 +9,7 @@ export const labConfig = () => {};                  // (panel): after the settin
 export const labRooms = rooms => rooms;             // (rooms, every area, hass) → the rooms in the navigation
 export const labHome = rooms => rooms;              // (rooms, hass) → the rooms the home page adds up
 export const labShowAll = () => false;              // (hass, room id): show every card of this room
+export const labLayout = () => null;                // (panel) → a layout of your own instead of the panel's home and room pages
+export const labLayoutDone = () => {};              // (panel): after a render with it
+export const labLook = () => "";                    // ({ ld, lset, field, mark }) → its row in Settings → Appearance
 export const labFill = (hass, key, cfg = {}) => cfg;   // (hass, key, settings) → the sensors of a panel card

@@ -1,7 +1,8 @@
-// On a phone the home page has no notification line: what it would say is in the bell at the top instead (topbar.js),
+// On a phone the pages have no notification line: what it would say is in the bell at the top instead (topbar.js),
 // as rows you can't clear. "Now" holds what is going on (an open door, a bin for tomorrow, an appliance that is done)
 // and is what the bell counts; a row goes away when it is solved. The rest (energy, agenda, modes, own lines) is only
-// there to read. The same switches decide what shows: page settings of the home page -> notification line.
+// there to read. The same switches decide what shows: page settings of the home page -> notification line. On a room page the
+// room's own line comes in between, under the room's name (only what the home part doesn't say already).
 import { html, nothing } from "lit";
 import { t } from "./i18n.js";
 import { vpSmall, relTime } from "./util.js";
@@ -18,40 +19,43 @@ const homeCfg = p => p.config.pages?.home || {};
 export const lineInBell = () => vpSmall();
 /** a kind of message that is switched on for the home page's line */
 export const kindOn = (p, k) => homeCfg(p).ticker?.[k] !== false;
-/** on a phone the bell is there as long as the line has something to say; elsewhere only when it is chosen in the top bar's settings */
-export const bellOn = p => !!p.config.topbar?.notifications || (lineInBell() && (Object.keys(TICKER_KINDS().home).some(k => kindOn(p, k)) || !!homeCfg(p).lines?.length));
+/** the room page that is open (not the home page, another page or the settings) */
+const roomNow = p => !p.page && !p.settings && p.room ? p.room : null;
+/** on a phone the bell is there as long as a line has something to say; elsewhere only when it is chosen in the top bar's settings */
+export const bellOn = p => !!p.config.topbar?.notifications || (lineInBell() && (Object.keys(TICKER_KINDS().home).some(k => kindOn(p, k)) || !!homeCfg(p).lines?.length || bellItems(p).room.length > 0));
 
-/** { now, info }: the rows of the bell, without the ones hidden on this device */
+/** { now, info, room, roomName }: the rows of the bell, without the ones hidden on this device. room: the line of the room page that is open */
 export function bellItems(p) {
-  if (!lineInBell() || !p.home) return { now: [], info: [] };
+  if (!lineInBell() || !p.home) return { now: [], info: [], room: [] };
   // notifications have their own list below, attention is the button at the bottom
   const all = p.tickerOn("home", p.homeItems(p.home, true)).filter(x => x.k !== "notifications" && x.k !== "attention"), hid = hiddenIds();
-  const now = all.filter(x => x.now && !hid.has(x.bid));
-  return { now: [...now.filter(x => x.k !== "update"), ...now.filter(x => x.k === "update")], info: all.filter(x => !x.now) };
+  const now = all.filter(x => x.now && !hid.has(x.bid)), r = roomNow(p), said = new Set(all.map(x => (x.title || "") + "|" + x.text));
+  const room = r ? p.tickerOn(r.id, p.roomItems(r)).filter(x => !said.has((x.title || "") + "|" + x.text)).map(x => ({ ...x, now: false, room: r.id })) : [];
+  return { now: [...now.filter(x => x.k !== "update"), ...now.filter(x => x.k === "update")], info: all.filter(x => !x.now), room, roomName: r?.name };
 }
 function hide(p, bid) {
   const live = new Set(p.homeItems(p.home, true).map(x => x.bid).filter(Boolean)), ids = [...hiddenIds()].filter(x => live.has(x));
   try { localStorage.setItem(HIDE_KEY, JSON.stringify([...new Set([...ids, bid])])); } catch { /* private mode */ }
   p._bmenu = null; p.requestUpdate();
 }
-/** this kind of message off, the same as tapping it in the page settings (forgotten lights: in its Dynamic tab) */
-async function kindOff(p, k) {
-  const c = p.userConfig?.pages?.home || {}, open = p.tdrop; p._bmenu = null;
-  await p.savePage("home", k === "forgot" ? { ...c, dyn: { ...(c.dyn || {}), forgot: false } } : { ...c, ticker: { ...(c.ticker || {}), [k]: false } });
+/** this kind of message off, the same as tapping it in the page settings (forgotten lights: in its Dynamic tab). page: home or a room's id */
+async function kindOff(p, k, page = "home") {
+  const c = p.userConfig?.pages?.[page] || {}, open = p.tdrop; p._bmenu = null;
+  await p.savePage(page, k === "forgot" ? { ...c, dyn: { ...(c.dyn || {}), forgot: false } } : { ...c, ticker: { ...(c.ticker || {}), [k]: false } });
   p.tdrop = open; p.showToast(t("Opgeslagen"), 2000, "ok");
 }
 
 const row = (p, x, i) => {
-  const key = x.k + "|" + (x.bid || i), open = p._bmenu === key, kind = x.k === "forgot" ? t("Vergeten lampen") : TICKER_KINDS().home[x.k];
+  const key = (x.room || "") + x.k + "|" + (x.bid || x.id || i), open = p._bmenu === key, kind = x.k === "forgot" ? t("Vergeten lampen") : TICKER_KINDS()[x.room ? "room" : "home"][x.k];
   const go = x.tap && (() => { p.tdrop = null; x.tap(); });
   const body = html`<span class="bi">${x.uicon ? anyIco(x.uicon) : inkIco(x.icon)}</span><span class="bt"><b>${x.title || x.text}</b>${x.title ? html`<small>${x.text}${x.since ? ` · ${relTime(x.since)}` : ""}</small>` : nothing}</span>`;
   return html`<div class=${open ? "brow open" : "brow"}>${go ? html`<button class="bm" @click=${go}>${body}</button>` : html`<div class="bm">${body}</div>`}
       ${kind ? html`<button class="bo" title=${t("Opties")} aria-label=${`${t("Opties")}: ${x.title || x.text}`} aria-expanded=${open} @click=${() => { p._bmenu = open ? null : key; p.requestUpdate(); }}><ha-icon icon="mdi:dots-horizontal"></ha-icon></button>` : nothing}</div>
     ${open ? html`<div class="bopt">
       ${x.now ? html`<button @click=${() => hide(p, x.bid)}><ha-icon icon="mdi:eye-off-outline"></ha-icon><span>${t("Deze verbergen")}<small>${t("komt terug als het weer gebeurt")}</small></span></button>` : nothing}
-      <button @click=${() => kindOff(p, x.k)}><ha-icon icon="mdi:bell-off-outline"></ha-icon><span>${t("Niet meer tonen: {what}", { what: kind })}<small>${x.k === "forgot" ? t("weer aan te zetten bij de startpagina, onder Dynamisch") : t("weer aan te zetten bij de startpagina, onder Meldingenregel")}</small></span></button></div>` : nothing}`;
+      <button @click=${() => kindOff(p, x.k, x.room)}><ha-icon icon="mdi:bell-off-outline"></ha-icon><span>${t("Niet meer tonen: {what}", { what: kind })}<small>${x.room ? (x.k === "forgot" ? t("weer aan te zetten bij deze kamer, onder Dynamisch") : t("weer aan te zetten bij deze kamer, onder Meldingenregel")) : x.k === "forgot" ? t("weer aan te zetten bij de startpagina, onder Dynamisch") : t("weer aan te zetten bij de startpagina, onder Meldingenregel")}</small></span></button></div>` : nothing}`;
 };
-export const bellRows = (p, { now, info }) => html`${[[t("Nu"), now], [t("Goed om te weten"), info]].map(([title, list]) => list.length ? html`<h4>${title}</h4><div class="brows">${list.map((x, i) => row(p, x, i))}</div>` : nothing)}`;
+export const bellRows = (p, { now, info, room = [], roomName }) => html`${[[t("Nu"), now], [roomName, room], [t("Goed om te weten"), info]].map(([title, list]) => list.length ? html`<h4>${title}</h4><div class="brows">${list.map((x, i) => row(p, x, i))}</div>` : nothing)}`;
 
 export const bellStyles = `
   .tdrop h4{display:flex;align-items:center;margin:6px 6px 1px;font-size:12px;font-weight:700;color:var(--fg-2)}

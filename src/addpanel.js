@@ -20,7 +20,7 @@ export const isAdd = pop => !!pop && (pop.type === "add" || !!pop.adding || !!po
 export const addPage = pop => pop.editing?.page ?? pop.adding?.page ?? pop.key;
 export const addOpen = p => !!p.sadd && inSide(p) && p.spage?.key === addPage(p.sadd);
 /** popups that need the whole window: they open over the studio, not in its preview */
-export const fullPop = pop => ["photopick", "actionCard"].includes(pop?.type);
+export const fullPop = pop => ["photopick", "actionCard", "tpl"].includes(pop?.type);   // tpl: edits the settings draft, which the preview doesn't have (#329)
 
 const pageName = (p, key) => key === "home" ? t("Startpagina") : p.rooms.find(r => r.id === key)?.name || key;
 

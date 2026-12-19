@@ -14,6 +14,7 @@ import { H, MID, clamp, smooth, lerp, mix, rnd, canvas, noise, fogShape, tintFog
 import { ART, artCloud, artLayer } from "./land-art.js";
 import { fest, festGround, festMoon, seasonTrees, standing } from "./fest-land.js";
 import { visitor, drawVisitor, onWater, inFront, css, ell, limb } from "./land-life.js";
+import { SUFFIX } from "./util.js";
 
 const TAU = Math.PI * 2, sin = Math.sin, rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), mul = (a, f) => a.map((v, i) => v * (Array.isArray(f) ? f[i] : f)), wrap = (v, n) => ((v % n) + n) % n;
 
@@ -33,7 +34,8 @@ const CRATERS = [[-.36, -.3, .24], [.2, -.46, .15], [.34, .1, .27], [-.22, .34, 
 const MARIA = [[-.3, -.32, .26, .17, -20], [-.05, -.42, .12, .08, 10], [.2, -.34, .16, .11, 30], [.32, .02, .14, .26, -10], [.08, .18, .12, .09, 40], [-.12, .32, .16, .1, -25], [-.48, .06, .09, .13, 15], [-.3, -.06, .08, .06, 0]];
 const COVER = { sunny: .05, "clear-night": .05, partlycloudy: .42, cloudy: .88, fog: .7, rainy: .92, pouring: 1, lightning: .9, "lightning-rainy": .97, snowy: .9, "snowy-rainy": .95, hail: .95, windy: .3, "windy-variant": .6, exceptional: .6 };
 const SNOW = { snowy: 1, "snowy-rainy": .5, hail: .3 }, RAIN = { rainy: .55, pouring: 1, "lightning-rainy": .85, "snowy-rainy": .4, hail: .25 };
-const HZ = { mountains: 560, lake: 596, dunes: 545, city: 640 };
+/** where the horizon is, per scene. A dev build can add scenes of its own (dev/private): ART (land-art.js), HZ and saver-land.js MORE */
+export const HZ = { mountains: 560, lake: 596, dunes: 545, city: 640 };
 /** a body on screen: looking south (north on the southern half of the earth), east on the left; 0° on the horizon, higher up
  *  squeezed toward the top, so a low winter sun clears the hills and a summer noon sun stays in the picture */
 export function place(b, lat, hz, vw) { const facing = lat >= 0 ? 180 : 0, dx = ((b.az - facing + 540) % 360) - 180; return { x: MID + (lat >= 0 ? dx : -dx) * 6.5 * clamp(vw / 1600, .42, 1.15), y: b.alt > 0 ? hz - (hz - 80) * (1 - Math.exp(-b.alt / 18)) : hz - b.alt * 9 }; }
@@ -158,17 +160,17 @@ class Picture {
     if (m.stars > .5 && !still) this.meteor(g, t);
     if (m.moonUp > .02) { const v = m.moonUp * (.4 + .6 * m.dark) * (1 - m.gk) * lerp(smooth(.05, .35, m.moon.lit), 1, m.dark); g.globalAlpha = v; { const z = lerp(48, 138, this.moonW || 0); g.drawImage(C.moon, m.mp.x - z, m.mp.y - z, z * 2, z * 2); } if (m.dark > .3) { const W = this.moonW || 0, z = lerp(190, 380, W), c = mix([206, 218, 245], [255, 150, 70], W), r = g.createRadialGradient(m.mp.x, m.mp.y, lerp(20, 60, W), m.mp.x, m.mp.y, z); r.addColorStop(0, css(c, lerp(.3, .42, W) * m.moon.lit * m.dark)); r.addColorStop(1, css(c, 0)); g.fillStyle = r; g.fillRect(m.mp.x - z, m.mp.y - z, z * 2, z * 2); } g.globalAlpha = 1; }   // literal: drawn scene
     const sunV = m.alt > -3 ? (1 - smooth(.5, .92, m.cover)) * (m.fog ? .25 : 1) : 0; if (sunV > .01) { const b = 300 + 14 * sin(t * .4); g.globalAlpha = sunV; g.drawImage(C.sun, m.sp.x - b / 2, m.sp.y - b / 2, b, b); g.globalAlpha = 1; }
-    this.clouds(g, t, f);
+    if (out.clouds) out.clouds(g, t, this, f); else this.clouds(g, t, f);   // a scene can bring clouds in its own style
     if (m.bow > .01) { g.save(); g.lineWidth = 7; const cy = m.hz + 250 + m.alt * 7, cx = clamp(2 * MID - m.sp.x, x0 + vw * .15, xb - vw * .15); ["255,90,90", "255,160,80", "255,225,110", "120,215,130", "90,170,245", "120,130,240", "175,140,240"].forEach((k, i) => { g.strokeStyle = `rgba(${k},${m.bow})`; g.beginPath(); g.arc(cx, cy, 620 - i * 6, Math.PI, TAU); g.stroke(); g.strokeStyle = `rgba(${k},${m.bow * .28})`; g.beginPath(); g.arc(cx, cy, 742 + i * 6, Math.PI, TAU); g.stroke(); }); g.restore(); }   // literal: drawn scene
     if (flash) this.bolt(g, flash);
-    if (air && !inFront(air)) drawVisitor(g, e, air);
+    if (air && !inFront(air)) (out.air || drawVisitor)(g, e, air);
 
     // the land, with fog between its layers
     const add = o.fest ? k => fest(k, g, t, this) : () => {}; this.still = still; add("sky");
     const lay = k => { img(C[k], out[k].top / s); if (f > .02 && C[k + "F"]) { g.globalAlpha = f; img(C[k + "F"], out[k].top / s); g.globalAlpha = 1; } };
     const way = o.page && ground && !onWater(ground) ? out.way : null, trek = on => { if (way?.on !== on) return; drawVisitor(g, e, ground); if (on === "far" && C.front) img(C.front, out.front.top / s); };
     const deco = () => this.deco?.at.forEach(([x, y], i) => this.tree(g, t, { x, y, buf: this.deco.buf }, C.deco, i + 20));   // the season's trees
-    if (C.far) lay("far"); trek("far"); this.lights(g, t); if (this.deco?.far) deco(); add("far"); if (o.fest && C.front) img(C.front, out.front.top / s); if (o.planes && !still) extra.sky?.(g, t, this); if (air && inFront(air) === "far") drawVisitor(g, e, air);
+    if (C.far) lay("far"); trek("far"); this.lights(g, t); if (this.deco?.far) deco(); add("far"); if (o.fest && C.front) img(C.front, out.front.top / s); if (o.planes && !still) extra.sky?.(g, t, this); if (air && inFront(air) === "far") (out.air || drawVisitor)(g, e, air);
     if (m.L.mist > .12) this.fog(g, t, m.hz - 78, 130, clamp(m.L.mist * (m.fog ? 1 : .62)), .5);
     if (out.water) { this.water(g, t, f); if (ground && onWater(ground)) drawVisitor(g, e, ground); this.boats(g, t); add("water"); }
     if (m.fog) this.fog(g, t, m.hz - 10, 210, .72, 1.1);
@@ -177,16 +179,16 @@ class Picture {
     if (o.scene === "dunes") { this.camp(g, t); if (m.wind > 18 && !rain) this.sand(g, t); }
     if (!this.deco?.far) deco(); add("near");
     if (o.scene === "city") this.street(g, t);
-    if (air && inFront(air) === "near") drawVisitor(g, e, air);
+    if (air && inFront(air) === "near") (out.air || drawVisitor)(g, e, air);
     if (walker && !this.busy) drawVisitor(g, e, ground);
-    (out.trees || []).forEach((tr, i) => this.tree(g, t, tr, C["tree" + i], i)); add("front");
+    (out.trees || []).forEach((tr, i) => this.tree(g, t, tr, C["tree" + i], i)); out.live?.(g, t, this, still); add("front");   // live: what such a scene moves itself
     if (o.scene === "mountains" || o.scene === "lake") { if (m.alt < -3 && m.alt > -30 && m.season > 0 && m.season < 3 && !rain && m.wind < 25 && !still) this.fireflies(g, t); }
 
     // the weather in front of it all
     if (f > .01) { g.globalCompositeOperation = "screen"; g.globalAlpha = f * .1; g.fillStyle = "rgb(176,188,255)"; g.fillRect(x0, 0, vw, H); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; }   // literal: drawn scene
     if (m.fog) this.fog(g, t, 640, 330, .5, 1.9);
     if (rain || m.snow || m.hail) { const v = g.createLinearGradient(0, 0, 0, H); v.addColorStop(0, css(L.haze, 0)); v.addColorStop(.6, css(L.haze, .1 + .12 * Math.max(rain, m.snow))); v.addColorStop(1, css(L.haze, .05)); g.fillStyle = v; g.fillRect(x0, 0, vw, H); }
-    if (rain) this.rain(g, t, rain * q); if (m.snow) this.snow(g, t, m.snow * q); if (m.hail) this.hail(g, t, q);
+    if (rain) (out.rain ? out.rain(g, t, this, rain * q) : this.rain(g, t, rain * q)); if (m.snow) (out.snow ? out.snow(g, t, this, m.snow * q) : this.snow(g, t, m.snow * q)); if (m.hail) this.hail(g, t, q);   // a scene can bring its own rain and snow
     if (m.wind > 34 && !m.snow && o.scene !== "city" && o.scene !== "dunes" && !still) this.leaves(g, t);
   }
 
@@ -301,6 +303,7 @@ class Picture {
   rain(g, t, k) {
     const { m, x0, vw } = this, slant = -clamp((m.wind + 8 * sin(t * .23)) / 85, .03, .6) * m.dir, W = vw / 1600, col = mix(m.hor, [226, 236, 250], .5 + .25 * m.dark);
     g.lineCap = "round"; for (const [n, len, v, lw, a, z] of [[170, 13, 560, 1.5, .46, 1], [90, 24, 800, 2.3, .5, 2], [26, 40, 1080, 3.2, .36, 3]]) { g.strokeStyle = css(col, a * (.55 + .45 * m.day + .2 * m.dark)); g.lineWidth = lw; g.beginPath(); for (let i = 0; i < n * k * W; i++) { const h = H + len + 60, p = t * v * (.88 + rnd(i, z) * .24) + rnd(i, z + 4) * h * 9, y = wrap(p, h) - len, c = Math.floor(p / h), x = x0 - 300 + rnd(i, z + 8 + c * 31) * (vw + 600) - slant * y; g.moveTo(x, y); g.lineTo(x - slant * len, y + len); } g.stroke(); }
+    if (this.b.out.splash === false) return;   // a scene that splashes its own drops
     const water = this.b.out.water && this.o.scene === "lake", top = this.o.scene === "city" ? 822 : water ? 0 : 690; g.strokeStyle = css(mix(col, [255, 255, 255], .3), .5); g.lineWidth = .9; g.beginPath();
     for (let i = 0; i < 90 * k * W; i++) { const T = .34, p = t / T + rnd(i, 41), n = Math.floor(p), u = p - n, x = x0 + rnd(n, i) * vw, y0 = water ? this.b.out.shore(x) + 8 : top, y = y0 + rnd(i, n) * (H - y0), q = .5 + (y - 640) / 260, r = (2 + 5 * u) * q, h = sin(u * Math.PI) * 6 * q; g.moveTo(x - r, y - h); g.lineTo(x - r * .8, y - h + 1.6); g.moveTo(x + r, y - h); g.lineTo(x + r * .8, y - h + 1.6); g.moveTo(x + r * .2, y - h * 1.5); g.lineTo(x + r * .2, y - h * 1.5 + 1.6); } g.stroke();
   }
@@ -329,7 +332,13 @@ class Picture {
  * stretched: in every copy, and for a day, so it doesn't stutter again after each reload */
 const ALL = new Set(), EASY = "hacasa-land-easy"; let easy = false; try { easy = Date.now() - +(localStorage.getItem(EASY) || 0) < 864e5; } catch { /* no storage */ }
 const high = { full: (w, h) => Math.min(h * Math.min(devicePixelRatio || 1, 2), Math.sqrt(84e5 / (w / h))), easy: (w, h) => Math.min(h * Math.min(devicePixelRatio || 1, 1.5), 1350, 2025 / (w / h)) };
-function ease() { easy = true; try { localStorage.setItem(EASY, Date.now()); } catch { /* no storage */ } for (const e of ALL) e.size(); }
+function ease() { easy = true; STATS.eased = Date.now(); try { localStorage.setItem(EASY, Date.now()); } catch { /* no storage */ } for (const e of ALL) e.size(); }
+/* what the landscapes on this screen really did, for the diagnostics (diag.js): frames drawn, by the screen or by the timer, the draw time and the longest wait */
+const STATS = { frames: 0, timer: 0, ms: 0, gap: 0, since: Date.now(), eased: 0 };
+export const landStats = () => ({ ...STATS, easy, on: [...ALL].filter(e => e.p && !e.p.o.small && e.isConnected).length });
+/* a frame is asked from the screen (requestAnimationFrame). Some browsers (seen on iPhones) stop sending them while nobody touches
+ * the screen: the landscape then stood still until a tap. When none comes in WAIT ms a timer draws the frame instead */
+const WAIT = 160;
 const PARSE = new Map();
 class Land extends HTMLElement {
   static observedAttributes = ["cfg"];
@@ -338,7 +347,7 @@ class Land extends HTMLElement {
     this.k = this.shadowRoot.querySelector("canvas"); this.g = this.k.getContext("2d", { alpha: false });
     this.ro = new ResizeObserver(() => this.size()); this.ro.observe(this); this.vis = () => { if (!document.hidden) this.go(); }; document.addEventListener("visibilitychange", this.vis); ALL.add(this); this.size();
   }
-  disconnectedCallback() { ALL.delete(this); cancelAnimationFrame(this.raf); clearTimeout(this.tm); this.raf = 0; this.ro?.disconnect(); document.removeEventListener("visibilitychange", this.vis); this.p = null; }
+  disconnectedCallback() { ALL.delete(this); cancelAnimationFrame(this.raf); clearTimeout(this.tm); clearTimeout(this.wd); this.raf = 0; this.ro?.disconnect(); document.removeEventListener("visibilitychange", this.vis); this.p = null; }
   attributeChangedCallback() { if (this.k) this.set(); }
   get o() { const v = this.getAttribute("cfg") || "{}"; if (!PARSE.has(v)) { if (PARSE.size > 40) PARSE.clear(); const o = JSON.parse(v); PARSE.set(v, { ...o, scene: ART[o.scene] ? o.scene : "mountains", loc: o.loc || [52.1, 5.2] }); } return PARSE.get(v); }
   size() {
@@ -353,26 +362,36 @@ class Land extends HTMLElement {
     else { if (!o.at && was.wx?.cond !== o.wx?.cond && this.p.b && !o.still) { const c = canvas(this.k.width, this.k.height); c.getContext("2d").drawImage(this.k, 0, 0); this.from = { c, at: performance.now() }; } this.p.o = o; }   // the weather turned: the old picture fades into the new one
     this.go();
   }
-  go() { cancelAnimationFrame(this.raf); clearTimeout(this.tm); this.last = 0; this.litAt = 0; this.tick(performance.now()); }
+  go() { cancelAnimationFrame(this.raf); clearTimeout(this.tm); clearTimeout(this.wd); this.last = 0; this.litAt = 0; this.tick(performance.now()); }
+  /** the next frame: from the screen, or from the timer when the screen doesn't send one in time */
+  next() {
+    cancelAnimationFrame(this.raf); clearTimeout(this.wd);
+    this.raf = requestAnimationFrame(x => { clearTimeout(this.wd); this.tick(x); });
+    this.wd = setTimeout(() => { if (document.hidden || !this.isConnected) return; cancelAnimationFrame(this.raf); this.byTimer = true; this.tick(performance.now()); }, WAIT);
+  }
   tick(now) {
     const p = this.p; if (!p || !this.isConnected) return; const o = p.o, still = !!o.still;
-    if (!still && now - this.last < (p.slow ? 48 : 31)) { this.raf = requestAnimationFrame(x => this.tick(x)); return; }
-    const gap = this.last ? now - this.last : 0; this.last = now;
+    if (!still && now - this.last < (p.slow ? 48 : 31)) { this.byTimer = false; return this.next(); }
+    const gap = this.last ? now - this.last : 0, timer = this.byTimer; this.last = now; this.byTimer = false;
     if (!p.b || !this.litAt || now - this.litAt > 15e3) { const first = !p.b; if (!p.light(Date.now(), () => this.go())) return; this.litAt = now; if (first && !this.k.classList.contains("on")) { if (p.b.seen || o.small) this.k.classList.add("now"); p.b.seen = true; this.k.classList.add("on"); } }
     const t0 = performance.now(); this.lit = true; p.frame(this.g, Date.now() / 1000 % 1e7, { still });
     if (this.from) { const a = 1 - (now - this.from.at) / 1600; if (a <= 0 || still) this.from = null; else { this.g.setTransform(1, 0, 0, 1, 0, 0); this.g.globalAlpha = a; this.g.drawImage(this.from.c, 0, 0); this.g.globalAlpha = 1; } }
     if (still) { if (!o.at) this.tm = setTimeout(() => this.go(), 6e4); return; }
     const ms = performance.now() - t0; p.ms = p.ms ? p.ms * .95 + ms * .05 : ms;
-    if (this.over) { if (this.late(gap, ms)) return ease(); } else if (!p.slow && p.ms > 20 && (p.n = (p.n || 0) + 1) > 90) { p.slow = true; p.q = .5; }   // can't keep up: fewer drops, 20 frames
-    if (document.hidden) return; this.raf = requestAnimationFrame(x => this.tick(x));
+    if (!o.small) { STATS.frames++; if (timer) STATS.timer++; STATS.ms = STATS.ms ? STATS.ms * .95 + ms * .05 : ms; STATS.gap = Math.max(STATS.gap, gap); }
+    if (this.over && !timer) { if (this.late(gap, ms)) return ease(); } else if (!p.slow && p.ms > 20 && (p.n = (p.n || 0) + 1) > 90) { p.slow = true; p.q = .5; }   // can't keep up: fewer drops, 20 frames
+    if (document.hidden) return; this.next();
   }
-  /** too sharp for this device? The time between the frames tells (a slow graphics chip doesn't show in ms): most of them late, for a second and a half, three times in a row */
+  /** too sharp for this device? The time between the frames tells (a slow graphics chip doesn't show in ms): most of them late, for a second and a half, three times in a row.
+   *  A wait longer than the timer allows is the browser holding frames back, not a slow device: that doesn't count */
   late(gap, ms) {
-    if (!gap || gap > 600) return false; const c = this.pace ||= { n: 0, bad: 0, row: 0, time: 0 }; c.n++; c.time += gap; if (gap > 45 || ms > 16) c.bad++; if (c.time < 1500) return false;
+    if (!gap || gap > WAIT + 40) return false; const c = this.pace ||= { n: 0, bad: 0, row: 0, time: 0 }; c.n++; c.time += gap; if (gap > 45 || ms > 16) c.bad++; if (c.time < 1500) return false;
     c.row = c.bad > c.n * .6 ? c.row + 1 : 0; c.n = c.bad = c.time = 0; return c.row > 2;
   }
 }
-if (!customElements.get("hcn-land")) customElements.define("hcn-land", Land);
+/** the dev build has its own tag: next to the HACS install on the same page, it runs its own landscape code */
+export const LAND_TAG = "hcn-land" + SUFFIX;
+if (!customElements.get(LAND_TAG)) customElements.define(LAND_TAG, Land);
 
 /** a small still picture of a scene as a data: address. Without now, one to keep: a fine afternoon (the city after dark).
  *  now: { w, h, loc, wx, at } for how it looks at that moment */

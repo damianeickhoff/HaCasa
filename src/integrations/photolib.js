@@ -26,6 +26,11 @@ const isFolder = c => c.can_expand && !isPhoto(c);
 export const photoName = v => String(v || "").replace(/\.(jpe?g|png|webp|gif|heic|avif|bmp|tiff?)$/i, "").replace(/_+/g, " ").trim() || String(v || "");
 const later = p => { if (PH.redraw) return; PH.redraw = setTimeout(() => { PH.redraw = null; p._phCache = null; p.requestUpdate(); }, 60); };
 const browse = (p, id) => p.hass.callWS({ type: "media_source/browse_media", media_content_id: id });
+/** a photo at the top of the media folder comes back as …/local/./photo.png, and Home Assistant signs that path with the
+ *  "/./" in it. A browser drops "/./" from an address before asking for it, so the signature no longer fits: every load is
+ *  refused and, with ip_ban on, the device gets banned (403 for everything). Without the "/./" it is the same photo */
+export const cleanId = id => typeof id === "string" ? id.replace(/\/\.(?=\/)/g, "") : id;
+const resolve = (p, id) => p.hass.callWS({ type: "media_source/resolve_media", media_content_id: cleanId(id), expires: 86400 });
 
 /* Immich, through Home Assistant's Immich integration (media-source://immich/<instance>): per instance the collections
    albums, favorites, people and tags, each id "<instance>|<collection>|<id>|<asset>|<file>|<mime>". The same photo has another
@@ -35,7 +40,7 @@ export const immColl = id => { const m = String(id || "").startsWith(IMM) && id.
 const keyOf = id => { const m = String(id).startsWith(IMM) && id.slice(IMM.length).split("|"); return m && m.length > 3 ? `immich:${m[0]}|${m[3]}` : id; };
 /** a browsed folder as { id, title, folders, photos } */
 const asNode = (r, id) => ({ id, title: r?.title || "", folders: (r?.children || []).filter(isFolder).map(c => ({ id: c.media_content_id, title: c.title, thumb: c.thumbnail || null })),
-  photos: (r?.children || []).filter(isPhoto).map(c => ({ id: c.media_content_id, key: keyOf(c.media_content_id), title: c.title, thumb: c.thumbnail || null })) });
+  photos: (r?.children || []).filter(isPhoto).map(c => ({ id: cleanId(c.media_content_id), key: keyOf(cleanId(c.media_content_id)), title: c.title, thumb: c.thumbnail || null })) });
 /** a folder, browsed in the background the first time (and again after TTL); null until it has arrived */
 function node(p, id) {
   const n = PH.nodes.get(id);
@@ -72,7 +77,7 @@ export const phoReady = p => p.config.photos?.off !== true && !!p.hass && (roots
 export function photoUrl(p, id) {
   if (PH.url.has(id)) return PH.url.get(id);
   if (!PH.urlBusy.has(id)) { PH.urlBusy.add(id);
-    p.hass.callWS({ type: "media_source/resolve_media", media_content_id: id, expires: 86400 }).then(r => PH.url.set(id, r?.url || "")).catch(() => PH.url.set(id, ""))
+    resolve(p, id).then(r => PH.url.set(id, r?.url || "")).catch(() => PH.url.set(id, ""))
       .finally(() => { PH.urlBusy.delete(id); later(p); }); }
   return "";
 }
@@ -134,7 +139,7 @@ function saveMeta() { clearTimeout(MQ.saveT); MQ.saveT = setTimeout(() => { whil
   try { localStorage.setItem(MKEY, JSON.stringify(Object.fromEntries(META))); } catch { } }, 2000); }
 async function readMeta(p, id) {
   let u = PH.url.get(id);
-  if (!u) { u = (await p.hass.callWS({ type: "media_source/resolve_media", media_content_id: id, expires: 86400 }).catch(() => null))?.url || ""; if (u) PH.url.set(id, u); }
+  if (!u) { u = (await resolve(p, id).catch(() => null))?.url || ""; if (u) PH.url.set(id, u); }
   if (!u || (u.startsWith("data:") && !u.startsWith("data:image/jpeg"))) return {};
   const r = await fetch(u, { headers: { Range: "bytes=0-131071" } });
   if (!r.ok) return {};
@@ -242,7 +247,7 @@ class Slides extends LitElement {
     return this._order; }
   async url(x) {
     if (this._urls.has(x.id)) return this._urls.get(x.id);
-    const u = (await this.hass.callWS({ type: "media_source/resolve_media", media_content_id: x.id, expires: 86400 }).catch(() => null))?.url || "";
+    const u = (await resolve(this, x.id).catch(() => null))?.url || "";
     this._urls.set(x.id, u); return u;
   }
   /** show the photo `step` places on (0 = the first), skipping ones that do not load */

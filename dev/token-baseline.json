@@ -94,9 +94,6 @@
   "radius 20px": 3,
   "radius 9px": 1
  },
- "src/topbar.js": {
-  "radius 16px": 7
- },
  "src/updatepop.js": {
   "color #f2694b": 1,
   "color #ff8f74": 3,

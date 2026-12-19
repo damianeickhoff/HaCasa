@@ -11,6 +11,7 @@ import { KINDS, thisDevice } from "./dynamic.js";
 import { triggerCandidates } from "./features.js";
 import { numericIds, options } from "./lists.js";
 import { cardCfg } from "./cards.js";
+import { iconStyle } from "./sky.js";
 import { WIDGETS, listOf, idOf, inFront, widgetReady, widgetTime, showWidget, leaveWays } from "./widgets.js";
 
 const MAX = 6;
@@ -25,7 +26,10 @@ const entity = (list, v, on, ph) => html`<input type="text" list=${list} .value=
 
 /** the options of one widget: w is what is stored, put(patch) changes it */
 const OPTS = {
-  weather: p => row(t("Weerbron"), html`<button @click=${() => p.openCardForm("weather")}>${t("Weerkaart instellen")}</button>`, t("dezelfde bron als de weerkaart")),
+  weather: (p, w, put) => html`
+    ${field(t("Weericonen"), pills([["real", t("realistisch")], ["simple", t("eenvoudig")], ["drawn", t("getekend")]].map(([v, l]) => ({ v, l })), w.icons, iconStyle(), v => put({ icons: v })), t("zonder eigen keuze dezelfde als op de weerkaart"))}
+  ${field(t("Verwachting"), check(w.hours !== false, v => put({ hours: v ? undefined : false })), t("de balk met de komende uren en morgen onder het weer"))}
+    ${row(t("Weerbron"), html`<button @click=${() => p.openCardForm("weather")}>${t("Weerkaart instellen")}</button>`, t("dezelfde bron als de weerkaart"))}`,
   today: (p, w, put) => calendars(p, w, put),
   countdown: (p, w, put) => html`
     ${(w.dates || []).map((x, i) => { const set = patch => put({ dates: w.dates.map((y, j) => j === i ? clean({ ...y, ...patch }) : y) });

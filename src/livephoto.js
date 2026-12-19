@@ -126,11 +126,11 @@ function slider(p, d, upd, { k, of, min, max, unit, label, sub, base, live }) {
         @change=${e => { const x = +e.target.value; end(); upd({ [k]: x === def ? undefined : x }); }} @pointerup=${() => setTimeout(end)} @pointercancel=${end} @blur=${end}><b>${v + unit}</b>
         <button ?disabled=${d[k] === undefined} title=${t("Terug naar standaard")} aria-label=${t("Terug naar standaard")} @click=${() => upd({ [k]: undefined })}><ha-icon icon="mdi:restore"></ha-icon></button></span></div>`;
 }
-export function bgLookFields(p, d, upd, { base = null, crop = true, live = "-" } = {}) {
+export function bgLookFields(p, d, upd, { base = null, cropBase = base, crop = true, live = "-" } = {}) {
   return html`${slider(p, d, upd, { k: "dim", of: dimOf, min: 20, max: 150, unit: "%", label: t("Helderheid foto"), base, live })}
     ${slider(p, d, upd, { k: "bgBlur", of: blurOf, min: 0, max: 40, unit: " px", label: t("Foto vervagen"), sub: t("rustiger achter de kaarten"), base, live })}
     ${crop ? html`<div class="f"><span>${t("Uitsnede")}<small>${t("welk deel van de foto in beeld blijft")}</small></span>
-      <div class="seg">${[...(base ? [["", t("standaard")], ["normal", t("midden")]] : [["", t("midden")]]), ["top", t("boven")], ["bottom", t("onder")]].map(([v, l]) => html`<button class=${(d.bgPos ?? "") === v ? "on" : ""} @click=${() => upd({ bgPos: v || undefined })}>${l}</button>`)}</div></div>` : nothing}`;
+      <div class="seg">${[...(cropBase ? [["", t("standaard")], ["normal", t("midden")]] : [["", t("midden")]]), ["top", t("boven")], ["bottom", t("onder")]].map(([v, l]) => html`<button class=${(d.bgPos ?? "") === v ? "on" : ""} @click=${() => upd({ bgPos: v || undefined })}>${l}</button>`)}</div></div>` : nothing}`;
 }
 
 /* ---------- the overlay: a colour between the photo and the cards ----------

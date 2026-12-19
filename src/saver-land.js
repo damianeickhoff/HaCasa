@@ -4,17 +4,21 @@
 // "hacasa:art-lake:clear:often" (a clear sky whatever the weather, many animals), so a landscape is one value wherever a
 // photo is one. "hacasa:land-lake" is from the beta that also had a realistic style; it shows the same drawing.
 import { html } from "lit";
+import { html as shtml, unsafeStatic } from "lit/static-html.js";
 import { t } from "./i18n.js";
 import { weatherOf } from "./outside.js";
 import { homeAt } from "./astro.js";
 import { motionOn } from "./motion.js";
-import { landThumb } from "./land.js";
+import { landThumb, LAND_TAG } from "./land.js";
+const LAND = unsafeStatic(LAND_TAG);
 import { VISITORS } from "./land-life.js";
 import { landTry } from "./land-settings.js";
 import { planesIn } from "./planes.js";
 import { festAt, festLand } from "./fest.js";
 
-export const SCENES = () => ({ mountains: t("Bergen"), lake: t("Aan het meer"), dunes: t("Duinen"), city: t("Stad") });
+/** scenes a dev build adds (dev/private, never in a release): id → () => its name */
+export const MORE = {};
+export const SCENES = () => ({ mountains: t("Bergen"), lake: t("Aan het meer"), dunes: t("Duinen"), city: t("Stad"), ...Object.fromEntries(Object.entries(MORE).map(([k, f]) => [k, f()])) });
 /** the animals and more that come by in a scene, to bring one in while trying: [kind, name] */
 export const visitorsOf = scene => { const N = { deer: t("Herten"), stag: t("Edelhert"), fox: t("Vos"), hare: t("Haas"), swans: t("Zwanen"), ducks: t("Eenden"), caravan: t("Karavaan"), eagle: t("Roofvogel"), geese: t("Ganzen"), flock: t("Vogels"), starlings: t("Spreeuwen"), gulls: t("Meeuwen"), balloon: t("Luchtballon"), plane: t("Vliegtuig") }; return (VISITORS[scene] || VISITORS.mountains).map(k => [k, N[k]]); };
 
@@ -25,13 +29,13 @@ const still = p => !motionOn() || !!p.config?.perfMode;
 export function landScene(p, scene, { at, cond, weather = true, life, show, small, halt, page, planes } = {}) {
   const wx = weather || cond ? weatherOf(p, cond) : { ...CLEAR, temp: weatherOf(p).temp }, loc = homeAt(p).map(v => Math.round(v * 100) / 100);
   if (!at && !small) at = festAt(p);   // a holiday or a season being tried in the settings: on its own date
-  return html`<hcn-land cfg=${JSON.stringify({ scene, at: at ? +at : undefined, loc, wx, fest: small ? undefined : festLand(p), life: life || undefined, show: show || undefined, small: small || undefined, page: page || undefined, planes: planes || undefined, still: small || halt || still(p) || undefined })}></hcn-land>`;
+  return shtml`<${LAND} cfg=${JSON.stringify({ scene, at: at ? +at : undefined, loc, wx, fest: small || MORE[scene] ? undefined : festLand(p), life: life || undefined, show: show || undefined, small: small || undefined, page: page || undefined, planes: planes || undefined, still: small || halt || still(p) || undefined })}></${LAND}>`;
 }
 
 /* ---------- as the background of a page ---------- */
-const ID = /^hacasa:(?:land|art)-(mountains|lake|dunes|city)((?::(?:clear|off|often))*)$/;
+const ID = /^hacasa:(?:land|art)-([a-z]+)((?::(?:clear|off|often))*)$/, BUILT = ["mountains", "lake", "dunes", "city"];
 /** { scene, weather: false = always a clear sky, life: "off", "often" or undefined (now and then) }, null for anything else */
-export const landOf = v => { const m = typeof v === "string" && ID.exec(v), o = m ? m[2].split(":") : []; return m ? { scene: m[1], weather: !o.includes("clear"), life: ["off", "often"].find(x => o.includes(x)) } : null; };
+export const landOf = v => { let m = typeof v === "string" && ID.exec(v); if (m && !BUILT.includes(m[1]) && !MORE[m[1]]) m = null; const o = m ? m[2].split(":") : []; return m ? { scene: m[1], weather: !o.includes("clear"), life: ["off", "often"].find(x => o.includes(x)) } : null; };
 export const isLand = v => !!landOf(v);
 export const landId = ({ scene = "mountains", weather = true, life } = {}) => `hacasa:art-${scene}${weather === false ? ":clear" : ""}${["off", "often"].includes(life) ? ":" + life : ""}`;
 export const landName = v => { const o = landOf(v); return o ? SCENES()[o.scene] : ""; };

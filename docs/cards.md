@@ -230,7 +230,10 @@ On the right stand the **UV index** (by day) and the **outdoor air quality**, ea
 | Air quality | an AQI sensor you choose |
 | Pollen (in the popup) | DWD Pollenflug or Kleenex Pollenradar |
 
-Each has its own switch in the card's settings, and you can pick another source there. That is also where you choose the **weather style**: *realistic*, *simple* (line icons) or *drawn* (flat illustrations), for every weather icon in the panel.
+Each has its own switch in the card's settings, and you can pick another source there. The card's settings also have its look:
+
+- **Weather backdrop**, behind the card and at the top of the forecast: *plain* (nothing, a card like the others), *simple* (a soft glow in the colour of the weather), *realistic* (that glow with clouds, rain and drops on the glass) or *drawn* (flat illustrations). With *drawn* you also choose the **weather sky**: in colour, or soft.
+- **Weather icons**, on the card, in the forecast and on the screensaver: *realistic*, *simple* (lines) or *drawn*. A [weather widget](rooms.md#widgets-next-to-the-title) can have its own.
 
 Tap the card for the [forecast](extras.md#weather).
 

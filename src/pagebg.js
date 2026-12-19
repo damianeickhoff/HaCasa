@@ -8,6 +8,7 @@
 import { slug } from "./util.js";
 import { bgMode, timedImage } from "./livephoto.js";
 import { isLand, landId } from "./saver-land.js";
+import { isAbstract } from "./abstract.js";
 
 export const ROOM_PHOTO = "/local/images/rooms/{slug}.jpg", HOME_PHOTO = "/local/images/rooms/home.jpg";
 export const homeOwn = c => c?.homeImage && c.homeImage !== HOME_PHOTO ? c.homeImage : undefined;
@@ -39,12 +40,16 @@ export function defaultList(p, room) { const d = defaultBg(p.config); return [..
 /** the page's own background right now, or undefined when it follows the default */
 export function ownNow(p, room) { const pc = pageBg(p.config, room ? room.id : "home"); return timedImage(pc, undefined, p.bgEnv) || pc.image || room?.pic || undefined; }
 export function bgList(p, room) { const own = ownNow(p, room); return own ? [own] : defaultList(p, room); }
-/** brightness, blur, crop, overlay and whether a background from HaCasa moves: the page's, and where it follows the default also the default's ("normal" on the page = not that) */
+/** brightness, blur, crop, overlay and whether a background from HaCasa moves: the page's, and where it leaves one alone the
+ *  default's ("normal" on the page = not that). Brightness, blur and overlay come from the default on every page, also one
+ *  with a photo of its own (an area picture too); crop and movement only where the page shows the default's picture, they
+ *  belong to that picture. A colour field from HaCasa has nothing to dim or blur, so it takes only the overlay */
 export function lookOf(p, key) {
   const live = (p.preview || p)._bgLive, lv = (o, page) => live?.page === page ? { ...o, [live.k]: live.v } : o;   // a slider that is being dragged (bgLookFields)
   const pc = lv(pageBg(p.config, key), key), room = key === "home" ? null : p.rooms?.find(r => r.id === key);
-  if (ownNow(p, room)) return pc;
-  const d = lv(defaultBg(p.config), ""), { wash, washColor, washA } = pc.wash ? pc : d; return { dim: pc.dim ?? d.dim, bgBlur: pc.bgBlur ?? d.bgBlur, bgPos: pc.bgPos || d.bgPos, bgMove: pc.bgMove || d.bgMove, wash, washColor, washA };
+  const own = ownNow(p, room), field = isAbstract(own) && !isLand(own);
+  const d = lv(defaultBg(p.config), ""), { wash, washColor, washA } = pc.wash ? pc : d;
+  return { dim: pc.dim ?? (field ? undefined : d.dim), bgBlur: pc.bgBlur ?? (field ? undefined : d.bgBlur), bgPos: own ? pc.bgPos : pc.bgPos || d.bgPos, bgMove: own ? pc.bgMove : pc.bgMove || d.bgMove, wash, washColor, washA };
 }
 /** everything about a page's background, to put aside or clear in one go */
 export const BG_KEYS = ["image", "bgMode", "imageNight", "nightBy", "times", "imageLit", "fx", "dim", "bgBlur", "bgPos", "bgMove", "wash", "washColor", "washA"];

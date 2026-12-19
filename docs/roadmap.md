@@ -48,6 +48,7 @@ Each of these has its own issue on GitHub. Add a 👍 or tell what you would wan
   <a href="https://github.com/damianeickhoff/HaCasa/issues/295"><span class="hc-status">Planned</span><code>#295</code><b>Your own custom pages</b>Add pages of your own and fill them with cards.</a>
   <a href="https://github.com/damianeickhoff/HaCasa/issues/296"><span class="hc-status">Planned</span><code>#296</code><b>More customization for the More pages</b>Reorder, hide and change the pages under More.</a>
   <a href="https://github.com/damianeickhoff/HaCasa/issues/297"><span class="hc-status">Planned</span><code>#297</code><b>The look and feel of cards and pills</b>More control over corners, colours, sizes and transparency.</a>
+  <a href="https://github.com/damianeickhoff/HaCasa/issues/322"><span class="hc-status">Planned</span><code>#322</code><b>A better media card and media pop-up</b>Clearer about what is playing, with source and speakers easier to reach.</a>
 </div>
 
 ## Recently shipped

@@ -8,6 +8,7 @@ import { widgetKey } from "./widgets.js";
 import { festTryKey } from "./fest.js";
 import { html, nothing } from "lit";
 import { t } from "./i18n.js";
+import { lookOf, lookCount, lookReset } from "./looks.js";
 import { TAG } from "./util.js";
 import { renderSettings } from "./settings.js";
 import { addTrial, markOf, learnKey, savePageFrom, fullPop, closeAdd, leaveCard } from "./addpanel.js";
@@ -25,13 +26,24 @@ function whoPicker(p) {
     ${p.whoMenu ? html`<div class="stcatch" @click=${() => toggle(false)}></div><div class="stmenu" role="listbox" aria-label=${t("Dashboard van")}>${list.map(x => html`<button role="option" aria-selected=${x.id === cur ? "true" : "false"} class=${x.id === cur ? "on" : ""} @click=${() => { toggle(false); if (x.id !== cur) p.viewAs(x.id === me ? null : x.id); }}><ha-icon icon=${x.admin ? "mdi:account-key-outline" : "mdi:account-outline"}></ha-icon><span>${x.id === me ? t("Jij ({name})", { name: x.name }) : x.name}${x.id !== me && !hasProfile(x.id) ? html`<small>${t("nog niet ingericht")}</small>` : nothing}</span></button>`)}</div>` : nothing}
   </div>`;
 }
-/** the line under the top bar while you look at someone else's dashboard */
-function whoBanner(p) {
-  if (!viewing()) return nothing;
-  const name = p._people?.find(x => x.id === viewing())?.name || "";
-  return html`<div class="stwhob"><ha-icon icon="mdi:account-eye-outline"></ha-icon><span>${t("Je past het dashboard van {name} aan. Instellingen met Hele huis gelden voor iedereen.", { name })}</span>
-    ${!hasProfile(viewing()) ? html`<button @click=${() => p.copyMineTo(viewing())}>${t("Begin met mijn dashboard")}</button>` : nothing}
-    <button @click=${() => p.viewAs(null)}>${t("Terug naar het mijne")}</button></div>`;
+/** a translated sentence with its values in bold: the values go in as markers, so the words around them stay the language's own */
+function bold(key, vals) {
+  const names = Object.keys(vals), parts = t(key, Object.fromEntries(names.map((k, i) => [k, `\u0001${i}\u0001`]))).split(/\u0001(\d+)\u0001/);
+  return parts.map((x, i) => i % 2 ? html`<b>${vals[names[+x]]}</b>` : x);
+}
+/** one line under the top bar: whose dashboard you change (someone else's) and for which devices (looks.js), each with its way back */
+function scopeBanner(p) {
+  const who = viewing(), k = p._lookFor && p.draft ? p._lookFor : null; if (!who && !k) return nothing;
+  const name = who ? p._people?.find(x => x.id === who)?.name || "" : "", kind = k ? { phone: t("telefoons"), tablet: t("tablets"), computer: t("computers") }[k] : "", n = k ? lookCount(p.draft, k) : 0;
+  const text = who && k ? bold("Dashboard van {name}, uiterlijk en achtergronden alleen voor {kind}", { name, kind })
+    : who ? bold("Je past het dashboard van {name} aan. Instellingen met Hele huis gelden voor iedereen.", { name })
+    : bold("Uiterlijk en achtergronden alleen voor {kind} · kaarten en pagina's blijven overal hetzelfde", { kind });
+  const more = [k && t("Kaarten en pagina's blijven op alle apparaten hetzelfde."), who && k && t("Instellingen met Hele huis gelden voor iedereen.")].filter(Boolean).join(" ");
+  return html`<div class="stwhob"><ha-icon icon=${who ? "mdi:account-eye-outline" : "mdi:devices"}></ha-icon><span title=${more}>${text}</span>
+    ${n ? html`<button title=${n === 1 ? t("1 eigen instelling.") : t("{n} eigen instellingen.", { n })} @click=${() => { if (confirm(t("Alles wat {kind} anders hebben weghalen? Ze volgen dan weer alle apparaten.", { kind }))) { p.sundo = [...(p.sundo || []), p.draft].slice(-60); p.draft = { ...p.draft, ...lookReset(p.draft, k) }; } }}>${t("Zelfde als alle apparaten")}</button>` : nothing}
+    ${k ? html`<button @click=${() => { p._lookFor = null; p.pvDev = ""; p.requestUpdate(); }}>${who ? t("Alle apparaten") : t("Terug naar alle apparaten")}</button>` : nothing}
+    ${who && !hasProfile(who) ? html`<button @click=${() => p.copyMineTo(who)}>${t("Begin met mijn dashboard")}</button>` : nothing}
+    ${who ? html`<button @click=${() => p.viewAs(null)}>${t("Terug naar het mijne")}</button>` : nothing}</div>`;
 }
 
 /** a setting (field label or group title) → the part of the page it changes, lit up while the pointer is on it */
@@ -100,8 +112,8 @@ export function renderStudio(p) {
         <div class="stpage">${pagePicker(p, key, sel)}</div>
         <div class="stdev" title=${t("Bewerken: de pagina zoals die nu is, om kaarten te schikken. Voorbeeld: precies wat het scherm nu toont, zonder knoppen")}>${[["", t("Bewerken"), "mdi:pencil-outline"], ["live", t("Voorbeeld"), "mdi:eye-outline"]].map(([k, l, i]) => html`<button class=${(p.pvLive ? "live" : "") === k ? "on" : ""} @click=${() => { p.pvLive = !!k; p.shl = null; p.requestUpdate(); }}><ha-icon icon=${i}></ha-icon>${l}</button>`)}</div>
         ${whoPicker(p)}
-        <div class="stdev">${[["", t("Computer"), "mdi:monitor"], ["tablet", t("Tablet"), "mdi:tablet"], ["phone", t("Telefoon"), "mdi:cellphone"]].map(([k, l, i]) => html`<button class=${(p.pvDev || "") === k ? "on" : ""} @click=${() => { p.pvDev = k; p.shl = null; }}><ha-icon icon=${i}></ha-icon>${l}</button>`)}</div>
-        ${whoBanner(p)}
+        <div class="stdev" title=${t("Voor welke apparaten je het uiterlijk en de achtergronden aanpast, en hoe het voorbeeld eruitziet. Kaarten en pagina's zijn op alle apparaten hetzelfde")}>${[["", t("Alle apparaten"), "mdi:devices"], ["computer", t("Computer"), "mdi:monitor"], ["tablet", t("Tablet"), "mdi:tablet"], ["phone", t("Telefoon"), "mdi:cellphone"]].map(([k, l, i]) => html`<button class=${(p._lookFor || "") === k ? "on" : ""} @click=${() => { p._lookFor = k || null; p.pvDev = k === "tablet" || k === "phone" ? k : ""; p.shl = null; p.requestUpdate(); }}><ha-icon icon=${i}></ha-icon>${l}${k && lookOf(p.draft, k) ? html`<i class="lkdot" title=${t("heeft een eigen uiterlijk")}></i>` : nothing}</button>`)}</div>
+        ${scopeBanner(p)}
       </div>
       <div class="sframe"></div>
       <span class="stinfo">${t("{w} × {h}, verkleind tot {n}%", { w: p._pvSize?.w || p.clientWidth, h: p._pvSize?.h || p.clientHeight, n: Math.round((p._pvScale || 1) * 100) })}${!p.pvLive && dynOrdered(p, key) ? " · " + t("in de volgorde van nu") : ""}</span>
@@ -215,7 +227,8 @@ export function syncPreview(p) {
   // a card being added stands on the page already: the preview runs on the settings as they would be with it (addpanel.js)
   const tr = addTrial(p), mark = markOf(p, tr), mk = mark ? [mark.page, mark.key, mark.tag, mark.ghost, mark.sel, p.sadd?.adding?.at, p.pvDev].join("|") : "";
   if (tr?.config && pv.config !== tr.config && !pv.editDrag) pv.editOrder = null;
-  Object.assign(pv, { hass: p.hass, panel: p.panel, narrow: p.narrow, route: p._pvRoute, config: tr?.config || p.draft || p.config, userConfig: p.userConfig, now: p.now,
+  Object.assign(pv, { hass: p.hass, panel: p.panel, narrow: p.narrow, route: p._pvRoute, config: tr?.config || p.draft || p.rawConfig,   // the preview puts the look of the device picked above it on top (panel.js: config)
+    userConfig: p.userConfig, now: p.now,
     notifications: p.notifications, events: p.events, cardEvents: p.cardEvents, birthdayEvents: p.birthdayEvents, wx: p.wx, templates: tr?.templates || p.templates, edit: !p.pvLive, editKey: key });
   pv.classList.toggle("phed", !!p._phEdit);
   pv._mark = mark; pv.classList.toggle("marked", phone && !!mark);   // on a phone the sheet covers the cards: the title makes room, so the card shows above it
@@ -250,6 +263,7 @@ export const studioStyles = `
   .studio .stwhob{flex:1 0 100%;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 10px;padding:7px 8px 7px 14px;border-radius:var(--hc-radius-lg);background:#fbe9c4;color:#3b2a0c;font-size:12.5px;font-weight:500}   /* literal: a fixed amber note, readable on the dark and the light studio */
   .studio .stwhob>ha-icon{--mdc-icon-size:17px;color:#a86a00}   /* literal: amber note */
   .studio .stwhob span{flex:0 1 auto}
+  .studio .stwhob b{font-weight:700}
   .studio .stwhob button{border:0;border-radius:999px;padding:5px 12px;background:rgba(59,42,12,.1);color:inherit;font:inherit;font-size:12px;font-weight:600;cursor:pointer}   /* literal: amber note */
   .studio .stwhob button:last-child{background:#3b2a0c;color:#fbe9c4}   /* literal: amber note */
   .studio .stpbtn{display:inline-flex;align-items:center;gap:8px;height:38px;border:0;border-radius:999px;padding:0 12px 0 14px;background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}

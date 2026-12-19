@@ -362,7 +362,7 @@ export function inFront(p, key, list, r, now = widgetTime(p, key)) {
 /** one widget as the page shows it. on: it is the one in front (a camera streams and a track counts only then) */
 function block(p, w, r, now, on) {
   const def = WIDGETS[w.k];
-  if (w.k === "weather") return p.renderWx(p.home.weather, true);
+  if (w.k === "weather") return p.renderWx(p.home.weather, true, w.hours !== false, w.icons);
   let v; try { v = def.view(p, w, r, now, on); } catch (e) { console.warn("[hacasa-nova] widget " + w.k, e); noteError("widget " + w.k, e); return nothing; }
   const open = v.tap ? ev => { ev.stopPropagation(); v.tap(); } : null;
   return html`<div class=${`wdw wd-${w.k} ${v.cls || ""}`} role=${v.tap ? "button" : "group"} tabindex=${v.tap && on ? "0" : "-1"} aria-label=${def.name()} @click=${open || nothing} @keydown=${ev => { if (open && ev.target === ev.currentTarget && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); open(ev); } }}>
@@ -399,7 +399,7 @@ export function widgetSpot(p, key, r = null) {
   if (phone && !onPhone) return nothing;
   if (!list.length) return edit ? html`<div class="wdg"><button class="wdadd" @click=${ev => { ev.stopPropagation(); p.openPopup({ type: "page", key, tab: "widget" }); }}><ha-icon icon="mdi:plus"></ha-icon>${t("Widget toevoegen")}</button></div>` : nothing;
   const now = widgetTime(p, key), draw = (w, on) => ready(p, w, r) ? block(p, w, r, now, on) : hint(p, key, w);
-  if (list.length === 1 && list[0].k === "weather" && ready(p, list[0], r)) return p.renderWx(p.home.weather, onPhone);   // only the weather: the block as it always was
+  if (list.length === 1 && list[0].k === "weather" && ready(p, list[0], r)) return p.renderWx(p.home.weather, onPhone, list[0].hours !== false, list[0].icons);   // only the weather: the block as it always was
   if (list.length === 1) return html`<div class="wdg">${draw(list[0], true)}</div>`;
   const f = inFront(p, key, list, r, now), i = list.indexOf(f.w);
   return html`<div class="wdg many" role="group" aria-roledescription="carousel" aria-label=${t("Widgets")}>
