@@ -7,7 +7,7 @@ import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { t, locale } from "./i18n.js";
 import { isAdmin, profilesOn } from "./profiles.js";
-import { domain, num, unavailable, icon, labelClick } from "./util.js";
+import { domain, num, unavailable, icon, labelClick, rectOf } from "./util.js";
 import { cardFor, homeCards, findCard, anyIco, cardCfg, actionCard, showsByItself } from "./cards.js";
 import { GRAPH_HOURS } from "./graph.js";
 import { newAgendaKey, allCalendars } from "./agenda-card.js";
@@ -42,7 +42,7 @@ function editDown(p, key, ev) {
     dragging = true; from = keysNow(); p.editDrag = key; try { shield.setPointerCapture(ev.pointerId); } catch {}
     const card = shield.closest(".ecard")?.querySelector(":scope > .card");
     if (!card) return;                                                   // a card that renders nothing (its entity is gone): the slot still moves, just without a lifted copy
-    const r = card.getBoundingClientRect();
+    const r = rectOf(card);
     ox = x0 - r.left; oy = y0 - r.top;
     z = parseFloat(getComputedStyle(card).zoom) || 1;
     ghost = card.cloneNode(true); ghost.classList.add("dragghost"); ghost.style.zoom = z; ghost.style.width = r.width / z + "px"; ghost.style.height = r.height / z + "px";
@@ -57,7 +57,7 @@ function editDown(p, key, ev) {
     const strip = shield.closest(".strip"); if (!strip) return;
     const cards = [...strip.querySelectorAll(".ecard:not(.etemp)")], keys = cards.map(c => c.dataset.key);
     // drop slot: the card nearest to the pointer (a row on desktop, a grid on phones), after it when the pointer is past its centre
-    let near = -1, best = Infinity, rects = cards.map(c => c.getBoundingClientRect());
+    let near = -1, best = Infinity, rects = cards.map(rectOf);
     rects.forEach((r, i) => { const d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)); if (d < best) { best = d; near = i; } });
     if (near < 0) return;
     let idx = near + (e.clientX > rects[near].left + rects[near].width / 2 ? 1 : 0);

@@ -103,15 +103,16 @@ Home Assistant's notifications appear in **Attention** and in the notification l
 
 ### On a phone
 
-A phone has no notification line under the greeting on the home page. Its messages are in the bell, which is there without switching it on:
+A phone has no notification line under the title. Its messages are in the bell, which is there without switching it on:
 
 - **Now** is what is going on: an official weather warning, an open door, a bin that is collected today or tomorrow, an appliance that is done, forgotten lights, a new version of HaCasa. You can't dismiss these. They go away when they are solved, and until then the number on the bell counts them.
+- **The name of the room**, when a room page is open: what that room's own line says, such as what is playing, the lights and motion. These don't count.
 - **Good to know** is the rest: energy, your next appointment, appliances that are running, active modes and your own lines. These don't count.
 - **From Home Assistant** are the normal notifications, with *Read* and *Dismiss*.
 
-Tap a message to open what it is about. The **dots** next to it hide that one until the next time it happens, on this device, or stop that kind of message. You switch a kind back on under *Page settings → Notification line* of the home page. With every kind off and **Notices** off too, the bell is gone.
+Tap a message to open what it is about. The **dots** next to it hide that one until the next time it happens, on this device, or stop that kind of message. You switch a kind back on under *Page settings → Notification line* of the home page, or of the room it came from. With every kind off and **Notices** off too, the bell is gone.
 
-Rooms keep their own notification line, and so do tablets and computers.
+Tablets and computers keep the line under the title.
 
 ## Connection
 

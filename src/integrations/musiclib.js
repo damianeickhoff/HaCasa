@@ -89,7 +89,11 @@ export function queueId(p) {
   return null;
 }
 const qask = (p, service, data) => p.hass.callWS({ type: "call_service", domain: "mass_queue", service, service_data: { config_entry_id: queueId(p), ...data }, return_response: true }).then(r => r?.response || {});
-const cmd = (p, command, data = {}) => qask(p, "send_command", { command, data }).then(r => r.response);
+/* the answer sits under "result" since mass_queue 1.0.0, under "response" before. 1.0.0 also hands Home Assistant nothing when
+   the answer is empty (an empty list, or a command without one, like the heart), which Home Assistant reports as an error
+   although the command ran: that is an empty answer here */
+const cmd = (p, command, data = {}) => qask(p, "send_command", { command, data }).then(r => "result" in r ? r.result : r.response,
+  e => { if (/NoneType/.test(e?.message || "")) return null; throw e; });
 const dbId = uri => (String(uri || "").match(/^library:\/\/playlist\/(\d+)$/) || [])[1] || null;
 /* the playlists that can take tracks: in the library, not dynamic, on a provider that edits (Music Assistant's own, or a
    streaming service that allows it) */
@@ -123,7 +127,19 @@ function albTracks(p, x, c) {
 }
 /* the queue of the speaker that plays (mass_queue): a few tracks before the one playing and what comes after; loaded again
    when the track changes, so the one playing is always in it */
-export const QU = { key: "", at: 0, busy: false, items: null, shown: "" };
+export const QU = { key: "", at: 0, busy: false, items: null, shown: "", moved: "" };
+/* mass_queue 1.0.0 keeps its copy of the queue until the number of tracks changes, so after moving or shuffling it still
+   gives the old order. From then on (QU.moved) this queue comes from Music Assistant itself, in the same shape */
+export const queueMoved = np => { QU.moved = np?.queue || ""; QU.at = 0; };
+async function ownQueue(p, np) {
+  const q = await cmd(p, "player_queues/get", { queue_id: np.queue }), at = +q?.current_index || 0, offset = Math.max(0, at - 5);
+  const r = await cmd(p, "player_queues/items", { queue_id: np.queue, limit: 60, offset });
+  const items = (r || []).map(k => { const m = k.media_item || {}, g = [k.image, m.image, ...(m.metadata?.images || [])].find(x => x?.remotely_accessible && x.path);
+    return { uri: m.uri || "", type: "track", name: m.name || k.name || "", artist: (m.artists || []).map(a => a.name).filter(Boolean).join(", "), album: m.album?.name || "",
+      img: okImg(g?.path || ""), fav: !!m.favorite, qid: k.queue_item_id, play: true, radio: m.media_type === "radio" }; }).filter(y => y.qid && y.uri);
+  if (!items.length) throw new Error("no queue");
+  return { items, cur: r[at - offset]?.queue_item_id || "" };
+}
 export function queueList(p) {
   const np = nowPlaying(p); if (!np?.own || !queueId(p)) return null;   // only Music Assistant's own queue; what another app plays has none here
   const key = np.id + "|" + np.title;
@@ -131,15 +147,17 @@ export function queueList(p) {
     if (QU.key.split("|")[0] !== np.id) QU.items = null;
     QU.busy = true; QU.key = key; QU.at = Date.now();
     // a call can get lost (the connection to Home Assistant drops while it runs): give up after 15 s and ask again later
-    Promise.race([p.hass.callWS({ type: "call_service", domain: "mass_queue", service: "get_queue_items", service_data: { entity: np.id, limit_before: 5, limit_after: 54 }, return_response: true }),
-      new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 15000))])
-      .then(r => { QU.items = ((r?.response || {})[np.id] || []).map(k => ({ uri: k.media_content_id, type: "track", name: k.media_title || "", artist: k.media_artist || "", album: k.media_album_name || "",
+    const listed = () => p.hass.callWS({ type: "call_service", domain: "mass_queue", service: "get_queue_items", service_data: { entity: np.id, limit_before: 5, limit_after: 54 }, return_response: true })
+      .then(r => { const L = ((r?.response || {})[np.id] || []).map(k => ({ uri: k.media_content_id, type: "track", name: k.media_title || "", artist: k.media_artist || "", album: k.media_album_name || "",
         img: okImg(k.media_image), fav: !!k.favorite, qid: k.queue_item_id, play: true, radio: /:\/\/radio\//.test(k.media_content_id || "") })).filter(y => y.qid && y.uri);
         // the one playing: up to five come before it, so it is the last of the first six that is what the player plays. By
         // position, not by name: a radio station's entry is named after the station while the player names the song, and
         // the same station or track can stand in the queue more than once
-        const L = QU.items; let c = -1; for (let i = Math.min(5, L.length - 1); i >= 0 && c < 0; i--) if (L[i].uri === np.uri) c = i;
-        QU.cur = c >= 0 ? L[c].qid : ""; QU.curKey = key; queueCovers(p, np); })   // the covers come in on their own
+        let c = -1; for (let i = Math.min(5, L.length - 1); i >= 0 && c < 0; i--) if (L[i].uri === np.uri) c = i;
+        return { items: L, cur: c >= 0 ? L[c].qid : "" }; });
+    Promise.race([np.queue && QU.moved === np.queue ? ownQueue(p, np).catch(listed) : listed(),
+      new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 15000))])
+      .then(r => { QU.items = r.items; QU.cur = r.cur; QU.curKey = key; queueCovers(p, np); })   // the covers come in on their own
       .catch(() => { if (!QU.items) QU.at = Date.now() - 300000 + 10000; QU.items = QU.items || null; })   // nothing yet: try again in 10 s
       .finally(() => { QU.busy = false; p.requestUpdate(); });
   }
@@ -207,7 +225,8 @@ async function addTo(p, x, pl, name) {
 function removeFrom(p, list, y) {
   const id = dbId(list.uri); if (!id || !y.pos) return;
   p.openPopup({ type: "confirm", title: t("Uit de playlist"), big: y.name, sub: t("Uit {n} halen?", { n: list.name }), okLabel: t("Verwijderen"),
-    ok: () => qask(p, "remove_playlist_tracks", { playlist_id: id, positions_to_remove: [y.pos] }).then(() => { forget(list.uri); set(p, { sel: null }); p.showToast?.(t("Verwijderd uit {n}", { n: list.name }), 2500, "ok"); })
+    // through Music Assistant's own command: the action of mass_queue 1.0.0 no longer takes a list of positions
+    ok: () => cmd(p, "music/playlists/remove_playlist_tracks", { db_playlist_id: id, positions_to_remove: [y.pos] }).then(() => { forget(list.uri); setTimeout(() => { forget(list.uri); p.requestUpdate(); }, 4000); set(p, { sel: null }); p.showToast?.(t("Verwijderd uit {n}", { n: list.name }), 2500, "ok"); })
       .catch(() => p.showToast?.(t("Verwijderen lukte niet"), 3500)) });
 }
 /** the playlist picker (popup "mupl"): the playlists that take tracks, and a field to make a new one */
@@ -546,7 +565,7 @@ export function itemActs(p, y, { list = null, withPlay = false } = {}) {
 export function queueActs(p, y, now) {
   const pl = target(p); if (!pl) return nothing;
   const go = (svc, msg) => p.call("mass_queue", svc, { entity: queueOn(p, pl), queue_item_id: y.qid })
-    .then(() => { QU.at = 0; if (svc === "remove_queue_item") set(p, { sel: null }); else p.requestUpdate(); if (msg) p.showToast?.(msg, 2000, "ok"); }).catch(() => {});
+    .then(() => { if (svc.startsWith("move_")) queueMoved(nowPlaying(p)); QU.at = 0; if (svc === "remove_queue_item") set(p, { sel: null }); else p.requestUpdate(); if (msg) p.showToast?.(msg, 2000, "ok"); }).catch(() => {});
   const b = (icon, label, fn) => html`<button title=${label} @click=${ev => { ev.stopPropagation(); fn(); }}><ha-icon icon=${icon}></ha-icon></button>`;
   return html`${now ? nothing : html`${b("mdi:play", t("Afspelen"), () => go("play_queue_item"))}${b("mdi:playlist-play", t("Als volgende"), () => go("move_queue_item_next", t("Speelt hierna op {n}", { n: pl.name })))}
     ${b("mdi:chevron-up", t("Omhoog"), () => go("move_queue_item_up"))}${b("mdi:chevron-down", t("Omlaag"), () => go("move_queue_item_down"))}

@@ -4,7 +4,7 @@ import { t, locale, timeOpts } from "./i18n.js";
 import { html, nothing } from "lit";
 import { directive, Directive, PartType } from "lit/directive.js";
 import { classMap } from "lit/directives/class-map.js";
-import { icon, isOn, unavailable, num, relTime, shortDate, sinceText, domain, vpPhone, localDate } from "./util.js";
+import { icon, isOn, unavailable, num, relTime, shortDate, sinceText, domain, vpPhone, localDate, rectOf } from "./util.js";
 import { name, deviceName } from "./model.js";
 import { washDataQuiet } from "./integrations/washdata.js";
 import { mlibReady, mlibCard } from "./integrations/medialib.js";
@@ -67,6 +67,7 @@ const OWN = {
   "mdi:counter": "counter", "mdi:shape-outline": "shapes", "mdi:lan-disconnect": "network_off", "mdi:radar": "radar", "mdi:cctv": "camera", "mdi:door": "door",
   "mdi:window-closed-variant": "window", "mdi:fire": "gas", "mdi:flash-outline": "electric", "mdi:lightning-bolt-outline": "electric", "mdi:lightbulb-outline": "lamp",
   "mdi:trash-can-outline": "trash", "mdi:calendar-blank-outline": "calendar", "mdi:fan": "fan", "mdi:lock": "lock", "mdi:lock-open-variant": "lock_open", "mdi:lock-clock": "lock",
+  "mdi:shield-home-outline": "shield", "mdi:music-box-multiple-outline": "music", "mdi:movie-open-outline": "movie", "mdi:image-multiple-outline": "image", "mdi:dots-horizontal": "dots",
 };
 // entity-provided icons (System Monitor and the like) by keyword
 const OWN_RE = [[/cpu|chip|memory/, "chip"], [/harddisk|disk|database/, "harddisk"], [/thermometer|temperature/, "thermometer"], [/water|humidity/, "water"], [/battery/, "battery"],
@@ -326,10 +327,12 @@ export function mediaCard(p, e) {
   </div>`;
 }
 
+/** the state of a cover in words */
+export const coverText = s => ({ open: t("Open"), closed: t("Dicht"), opening: t("Gaat open"), closing: t("Gaat dicht") })[s?.state] || s?.state;
 export function coverCard(p, e) {
   const s = e.state, un = unavailable(s), pos = num(s?.attributes?.current_position), cfg = cardCfg(p, e.id);
   const on = s?.state === "open" || s?.state === "opening";
-  const st = { open: t("Open"), closed: t("Dicht"), opening: t("Gaat open"), closing: t("Gaat dicht") }[s?.state] || s?.state;
+  const st = coverText(s);
   const act = (svc) => ev => { ev.stopPropagation(); p.call("cover", svc, { entity_id: e.id }); };
   const feat = s?.attributes?.supported_features || 0, hasPos = pos != null && (feat & 4);
   // up / stop / down along the bottom (stop matters for shutters that don't report their position reliably) and, for a
@@ -919,7 +922,7 @@ export const condIcon = c => ({ "clear-night": "mdi:weather-night", cloudy: "mdi
 function railDrag(ev, lo, hi, step, target, commit) {
   if (!ev.isPrimary || ev.button !== 0 || ev.target.closest("button") || hi <= lo || step <= 0) return;
   ev.stopPropagation();
-  const rail = ev.currentTarget, thumb = rail.querySelector("b"), bounds = rail.getBoundingClientRect();
+  const rail = ev.currentTarget, thumb = rail.querySelector("b"), bounds = rectOf(rail);
   const pointer = ev.pointerId, pad = 26;
   const preview = value => {
     rail.style.setProperty("--v", Math.max(0, Math.min(100, (value - lo) / (hi - lo) * 100)).toFixed(1));
@@ -955,7 +958,7 @@ function railDrag(ev, lo, hi, step, target, commit) {
  *  value counts and the drag ends, instead of following the next finger or mouse that moves (#198). */
 function vsliderDrag(ev, fn) {
   ev.stopPropagation();
-  const el = ev.currentTarget, r = el.getBoundingClientRect(), ends = ["pointerup", "pointercancel", "blur"];
+  const el = ev.currentTarget, r = rectOf(el), ends = ["pointerup", "pointercancel", "blur"];
   const pct = y => Math.max(0, Math.min(100, Math.round((r.bottom - y) / r.height * 100)));
   let last = 0, at = 0;
   const move = e => { const v = at = pct(e.clientY); el.style.setProperty("--v", v + "%"); if (Date.now() - last > 250) { last = Date.now(); fn(v); } };

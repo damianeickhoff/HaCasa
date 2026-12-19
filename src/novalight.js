@@ -8,7 +8,7 @@ import { SOLID } from "./classic.js";
 export const novaLightStyles = `
   :host(.nlight){
     --hc-ink-rgb:29,29,31; --hc-ink-inverse-rgb:255,255,255; --icof:brightness(.1); --hc-lit-icof:brightness(.1);
-    --hc-surface:rgb(255 255 255 / .58); --hc-lit:var(--hc-lit-color,rgb(255 255 255 / .95)); --hc-lit-tinted:rgb(255 255 255 / .8);
+    --hc-surface:rgb(255 255 255 / .78); --hc-lit:var(--hc-lit-color,rgb(255 255 255 / .95)); --hc-lit-tinted:rgb(255 255 255 / .8);
     --hc-pane-rgb:242,242,245; --hc-pane-2-rgb:252,252,253; --hc-pane-solid:#f6f6f8; --hc-page:#e8e8eb;   /* literal: the light panes */
     --hc-shadow-k:.5;
     --hc-wash:radial-gradient(90% 70% at 18% 62%,rgb(250 250 250 / .6) 0%,rgb(250 250 250 / 0) 100%),linear-gradient(to bottom,rgb(248 248 248 / .55) 0%,rgb(248 248 248 / .38) 50%,rgb(248 248 248 / .5) 100%);   /* literal: a light wash over the photo */
@@ -22,15 +22,23 @@ export const novaLightStyles = `
   :host(.nlight) :is(img.ico,img[src^="data:image/svg"]){filter:var(--icof)}
   /* the pills, the top bar and the round buttons: white glass too (they were the ink at a low alpha: grey on a light page) */
   :host(.nlight) :is(${SOLID}),:host(.nlight) .nav .links,:host(.nlight) .banner{background:rgb(255 255 255 / .55);border-color:rgb(255 255 255 / .7)}   /* literal: white glass */
+  /* the phone's bottom bar: white glass on a light page needs an edge of its own, a close shadow under it and a wider one around it */
+  @media (max-width:900px){ :host(.nlight) :is(.btabs,.bnav .sbtn){border-color:rgba(var(--hc-shadow-rgb),.08);box-shadow:var(--hc-highlight),0 1px 3px rgba(var(--hc-shadow-rgb),.1),0 8px 26px rgba(var(--hc-shadow-rgb),.16)} }
   @media (max-width:900px){ :host(.nlight) .banner{background:rgb(250 250 252 / .82);border-color:rgb(255 255 255 / .8)} }   /* literal: light pane, the motion pill of a phone */
   :host(.nlight) .card{border-color:rgb(255 255 255 / .7)}   /* literal: the glass edge */
-  @media (hover:hover){ :host(.nlight) .card:hover{background-color:rgb(255 255 255 / .74)} :host(.nlight) .card.on:hover{background-color:white} }   /* literal: white glass */
+  /* the room bar on top: on a light sky its edge vanished, so a fuller white rim and a white inner line instead of the dark one */
+  :host(.nlight) .nav .pill{border-color:rgb(255 255 255 / .95);--hc-highlight:0 0 0 1px rgb(255 255 255 / .6) inset}   /* literal: white glass edge, the same on the menu and the pills beside it */
+  @media (hover:hover){ :host(.nlight) .card:hover{background-color:rgb(255 255 255 / .88)} :host(.nlight) .card.on:hover{background-color:white} }   /* literal: white glass */
   /* a player with its cover or its app's colour: enough white over it for the dark text, whatever the cover */
   :host(.nlight) .card:is(.art,.appart)::before{background:rgb(250 250 252 / .78)}   /* literal: white glass */
   :host(.nlight) .card.appart .appi{color:white}   /* literal: on the app's own colour */
   /* popups, menus, the bell and the floating player: light frosted panes; a highlighted row is white, not the dark ink */
   :host(.nlight) :is(.popup,.pmenu,.tdrop,.menu .dd,.toast,.npbar,.npsheet){background:rgb(250 250 252 / .82);border-color:rgb(255 255 255 / .8)}   /* literal: light pane */
   :host(.nlight) .tdrop form input{background:var(--hc-fill-2)}   /* Assist: the dark well looked switched off */
+  :host(.nlight) .overlay::before{background:rgb(28 28 32 / .14)}   /* literal: a soft grey dim behind a light popup */
+  /* the list of a dropdown: the browser drew it dark (color-scheme:dark and dark options from Nova's dark look) */
+  :host(.nlight) select{color-scheme:light}
+  :host(.nlight) select option{color:var(--hc-ink);background:#fff}   /* literal: the browser's own list, behind no glass */
   :host(.nlight) .np-back{background:rgba(var(--hc-pane-rgb),.4)}
   :host(.nlight) .popup li.on{background:white;border-color:var(--hc-line)}   /* literal: a highlighted row in a light pane */
   /* rain on the weather card: the pale blue is for a dark card, on a light one it takes Classic's deeper blue (the colour sky, .wxdc, keeps its own) */

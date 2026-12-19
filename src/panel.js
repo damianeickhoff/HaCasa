@@ -3,7 +3,7 @@
 import { ACTION_CARD_PREFIX } from "./action-card.js";
 import { loadCalendarColors } from "./calendar.js";
 import { wantedCalendars, isAgenda } from "./agenda-card.js";
-import { labHass, labConfig, labUpdate, labShowAll } from "./lab.js";
+import { labHass, labConfig, labUpdate, labShowAll, labLayout, labLayoutDone } from "./lab.js";
 import { blurredBg, holdHass, takeHass } from "./perf.js";
 import { applyParts } from "./parts.js";
 import { applyTheme, themeTokens } from "./themes.js";
@@ -55,7 +55,8 @@ import { graphCard } from "./graph.js";
 import { fetchNumeric, thin, batteryEta, modeList, toggleMode } from "./extras3.js";
 import { airCard, enCfg, oneEnergy } from "./cards2.js";
 import { deviceName } from "./model.js";
-import { setViewport, vpW, vpH, vpPhone, vpSmall, isPhone } from "./util.js";
+import { setViewport, vpW, vpH, vpPhone, vpSmall, isPhone, rectOf } from "./util.js";
+import { withLook, lookKind } from "./looks.js";
 import { VERSION, BASE, TAG, icon, slug, isOn, unavailable, isDown, comfort, humidityText, greeting, clock, relTime, navigate, num, sinceText } from "./util.js";
 import { ghost, tw, afterRender, setMotion } from "./motion.js";
 import { imageSrc } from "./photopick.js";
@@ -95,7 +96,7 @@ class HacasaNova extends LitElement {
   static styles = styles;
   static properties = {
     hass: { attribute: false, noAccessor: true }, narrow: { type: Boolean }, route: { attribute: false }, panel: { attribute: false },
-    config: { state: true }, popup: { state: true }, drawer: { state: true }, edit: { state: true }, editKey: { state: true }, editOrder: { state: true }, editDrag: { state: true }, iconPick: { state: true }, now: { state: true },
+    config: { state: true, noAccessor: true }, popup: { state: true }, drawer: { state: true }, edit: { state: true }, editKey: { state: true }, editOrder: { state: true }, editDrag: { state: true }, iconPick: { state: true }, now: { state: true },
     draft: { state: true }, draftOffer: { state: true }, doneMenu: { state: true }, viewUser: { state: true }, bgChip: { state: true }, whoMenu: { state: true }, saved: { state: true }, roomDrag: { state: true }, ghLatest: { state: true }, stab: { state: true }, thEd: { state: true }, sq: { state: true }, sopen: { state: true }, spage: { state: true }, sadd: { state: true }, tdrop: { state: true }, chat: { state: true }, attFilter: { state: true }, search: { state: true }, sysInfo: { state: true }, netHist: { state: true }, battEta: { state: true }, notifications: { state: true }, idle: { state: true }, toast: { state: true }, events: { state: true }, cardEvents: { state: true }, birthdayEvents: { state: true }, templates: { state: true }, navFloor: { state: true }, searchOpen: { state: true }, wx: { state: true }, stripScrolled: { state: true }, lightHist: { state: true }, climateHist: { state: true }, plugHist: { state: true }, plugTimers: { state: true }, sensFilter: { state: true }, sensGroup: { state: true }, pageFilter: { state: true }, pageGroup: { state: true }, energyHist: { state: true }, graphHist: { state: true }, todo: { state: true }, pvPage: { state: true }, pvDev: { state: true }, shl: { state: true }, sundo: { state: true },
   };
 
@@ -199,6 +200,16 @@ class HacasaNova extends LitElement {
     this.userConfig = u; this.applyConfig();
   }
   /** the configuration with these user settings */
+  /** the settings as this device shows them: the ones for all devices with this kind of device's own look on top (looks.js).
+   *  What is set here is kept as it is (rawConfig): drafts, saving and Cancel work on that */
+  get config() { return this._cfg; }
+  set config(v) { const old = this._cfg; this._raw = v; this._cfg = v && withLook(v, this.lookKind()); if (old !== this._cfg) this.requestUpdate("config", old); }
+  get rawConfig() { return this._raw; }
+  /** the kind of device whose look this panel shows: in the studio's preview the devices the changes are for (looks.js;
+   *  All devices = no look of a device), on a screen without that bar this screen's */
+  lookKind() { return this.preview && innerWidth > 900 ? this.preview._lookFor || null : lookKind(); }
+  /** the look to show right now: while the settings are open, the draft's */
+  get lookCfg() { return this.settings && this.draft ? withLook(this.draft, this.lookKind()) : this.config; }
   configWith(u) { return mergeConfig(DEFAULT_CONFIG, this.cardConfig, u); }
   applyConfig() { this.userConfig = oneEnergy(this.userConfig); this.cardConfig = oneEnergy(this.cardConfig); this.config = mergeConfig(DEFAULT_CONFIG, this.cardConfig, this._trial ? { ...(this.userConfig || {}), ...this._trial } : this.userConfig); labConfig(this); this.subscribeTemplates(); if (this.userConfig && !this._tplMigrated) { this._tplMigrated = true; this.migrateTemplates(); } }
   /** settings as a downloadable JSON file (the old config.json role) */
@@ -209,7 +220,7 @@ class HacasaNova extends LitElement {
   /** merge a JSON file (export or an old config.json) into the settings */
   importSettings(file) {
     const rd = new FileReader();
-    rd.onload = async () => { if (this.notLoaded()) return; try { const data = JSON.parse(rd.result); if (!data || typeof data !== "object") throw 0; const u = { ...mergeConfig(this.userConfig || {}, data), setupDone: true }; await saveUserConfig(this.hass, u, "import"); this.userConfig = u; this.applyConfig(); this._rebase(); if (this.settings) this.draft = JSON.parse(JSON.stringify(this.config)); else if (this.popup?.type === "wizard") this.popup = null; this.showToast(t("Instellingen geïmporteerd"), 3000, "ok"); } catch { this.showToast(t("Geen geldig instellingenbestand")); } };
+    rd.onload = async () => { if (this.notLoaded()) return; try { const data = JSON.parse(rd.result); if (!data || typeof data !== "object") throw 0; const u = { ...mergeConfig(this.userConfig || {}, data), setupDone: true }; await saveUserConfig(this.hass, u, "import"); this.userConfig = u; this.applyConfig(); this._rebase(); if (this.settings) this.draft = JSON.parse(JSON.stringify(this.rawConfig)); else if (this.popup?.type === "wizard") this.popup = null; this.showToast(t("Instellingen geïmporteerd"), 3000, "ok"); } catch { this.showToast(t("Geen geldig instellingenbestand")); } };
     rd.readAsText(file);
   }
   /** one render_template subscription per template card field; re-subscribed when the config changes */
@@ -256,9 +267,9 @@ class HacasaNova extends LitElement {
   async saveSettings(all = false) { if (this.notLoaded()) return; const chg = all ? diffList(this.draft, this.baseConfig) : [], how = { all: all && isAdmin() && profilesOn() && sharedChanges(chg), list: personalChanges(chg) }; const base = mergeConfig(DEFAULT_CONFIG, this.cardConfig), u = diffConfig(this.draft, base); try { await saveUserConfig(this.hass, u, null, diffConfig(this.baseConfig, base)); } catch (e) { console.warn("[hacasa-nova] save failed", e); noteError("saving the settings", e); this.showToast(t("Opslaan mislukt")); return false; }
     if (how.all) try { await storing(() => applyToAll(this.hass, USER_DATA_KEY, how.list, v => this.hass.callWS({ type: "frontend/set_user_data", key: USER_DATA_KEY, value: v }))); } catch (e) { console.warn("[hacasa-nova] apply to everyone failed", e); this.showToast(t("Opslaan voor iedereen mislukt")); } this.userConfig = u; this.applyConfig(); this._rebase(); forgetDraft(this); this.saved = true; setTimeout(() => this.saved = false, 2500); this.showToast(how.all ? t("Opgeslagen voor iedereen") : t("Instellingen opgeslagen"), 2500, "ok"); return true; }
   /** after a save while the studio is open: that is what Cancel goes back to */
-  _rebase() { if (this._studioLive) this._saved = { config: this.config, user: this.userConfig }; }
+  _rebase() { if (this._studioLive) this._saved = { config: this.rawConfig, user: this.userConfig }; }
   /** the saved settings, also while the studio runs on the draft */
-  get baseConfig() { return this._studioLive ? this._saved.config : this.config; }
+  get baseConfig() { return this._studioLive ? this._saved.config : this.rawConfig; }
   /** settings as one panel next to the real page (studio.js); not inside a Lovelace card */
   get studio() { return !!this.settings && studioOn(this); }
   studioKey() { return studioKey(this); }
@@ -276,7 +287,7 @@ class HacasaNova extends LitElement {
   async restoreSettings(u) {
     if (this.notLoaded()) return;
     try { await saveUserConfig(this.hass, u, "restore"); } catch (e) { console.warn("[hacasa-nova] restore failed", e); this.showToast(t("Opslaan mislukt")); return; }
-    this.userConfig = u; this.applyConfig(); this._rebase(); this.draft = JSON.parse(JSON.stringify(this.config)); this.sundo = [];
+    this.userConfig = u; this.applyConfig(); this._rebase(); this.draft = JSON.parse(JSON.stringify(this.rawConfig)); this.sundo = [];
     this.showToast(t("Eerdere instellingen teruggezet"), 3000, "ok");
   }
   /** an admin: show and edit someone else's dashboard (null = your own). Unsaved changes are asked about first */
@@ -288,7 +299,7 @@ class HacasaNova extends LitElement {
     let u; try { u = await loadUserConfig(this.hass); } catch (e) { console.warn("[hacasa-nova] could not read that dashboard", e); setView(was); this.showToast(t("Laden mislukt")); return; }
     this.viewUser = viewing(); forgetDraft(this); this.chgOpen = false;
     this.userConfig = u; this.applyConfig();
-    if (this._studioLive) { this._saved = { config: this.config, user: u }; this.draft = JSON.parse(JSON.stringify(this.config)); this.sundo = []; }
+    if (this._studioLive) { this._saved = { config: this.rawConfig, user: u }; this.draft = JSON.parse(JSON.stringify(this.rawConfig)); this.sundo = []; }
     this.rooms = buildRooms(this.hass, this.config); this.home = buildHome(this.hass, this.config, this.rooms, this.notifications);
     this.requestUpdate();
   }
@@ -309,10 +320,10 @@ class HacasaNova extends LitElement {
     for (const k of ["narrow", "wide"]) this.classList.toggle("side-" + k, this.sideMargin === k);
     if (this.settings || this.page) this.classList.remove("rows2");   // set per view by stripRows()
     { const sc = this.cardScale(); if (!sc) { this.style.removeProperty("--u"); this.style.removeProperty("--cz"); } else if (!this.classList.contains("rows2")) { this.style.setProperty("--u", sc.u1 + "px"); this.style.setProperty("--cz", sc.u1); } }   // card size for pages and popups too
-    { const c = this.wxLook((this.settings && this.draft) || this.config), th = c.theme === "classic"; this.classList.toggle("classic", th); const m = c.themeMode || "", sys = m === "sun" ? !sunUp(this) : !!this.hass.themes?.darkMode;   // "sun": light while the sun is up, dark after sunset
+    { const c = this.wxLook(this.lookCfg), th = c.theme === "classic"; this.classList.toggle("classic", th); const m = c.themeMode || "", sys = m === "sun" ? !sunUp(this) : !!this.hass.themes?.darkMode;   // "sun": light while the sun is up, dark after sunset
       // colour mode: Classic follows Home Assistant unless set; Nova stays dark unless set to light, to follow Home Assistant ("auto") or the sun ("sun")
       this.classList.toggle("cdark", th && (m && m !== "auto" && m !== "sun" ? m === "dark" : sys)); this.classList.toggle("nlight", !th && (m === "light" || ((m === "auto" || m === "sun") && !sys)));
-      const wx = wxStyleOf(c); setWxStyle(wx.style, wx.sky); this.classList.toggle("wxd", wx.style === "drawn"); this.classList.toggle("wxdc", wx.style === "drawn" && wx.sky === "colour"); }   // Settings → Look → Theme (classic.js); previewed live from the settings draft
+      const wx = wxStyleOf(c); setWxStyle(wx); this.classList.toggle("wxd", wx.back === "drawn"); this.classList.toggle("wxdc", wx.back === "drawn" && wx.sky === "colour"); }   // Settings → Look → Theme (classic.js); previewed live from the settings draft
     if (this.config.font === "system") this.style.setProperty("--font", SYSTEM_FONT); else this.style.removeProperty("--font");   // Settings → General → Font
     if (setTimeFormat(this.hass.locale, this.config.timeFormat)) this.now = clock();   // a changed time format shows at once, not at the next tick
     const still = !!this.config.noMotion || matchMedia("(prefers-reduced-motion: reduce)").matches; this.classList.toggle("still", still); this.classList.toggle("calm", !!this.config.perfMode); setMotion(!still);
@@ -356,14 +367,14 @@ class HacasaNova extends LitElement {
     this.settings = pg === "instellingen";
     this.page = PAGES[pg] ? pg : null;
     // a draft made before the user settings arrived (settings opened by reload) is rebuilt once they do, so Save never writes defaults over them
-    if (this.settings && (!this.draft || (this._draftEarly && this.userConfig !== undefined))) { if (this._studioLive) { this._studioLive = false; this.config = this._saved.config; this.userConfig = this._saved.user; } this.draft = JSON.parse(JSON.stringify(this.config)); this._draftEarly = this.userConfig === undefined; this.sundo = []; }
+    if (this.settings && (!this.draft || (this._draftEarly && this.userConfig !== undefined))) { if (this._studioLive) { this._studioLive = false; this.config = this._saved.config; this.userConfig = this._saved.user; } this.draft = JSON.parse(JSON.stringify(this.rawConfig)); this._draftEarly = this.userConfig === undefined; this.sundo = []; }
     if (this.settings && this._resume && this.userConfig !== undefined) { this.draft = this._resume; this._resume = null; this.sundo = []; this._draftEarly = false; }
     if (this._wasSettings && !this.settings && viewing()) { setView(null); this.viewUser = null; this.loadUser(); }   // out of the editor: your own dashboard again
-    if (this._wasSettings && !this.settings) { forgetDraft(this); this._phEdit = false; this.chgOpen = false; this.sopen = false; this.spage = null; this.stab = null; this.sq = ""; this.sgrpOpen = null; this._festTry = this._festFrom = null; }   // and the next visit starts at the list of sections, not where you were   // left the settings (Cancel, a link, Back): the draft is gone, so is the kept copy
+    if (this._wasSettings && !this.settings) { this._lookFor = null; this.pvDev = ""; forgetDraft(this); this._phEdit = false; this.chgOpen = false; this.sopen = false; this.spage = null; this.stab = null; this.sq = ""; this.sgrpOpen = null; this._festTry = this._festFrom = null; }   // and the next visit starts at the list of sections, not where you were   // left the settings (Cancel, a link, Back): the draft is gone, so is the kept copy
     this._wasSettings = this.settings;
     if (this.sadd && !addOpen(this)) { this.sadd = null; this._addPeek = null; }   // left adding a card for another part of the settings
-    if (this.settings && this.studio && this.userConfig !== undefined && !this._studioLive) { this._studioLive = true; this._saved = { config: this.config, user: this.userConfig }; }
-    if (this._studioLive && this.settings && this.draft && this.config !== this.draft) {   // what the studio changes, the whole panel (and its preview) runs on
+    if (this.settings && this.studio && this.userConfig !== undefined && !this._studioLive) { this._studioLive = true; this._saved = { config: this.rawConfig, user: this.userConfig }; }
+    if (this._studioLive && this.settings && this.draft && this.rawConfig !== this.draft) {   // what the studio changes, the whole panel (and its preview) runs on
       this.config = this.draft; this.userConfig = diffConfig(this.draft, mergeConfig(DEFAULT_CONFIG, this.cardConfig));
       this.rooms = buildRooms(this.hass, this.config); this.home = buildHome(this.hass, this.config, this.rooms, this.notifications); this.subscribeTemplates();
     }
@@ -383,12 +394,13 @@ class HacasaNova extends LitElement {
 
   updated() {
     if (this._viewSwitch && this.libPage()) { const st = this.renderRoot.querySelector(".strip"), c = st?.querySelector(".mlsel");   // a library page: the strip starts at the picked title, not where the last view was
-      if (st) { st.scrollLeft = 0; if (c) st.scrollLeft = Math.max(0, c.getBoundingClientRect().left - st.getBoundingClientRect().left - parseFloat(getComputedStyle(st).paddingLeft || 0)); } }
+      if (st) { st.scrollLeft = 0; if (c) st.scrollLeft = Math.max(0, rectOf(c).left - st.getBoundingClientRect().left - parseFloat(getComputedStyle(st).paddingLeft || 0)); } }
     if (this._viewSwitch) { this._viewSwitch = false; requestAnimationFrame(() => { this.style.transform = "translateZ(0)"; requestAnimationFrame(() => { this.style.transform = ""; }); }); }
     if (this.settings && studioOn(this)) syncPreview(this); else if (this._pv) dropPreview(this);
+    labLayoutDone(this);
     afterRender(this);
     applyParts(this.renderRoot);   // stable part names for themes (parts.js)
-    applyTheme(this, ((this.settings && this.draft) || this.config)?.themeCss);   // the theme file, last (themes.js)
+    applyTheme(this, this.lookCfg?.themeCss);   // the theme file, last (themes.js)
     this.classList.toggle("lightbg", this._bgTone === "light" && (this.classList.contains("classic") || this.classList.contains("nlight")));
     { const c = this.config; this.classList.toggle("reflect", !c.perfMode && (c.reflect ?? (c.theme === "classic" && !c.noReflect))); }   // Settings → Appearance → Reflection; on by default in Classic
     if (!this.preview && !viewing()) keepDraft(this, d => diffConfig(d, mergeConfig(DEFAULT_CONFIG, this.cardConfig)));   // unsaved settings survive a reload (unsaved.js)
@@ -500,7 +512,7 @@ class HacasaNova extends LitElement {
   async saveUser(patch) { if (this.notLoaded()) return;
     if (this._studioLive) { const u = { ...(this.userConfig || {}), ...patch }; this.sundo = [...(this.sundo || []), this.draft].slice(-60); this.userConfig = u; this.draft = this.config = mergeConfig(DEFAULT_CONFIG, this.cardConfig, u); this.subscribeTemplates(); return; }   // studio: saved with Done
     this.userConfig = { ...(this.userConfig || {}), ...patch }; await saveUserConfig(this.hass, this.userConfig); this.applyConfig();
-    if (this.draft) { const fix = o => { const n = { ...o }; for (const k of Object.keys(patch)) n[k] = this.config[k] === undefined ? undefined : JSON.parse(JSON.stringify(this.config[k])); return n; }; this.draft = fix(this.draft); if (this.sundo?.length) this.sundo = this.sundo.map(fix); } }
+    if (this.draft) { const fix = o => { const n = { ...o }; for (const k of Object.keys(patch)) n[k] = this.rawConfig[k] === undefined ? undefined : JSON.parse(JSON.stringify(this.rawConfig[k])); return n; }; this.draft = fix(this.draft); if (this.sundo?.length) this.sundo = this.sundo.map(fix); } }
   /** wizard result -> user settings (null = skipped: only remember that it ran) */
   async finishWizard(d) {
     // read the store again first: if settings exist after all, the wizard adds to them instead of replacing them
@@ -643,7 +655,7 @@ class HacasaNova extends LitElement {
   async savePage(key, cfg, bg = !cfg) {
     const pages = { ...(this.userConfig?.pages || {}) };
     if (cfg && (cfg.headerSensors !== undefined || Object.keys(cfg).some(k => cfg[k] !== undefined && !(Array.isArray(cfg[k]) && !cfg[k].length) && !(typeof cfg[k] === "object" && !Array.isArray(cfg[k]) && cfg[k] && !Object.keys(cfg[k]).length)))) pages[key] = cfg; else delete pages[key];
-    await this.saveUser({ pages, ...(bg && key === "home" && homeOwn(this.config) ? { homeImage: HOME_PHOTO } : {}) }); if (this.draft) this.draft = { ...this.draft, pages: this.config.pages }; this.popup = null;
+    await this.saveUser({ pages, ...(bg && key === "home" && homeOwn(this.rawConfig) ? { homeImage: HOME_PHOTO } : {}) }); if (this.draft) this.draft = { ...this.draft, pages: this.rawConfig.pages }; this.popup = null;
   }
   basePath() { if (this.hashMode) return ""; return "/" + (this.route?.prefix || this.panel?.url_path || location.pathname.split("/")[1]).replace(/^\/+|\/+$/g, ""); }
   stripDragged() { return this._drag > 6; }
@@ -768,10 +780,10 @@ class HacasaNova extends LitElement {
   _fadeCards(st) {
     const on = !this.preview && !this.config.perfMode && vpW() > 900 && !["classic", "in-card"].some(c => this.classList.contains(c));
     if (on !== this.classList.contains("cardfade")) { this.classList.toggle("cardfade", on); st.__geo = null; }
-    if (!on) { for (const c of st.querySelectorAll(".card.fm")) { c.classList.remove("fm"); c.__fm = ""; } return; }
+    if (!on) { for (const c of st.querySelectorAll(".card.fm")) { c.classList.remove("fm", "fmout"); c.__fm = ""; } return; }
     // measured once per render, not while scrolling: a scroll frame only writes
     const g = st.__geo ||= (l0 => ({ W: st.clientWidth, max: st.scrollWidth - st.clientWidth, P: parseFloat(getComputedStyle(st).paddingLeft) || 0,
-      cards: [...st.querySelectorAll(".card")].filter(c => !c.parentElement.closest(".card")).map(c => { const r = c.getBoundingClientRect(); return { c, l: r.left - l0, w: r.width, z: parseFloat(getComputedStyle(c).zoom) || 1 }; }) }))(st.getBoundingClientRect().left - st.scrollLeft);
+      cards: [...st.querySelectorAll(".card")].filter(c => !c.parentElement.closest(".card")).map(c => { const r = rectOf(c); return { c, l: r.left - l0, w: r.width, z: parseFloat(getComputedStyle(c).zoom) || 1 }; }) }))(st.getBoundingClientRect().left - st.scrollLeft);
     // 64px wide and as strong as the shadows were (.38). P is the title line: from there a card leaving on the left also fades as
     // a whole, in step with how much of it has left, so it is gone when its right edge reaches the line
     const F = 64, O = 64, S = .38, { P, W } = g, x = st.scrollLeft, kl = st.__fk ??= x > 4 ? 1 : 0, kr = Math.min(1, Math.max(0, (g.max - x) / F));
@@ -787,7 +799,7 @@ class HacasaNova extends LitElement {
         m = `linear-gradient(to right,${xs.map(v => `rgba(0,0,0,${at(v).toFixed(3)}) ${((v - a) / z + O).toFixed(1)}px`).join(",")})`;
       }
       if (g.done && m === (c.__fm || "")) continue;   // unchanged: no repaint; after a render every mask is written once more (it may have reset the card's class or style)
-      c.__fm = m; c.classList.toggle("fm", !!m); if (m) c.style.setProperty("--fm", m);
+      c.__fm = m; c.classList.toggle("fm", !!m); c.classList.toggle("fmout", !!m && left && a < P - .5); if (m) c.style.setProperty("--fm", m);
     }
     g.done = true;
     // the left fade eases in and out over .25s, as the shadow did
@@ -800,24 +812,29 @@ class HacasaNova extends LitElement {
     if (f) f.classList.toggle("off", end); st.classList.toggle("atend", end); st.classList.toggle("scrolled", st.scrollLeft > 4);
     this._fadeCards(st); }   // Classic fades the edges of the strip itself (classic.js)
   /** Settings → Appearance → Side margins: "narrow", "" or "wide" */
-  get sideMargin() { return ((this.settings && this.draft) || this.config)?.sideMargin || ""; }
+  get sideMargin() { return this.lookCfg?.sideMargin || ""; }
   /** card size on a desktop: --u (1 = a 320 × 200 card) so that five cards and their gaps fill the width between the page
       margins, the fifth ending where the weather block ends; never taller than the screen allows (u2: two rows under the
       title) and between .8 and 1.5. Phones and the dashboard card keep the CSS value.
       The size is that of the normal page margin: Side margins never makes a card bigger or smaller, only shows more or fewer (cols) */
   cardScale() {
     if (this.classList.contains("in-card") || vpW() <= 900) return null;
-    const tk = themeTokens(((this.settings && this.draft) || this.config)?.themeCss), k = tk["--hc-card-scale"], ts = Math.min(1.2, Math.max(.8, parseFloat(k) || 1)), g = parseFloat(tk["--hc-gap"] ?? 6), gap = g >= 0 ? g : 6;   // a theme's card size (one row; two rows fill the screen as it is)
+    const tk = themeTokens(this.lookCfg?.themeCss), k = tk["--hc-card-scale"], ts = Math.min(1.2, Math.max(.8, parseFloat(k) || 1)), g = parseFloat(tk["--hc-gap"] ?? 6), gap = g >= 0 ? g : 6;   // a theme's card size (one row; two rows fill the screen as it is)
     const W = this._hostW || vpW(), inner = W - .16 * vpW(), room = W - 2 * (SIDE[this.sideMargin] || .08) * vpW();   // room: between the margins as they are set
     const MIN = .9, cl = v => Math.min(1.5, Math.max(MIN, v));   // everything in a card scales with it (zoom), so not smaller than 90%
     // two rows always run exactly from the title to the end of the weather block: the largest card that still fits the
     // screen height (and 1.5) decides how many go in a row (5 on a 1080p screen), then the card grows a little to fill it;
     // one column fewer when that would make it smaller than MIN
-    const fill = c => (inner - (c - 1) * gap) / c / 320, cap = Math.min(1.5, (vpH() - 480) / (406 + gap));
-    let cols = Math.max(1, Math.ceil((inner + gap) / (320 * cap + gap) - 1e-6));
-    if (cols > 1 && fill(cols) < MIN) cols--;
+    // how many cards go in a row, and whether one row is enough, is counted with the normal gap: a theme with more room
+    // between the cards only makes them a little smaller (with its own gap one card fewer could fit, and all got much bigger)
+    const G = 6, fill = (c, g = gap) => (inner - (c - 1) * g) / c / 320, cap = Math.min(1.5, (vpH() - 480) / (406 + G));
+    let cols = Math.max(1, Math.ceil((inner + G) / (320 * cap + G) - 1e-6));
+    if (cols > 1 && fill(cols, G) < MIN) cols--;
     const u2 = fill(cols);
-    return { room, gap, u1: cl(Math.min(fill(5), .12 * vpH() / 100)) * ts, u2, cols: room === inner ? cols : this.cardsFit(room, u2, gap) };
+    // a wider gap shrinks the card just enough for the same number to fit, measured at the normal margin, so Side margins still
+    // never changes the card size; fits: how many there are room for between the margins as they are set
+    const one = cl(Math.min(fill(5, G), .12 * vpH() / 100)) * ts, n1 = this.cardsFit(inner, one, G), u1 = Math.min(one, (inner - (n1 - 1) * gap) / n1 / 320), fits = this.cardsFit(room, u1, gap);
+    return { room, gap, fits, u1, u2, cols: room === inner ? cols : this.cardsFit(room, u2, gap) };
   }
   /** cards that fit side by side in the width between the margins at scale u */
   cardsFit(room, u, gap = 6) { return Math.max(1, Math.floor((room + gap) / (320 * u + gap) + 1e-6)); }
@@ -825,7 +842,7 @@ class HacasaNova extends LitElement {
   stripRows(list, key) {
     const sc = this.cardScale(), n = list.length, own = key ? this.pageCfg(key)?.cardRows : null;   // a page can pick its own number of rows
     // two rows only when the option is on, the screen is tall enough (same test as the CSS) and the cards don't fit in one row
-    const two = !!sc && (own ? own === "2" : this.config.cardRows === 2) && vpH() >= 850 && n > this.cardsFit(sc.room, sc.u1, sc.gap);
+    const two = !!sc && (own ? own === "2" : this.config.cardRows === 2) && vpH() >= 850 && n > sc.fits;
     this.classList.toggle("rows2", two);
     if (sc) { const u = two ? sc.u2 : sc.u1; this.style.setProperty("--u", u + "px"); this.style.setProperty("--cz", u); }
     if (!two) return list;
@@ -893,6 +910,14 @@ class HacasaNova extends LitElement {
     const move = ev => { if (!this._down) return; const dx = ev.clientX - this._down.x; this._drag = Math.max(this._drag, Math.abs(dx)); this._down.st.scrollLeft = this._down.s - dx; };
     const up = () => { const st = this._down?.st; this._down = null; removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); removeEventListener("blur", up); setTimeout(() => this._drag = 0, 50); if (st) this._glide(st, st.scrollLeft, true); };
     addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up); addEventListener("blur", up); }
+  /** a tap on the empty room around the cards, on touch screens, where the strip catches it: pass it on to what lies below.
+      Not the end of a drag, and not on a phone: there the strip is the page itself, with nothing below it */
+  _stripTap(e) {
+    const st = e.currentTarget; if (e.target !== st || this._drag > 6 || getComputedStyle(st).position !== "absolute") return;
+    st.style.pointerEvents = "none"; const under = this.renderRoot.elementFromPoint(e.clientX, e.clientY); st.style.pointerEvents = "";
+    // an event and not click(): an SVG icon has no click()
+    if (under && under !== this && !st.contains(under)) under.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, cancelable: true, clientX: e.clientX, clientY: e.clientY }));
+  }
   /** wheel scrolls the row sideways with an eased glide instead of jumping per notch */
   _stripWheel(e) {
     if (innerWidth <= 900 || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
@@ -904,7 +929,7 @@ class HacasaNova extends LitElement {
   _glide(st, x, snap) {
     const max = st.scrollWidth - st.clientWidth, pad = parseFloat(getComputedStyle(st).paddingLeft) || 0;
     if (snap) {
-      const starts = [...new Set([...(st.querySelector(".cardrow") ? [...st.querySelectorAll(".cardrow>*")] : [...st.children].filter(c => !c.classList.contains("festrow"))).map(c => c.getBoundingClientRect().left - st.getBoundingClientRect().left + st.scrollLeft - pad).filter(v => v > -2 && v < max).map(v => Math.max(0, v)), max])], from = st.scrollLeft, dir = this._wheelDir || 0; this._wheelDir = 0;
+      const starts = [...new Set([...(st.querySelector(".cardrow") ? [...st.querySelectorAll(".cardrow>*")] : [...st.children].filter(c => !c.classList.contains("festrow"))).map(c => rectOf(c).left - st.getBoundingClientRect().left + st.scrollLeft - pad).filter(v => v > -2 && v < max).map(v => Math.max(0, v)), max])], from = st.scrollLeft, dir = this._wheelDir || 0; this._wheelDir = 0;
       const ahead = dir > 0 ? starts.filter(v => v > from + 2) : dir < 0 ? starts.filter(v => v < from - 2).reverse() : [];
       if (ahead.length && Math.abs(x - from) < Math.abs(ahead[0] - from)) x = ahead[0];   // a small nudge still moves one card in that direction
       else if (starts.length) x = starts.reduce((a, b) => Math.abs(b - x) < Math.abs(a - x) ? b : a);
@@ -917,11 +942,11 @@ class HacasaNova extends LitElement {
   }
 
   /** the weather style being tried in the weather card's settings shows everywhere until it is saved or closed */
-  wxLook(c) { const g = this.popup?.draft?._g; return g && ("wxStyle" in g || "wxSky" in g) ? { ...c, ...("wxStyle" in g ? { wxStyle: g.wxStyle } : {}), ...("wxSky" in g ? { wxSky: g.wxSky } : {}) } : c; }
+  wxLook(c) { const g = this.popup?.draft?._g, ks = ["wxStyle", "wxBack", "wxSky", "wxIcon"].filter(k => g && k in g); return ks.length ? { ...c, ...Object.fromEntries(ks.map(k => [k, g[k]])) } : c; }
 
   /* ---------- render ---------- */
   render() {
-    { const wx = wxStyleOf(this.wxLook((this.settings && this.draft) || this.config)); setWxStyle(wx.style, wx.sky); }
+    { setWxStyle(wxStyleOf(this.wxLook(this.lookCfg))); }
     if (!this.hass) return nothing;
     if (this.settings && studioOn(this)) return html`${wxDefs}${renderStudio(this)}
       ${draftOffer(this)}
@@ -961,6 +986,14 @@ class HacasaNova extends LitElement {
       if (!this._bootAt) { this._bootAt = Date.now(); setTimeout(() => this.requestUpdate(), 1550); }
       if (ready || this.preview || Date.now() - this._bootAt > 1500) this._booted = true; else return html`${wxDefs}`;
     }
+    const own = isPage ? null : labLayout(this);
+    if (own) return html`${wxDefs}${own}
+      ${this.hass.connected === false ? html`<div class="offline"><ha-icon icon="mdi:lan-disconnect"></ha-icon>${t("Geen verbinding met Home Assistant")}</div>` : nothing}
+      ${draftOffer(this)}
+      ${this.toast ? html`<div class=${classMap({ toast: true, info: this.toastCls === "info", ok: this.toastCls === "ok", out: !!this.toastOut })}>${this.toastCls === "ok" ? html`<ha-icon icon="mdi:check-circle-outline"></ha-icon>` : nothing}${this.toast}</div>` : nothing}
+      ${this.idle ? saverScreen(this) : nothing}
+      ${this.popup ? html`<div class=${this.popup.type === "wizard" ? "overlay wzov" : "overlay"} @click=${e => { if ((e.target.classList.contains("overlay") && this.popup?.type !== "wizard") || e.target.closest?.("[data-close]")) this.popup = this.popupBack(); }}>${this.safePopup()}</div>` : nothing}
+      ${iconPicker(this)}`;   // a layout of your own in a local build (lab.js), with the panel's popups on top
     const phone = vpPhone(), pk = room ? room.id : "home", look = this.bgOk(bg) ? this.bgLook(pk) : "", wash = isPage ? "" : this.bgWash(pk);
     return html`${wxDefs}
       ${this._bgOuts || nothing}
@@ -1019,9 +1052,9 @@ class HacasaNova extends LitElement {
       ${srch ? searchBar(this) : html`<div class="btabs pill">
         <a class=${classMap({ active: !room && !isPage })} title=${t("Thuis")} @click=${() => this.go(null)}><img class="ico" src=${icon("home")} alt=""><span>${t("Thuis")}</span></a>
         <a class=${classMap({ rtab: true, active: !!room })} title=${t("Kamers")} @click=${() => { this.drawer = !this.drawer; this.navFloor = this.drawer ? this.floorOf(room) : null; }}><img class="ico" src=${icon("floorplan")} alt=""><span>${room ? room.name : t("Kamers")}</span></a>
-        ${shortcuts.map(k => html`<a class=${classMap({ active: this.page === k })} title=${t(PAGES[k].label)} @click=${() => { this.drawer = false; this.goPath("__" + k + "__"); }}><ha-icon icon=${PAGES[k].icon}></ha-icon><span>${t(PAGES[k].label)}</span></a>`)}
+        ${shortcuts.map(k => html`<a class=${classMap({ active: this.page === k })} title=${t(PAGES[k].label)} @click=${() => { this.drawer = false; this.goPath("__" + k + "__"); }}>${ico(PAGES[k].icon)}<span>${t(PAGES[k].label)}</span></a>`)}
         <span class="sep"></span>
-        <a class=${classMap({ more: true, active: !!isPage && !shortcuts.includes(this.page) && !this.libNav().some(m => m.active) })} title=${t("Meer")} @click=${() => this.openPopup({ type: "more" })}><ha-icon icon="mdi:dots-horizontal"></ha-icon><span>${t("Meer")}</span></a>
+        <a class=${classMap({ more: true, active: !!isPage && !shortcuts.includes(this.page) && !this.libNav().some(m => m.active) })} title=${t("Meer")} @click=${() => this.openPopup({ type: "more" })}><img class="ico" src=${icon("dots")} alt=""><span>${t("Meer")}</span></a>
       </div>`}
       <button class=${classMap({ sbtn: true, on: srch })} title=${t("Zoeken")} @click=${toggleSearch}><img src=${icon(srch ? "close" : "search")} alt=""></button>
     </div>`;
@@ -1103,7 +1136,7 @@ class HacasaNova extends LitElement {
     if (m.body) return m.body;   // a page that draws itself (the Mediatheek: libpage.js)
     if (m.carousel) return html`${m.title}${m.carousel}`;   // the music page's own row (an album's tracks, the queue)
     return html`${m.title}
-      <div class="strip" @pointerdown=${this._stripDown} @wheel=${this._stripWheel} @scroll=${this._stripScroll}>${this.stripRows(m.cards)}${festRow(this)}</div>${this.stripFades()}`;
+      <div class="strip" @pointerdown=${this._stripDown} @click=${this._stripTap} @wheel=${this._stripWheel} @scroll=${this._stripScroll}>${this.stripRows(m.cards)}${festRow(this)}</div>${this.stripFades()}`;
   }
   renderLinks(room, isPage) {
     if (this.searchOpen && !this.drawer && !vpPhone()) return html`<div class="links pill srch">${searchBar(this)}</div>`;
@@ -1173,7 +1206,7 @@ class HacasaNova extends LitElement {
   /** status pills under the greeting (see pills.js): built-in lights, doors & windows, attention plus the user's own */
   renderPills(h, key = "home") { return renderPills(this, key, h); }
   /** weather block next to the greeting: animated icon + temperature, condition, high/low and wind, then one glass bar with the next hours and tomorrow */
-  renderWx(w, phone = !!this.config.home?.wxMobile) {
+  renderWx(w, phone = !!this.config.home?.wxMobile, bar = true, ico) {   // ico: the widget's own icon style, else the card's   // bar: the hours and tomorrow under it (the weather widget can switch it off)
     if (!w) return nothing;
     const a = w.attributes, fx = this.wx || {}, now = Date.now(), { today, tomorrow } = wxDays(this);
     const hours = (fx.hourly || []).filter(f => new Date(f.datetime).getTime() > now - 30 * 60000).slice(0, 5);
@@ -1181,11 +1214,11 @@ class HacasaNova extends LitElement {
     const line = [hi != null && lo != null ? `H ${Math.round(hi)}° · L ${Math.round(lo)}°` : "", a.wind_speed != null ? t("Wind {n}", { n: `${Math.round(a.wind_speed)} ${a.wind_speed_unit || t("km/u")}` }) : ""].filter(Boolean).join(" · ");
     const th = num(tomorrow?.temperature), tl = num(tomorrow?.templow);
     return html`<div class=${classMap({ wx: true, wxm: phone })} @click=${ev => { ev.stopPropagation(); this.openPopup({ type: "weather" }); }}>
-      <div class="big">${wxIcon(condNow(this, w), 58)}<div class="t">${tw(String(Math.round(num(a.temperature) ?? 0)))}<sup>°</sup></div></div>
+      <div class="big">${wxIcon(condNow(this, w), 58, ico)}<div class="t">${tw(String(Math.round(num(a.temperature) ?? 0)))}<sup>°</sup></div></div>
       <div class="cnd">${condText(condNow(this, w))}${wxExpect(this) ? html`<i class="dt"></i>${wxExpect(this)}` : nothing}</div>
       ${line ? html`<div class="hl">${line}</div>` : nothing}
-      ${hours.length || tomorrow ? html`<div class="wbar">${hours.map(f => html`<div>${hourLabel(new Date(f.datetime), t("{h}u", { h: new Date(f.datetime).getHours() }))}${wxIcon(nightCond(f.condition, nightAt(this.hass, f.datetime, f.is_daytime)), 24)}<b>${Math.round(num(f.temperature) ?? 0)}°</b></div>`)}
-        ${tomorrow ? html`<div class="tm">${t("Morgen")}${wxIcon(tomorrow.condition, 24)}<b>${th != null ? Math.round(th) + "°" : ""}${tl != null ? html`<em> / ${Math.round(tl)}°</em>` : nothing}</b></div>` : nothing}</div>` : nothing}
+      ${bar && (hours.length || tomorrow) ? html`<div class="wbar">${hours.map(f => html`<div>${hourLabel(new Date(f.datetime), t("{h}u", { h: new Date(f.datetime).getHours() }))}${wxIcon(nightCond(f.condition, nightAt(this.hass, f.datetime, f.is_daytime)), 24, ico)}<b>${Math.round(num(f.temperature) ?? 0)}°</b></div>`)}
+        ${tomorrow ? html`<div class="tm">${t("Morgen")}${wxIcon(tomorrow.condition, 24, ico)}<b>${th != null ? Math.round(th) + "°" : ""}${tl != null ? html`<em> / ${Math.round(tl)}°</em>` : nothing}</b></div>` : nothing}</div>` : nothing}
     </div>`;
   }
 
@@ -1223,7 +1256,7 @@ class HacasaNova extends LitElement {
     return html`
       ${this.renderTitle(h.temp, t(this.pageCfg("home").title || this.config.home?.greeting || "") || festWish(this) || greeting(), "", vpSmall() ? [] : this.tickerOn("home", items), html`${this.renderPills(h)}${quickRow(this)}`, "home", widgetSpot(this, "home"), h.hum, h.headerSensors)}
       ${editing ? editTools(this, "home") : nothing}
-      <div class="strip" @pointerdown=${this._stripDown} @click=${e => this._stripClick(e, "home")} @wheel=${this._stripWheel} @scroll=${this._stripScroll}>${this.stripRows(cards, "home")}${festRow(this)}</div>${this.stripFades()}
+      <div class="strip" @pointerdown=${this._stripDown} @click=${e => { this._stripTap(e); this._stripClick(e, "home"); }} @wheel=${this._stripWheel} @scroll=${this._stripScroll}>${this.stripRows(cards, "home")}${festRow(this)}</div>${this.stripFades()}
       ${!cards.length ? html`<div class="empty">${t("Geen kaarten: wijs entiteiten toe aan ruimtes in Home Assistant.")}</div>` : nothing}
       ${editing ? editBar(this, "home") : nothing}
       <div class=${classMap({ banner: true, go: vpPhone(), nobnav: this.config.phoneNav === "top", show: h.motion.length > 0 && !editing && !this.searchOpen })} role=${vpPhone() ? "button" : nothing} @click=${() => { if (vpPhone() && h.motion.length) this.go([...h.motion].sort((a, b) => new Date(b.motion?.last_changed || 0) - new Date(a.motion?.last_changed || 0))[0]); }}><img class="ico" src=${icon("motion")} alt=""><span>${t("Beweging in {rooms}", { rooms: h.motion.map(r => inText(r.name)).join(", ") })}</span></div>`;
@@ -1323,7 +1356,8 @@ class HacasaNova extends LitElement {
     if (this.popup) this.popup = { ...this.popup, form: true, menu: false };
   }
 
-  renderRoom(r) {
+  /** what a room's notification line can say; on a phone it is in the bell (bell.js) */
+  roomItems(r) {
     const e = r.ents;
     const items = [];
     for (const d of [...e.doors, ...e.windows].filter(x => isOn(x.state))) items.push({ k: "doors", id: d.id, icon: "mdi:door-open", title: name(this.hass, d), text: t("Staat open") });
@@ -1335,12 +1369,17 @@ class HacasaNova extends LitElement {
     { const skip = new Set(this.pageCfg(r.id).tickerSkip || []), bs = this.config.home?.bannerSensors, mot = e.motion.filter(x => !skip.has(x.id) && x.state);   // sensors left out in the page settings don't count (#202)
       const last = mot.map(x => x.state).sort((a, b) => new Date(b.last_changed) - new Date(a.last_changed))[0], on = mot.filter(x => !bs || bs.includes(x.id)).some(x => isOn(x.state));
       if (last) items.push({ k: "motion", icon: "mdi:motion-sensor", title: t("Beweging"), text: on ? t("Nu") : relTime(last.last_changed) }); }
+    return items;
+  }
+
+  renderRoom(r) {
+    const items = vpSmall() ? [] : this.roomItems(r);   // a phone: in the bell (bell.js)
     const editing = this.editing(r.id), cards = editing ? editStrip(this, r.id) : this.stripKeys(r.id, this.nowOrder(r.id, this.tempCards(this.applyPage(r.id, this.roomCards(r)), r), r));
     const down = cards.length ? 0 : this.downCount(r);
     return html`
-      ${this.renderTitle(r.temp, r.name, "", this.tickerOn(r.id, items), this.renderPills(null, r.id), r.id, widgetSpot(this, r.id, r), r.hum, r.headerSensors)}
+      ${this.renderTitle(r.temp, r.name, "", vpSmall() ? [] : this.tickerOn(r.id, items), this.renderPills(null, r.id), r.id, widgetSpot(this, r.id, r), r.hum, r.headerSensors)}
       ${editing ? editTools(this, r.id) : nothing}
-      <div class="strip" @pointerdown=${this._stripDown} @click=${e => this._stripClick(e, r.id)} @wheel=${this._stripWheel} @scroll=${this._stripScroll}>${this.stripRows(cards, r.id)}${festRow(this)}</div>${this.stripFades()}
+      <div class="strip" @pointerdown=${this._stripDown} @click=${e => { this._stripTap(e); this._stripClick(e, r.id); }} @wheel=${this._stripWheel} @scroll=${this._stripScroll}>${this.stripRows(cards, r.id)}${festRow(this)}</div>${this.stripFades()}
       ${!cards.length ? html`<div class="empty">${t("Geen apparaten in deze ruimte.")}${down ? " " + (down === 1 ? t("1 is onbereikbaar.") : t("{n} zijn onbereikbaar.", { n: down })) : nothing}</div>` : nothing}
       ${editing ? editBar(this, r.id) : nothing}
       <div class=${classMap({ banner: true, nobnav: this.config.phoneNav === "top", show: r.motionOn && !editing && !this.searchOpen })}><img class="ico" src=${icon("motion")} alt=""><span>${t("Beweging in de {room}", { room: inText(r.name) })}</span></div>`;

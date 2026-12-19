@@ -1,7 +1,7 @@
 // Quick actions, doorbell/motion camera pop-up, pending updates and per-room light presets.
 import { t, locale } from "./i18n.js";
 import { html, nothing } from "lit";
-import { SUFFIX, VERSION, domain, isOn, unavailable } from "./util.js";
+import { SUFFIX, VERSION, domain, isOn, unavailable, can, MEDIA, quiet } from "./util.js";
 import { pressDir, anyIco } from "./cards.js";
 
 /* ---------- quick actions (home view) ---------- */
@@ -14,11 +14,19 @@ export function runQuick(p, q) {
     if (q.type === "scene") return p.call("scene", "turn_on", { entity_id: q.entity });
     if (q.type === "script") return p.call("script", "turn_on", { entity_id: q.entity });
     if (q.type === "entity") return p.call("homeassistant", "toggle", { entity_id: q.entity });
-    if (q.type === "lights_off") { const ids = p.home.lightsOn.map(e => e.id); return ids.length ? p.call("light", "turn_off", { entity_id: ids }) : p.showToast("Alle lampen zijn al uit"); }
-    if (q.type === "media_off") { const ids = Object.values(p.hass.states).filter(s => domain(s.entity_id) === "media_player" && !["off", "standby", "unavailable", "unknown"].includes(s.state)).map(s => s.entity_id); return ids.length ? p.call("media_player", "turn_off", { entity_id: ids }) : p.showToast("Er speelt niets"); }
+    if (q.type === "lights_off") { const ids = p.home.lightsOn.map(e => e.id); return ids.length ? p.call("light", "turn_off", { entity_id: ids }) : p.showToast(t("Alle lampen zijn al uit")); }
+    if (q.type === "media_off") { return mediaOff(p); }
   };
   if (q.confirm) p.openPopup({ type: "confirm", title: t("Snelle actie"), big: q.label, sub: t("Weet je het zeker?"), okLabel: t("Ja"), ok: go });
   else go();
+}
+/** switch every player off. Home Assistant refuses a call as a whole when one of its entities can't do it, so a player without
+ *  an off switch (Sonos, a cast speaker) is left out, and stopped when it plays */
+function mediaOff(p) {
+  const on = Object.values(p.hass.states).filter(s => domain(s.entity_id) === "media_player" && !["off", "standby", "unavailable", "unknown"].includes(s.state));
+  const off = on.filter(s => can(s, MEDIA.off)).map(s => s.entity_id), rest = on.filter(s => !can(s, MEDIA.off) && ["playing", "buffering"].includes(s.state));
+  if (!off.length && !rest.length) return p.showToast(t("Er speelt niets"));
+  return Promise.allSettled([...(off.length ? [p.call("media_player", "turn_off", { entity_id: off })] : []), ...rest.map(s => quiet(p, s))]);
 }
 const quickOn = (p, q) => q.type === "entity" ? isOn(p.hass.states[q.entity]) : q.type === "lights_off" ? false : q.type === "media_off" ? false : false;
 export function quickRow(p) {
@@ -33,9 +41,10 @@ export function watchTriggers(p) {
   if (!cfg?.triggers?.length || !cfg.camera) { p._trigPrev = null; return; }
   const prev = p._trigPrev, cur = {}; let fired = null;
   for (const id of cfg.triggers) {
-    const s = p.hass.states[id]; if (!s) continue;
+    const s = p.hass.states[id];
+    if (!s || s.state === "unavailable") { if (prev?.[id] !== undefined) cur[id] = prev[id]; continue; }   // offline: not a ring, and neither is coming back
     cur[id] = domain(id) === "event" ? s.state : isOn(s);           // event entities: the state is the time of the last event
-    if (prev && prev[id] !== undefined && cur[id] !== prev[id] && (domain(id) === "event" || cur[id] === true)) fired = s;
+    if (prev && prev[id] !== undefined && cur[id] !== prev[id] && (domain(id) === "event" ? s.state !== "unknown" : cur[id])) fired = s;
   }
   p._trigPrev = cur;
   if (!fired) return;

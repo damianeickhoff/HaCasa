@@ -4,6 +4,7 @@
 // fest.js decides what day it is, fest-cards.js draws.
 import { clamp } from "./land-kit.js";
 import { capPic } from "./fest-cards.js";
+import { rectOf } from "./util.js";
 
 const SIDE = 18;   // room beside a card, less than the margin of a phone's page
 class FestRow extends HTMLElement {
@@ -32,7 +33,7 @@ class FestRow extends HTMLElement {
     const all = [...row.querySelectorAll(".card")].filter(c => !c.parentElement.closest(".card") && !c.matches(".add,.lift>*,.eslot>*")), top = c => (c.closest(".ecard") || c).offsetTop, y0 = all.length ? top(all[0]) : 0, one = row.querySelector(":scope>.cardrow"), L = all.filter(c => one?.offsetWidth ? one.contains(c) : Math.abs(top(c) - y0) < 4);   // only the top row: the next one has no room above it
     let moving = false; for (const [c, k] of pics) if (!L.includes(c)) { k.remove(); pics.delete(c); }
     L.forEach((c, i) => {
-      const r = c.getBoundingClientRect(), cs = getComputedStyle(c), w = r.width / s, h = r.height / s; if (w < 40) return; let k = pics.get(c); const run = c.getAnimations().some(a => a.playState === "running"); moving ||= run;
+      const r = rectOf(c), cs = getComputedStyle(c), w = r.width / s, h = r.height / s; if (w < 40) return; let k = pics.get(c); const run = c.getAnimations().some(a => a.playState === "running"); moving ||= run;
       if (!k || !run && !c.matches(":active")) {   // drawn again only when the card has another size or other corners, not while it is pressed
         const z = parseFloat(cs.zoom) || 1, rad = v => Math.min(v.includes("%") ? parseFloat(v) / 100 * w : (parseFloat(v) || 0) * z, w / 2, h / 2), l = rad(cs.borderTopLeftRadius), e = rad(cs.borderTopRightRadius); if (!k || !this.k || !run) this.k = i && this.k || Math.round(this.size(r.top, s, h) * 20) / 20;
         const key = [o.day, Math.round(w * 4), l.toFixed(1), e.toFixed(1), this.k, i, q, o.day === "newyear" && i % 4 === 0 ? now.getHours() * 60 + now.getMinutes() : 0].join("|");

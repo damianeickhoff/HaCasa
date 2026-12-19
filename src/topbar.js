@@ -97,7 +97,7 @@ export function topDrop(p) {
 /* ---------- notifications ---------- */
 const md = text => customElements.get("ha-markdown") ? html`<ha-markdown breaks .content=${text || ""}></ha-markdown>` : html`<p>${text || ""}</p>`;
 function notifDrop(p) {
-  const rows = bellItems(p), line = rows.now.length + rows.info.length > 0, att = lineInBell() && kindOn(p, "attention") ? p.home?.attention?.length || 0 : 0;
+  const rows = bellItems(p), line = rows.now.length + rows.info.length + rows.room.length > 0, att = lineInBell() && kindOn(p, "attention") ? p.home?.attention?.length || 0 : 0;
   const list = [...notesOf(p)].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   const dismiss = id => p.hass.callService("persistent_notification", "dismiss", { notification_id: id });
   const read = readSet(), fresh = list.filter(n => !read.has(n.notification_id));

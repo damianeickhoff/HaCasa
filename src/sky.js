@@ -33,14 +33,25 @@ export const precipText = (v, unit) => `${v.toLocaleString(locale(), { maximumFr
 /* =========================================================== animated icons =========================================================== */
 // the gradients live once in the panel root (wxDefs): an id inside a display:none block (the hidden weather bar on a phone)
 // would leave every icon that points at it without its fill
-/* the weather style (Settings → Look → Weather style): realistic; simple = line icons in the colour of the text and a calmer
-   sky; drawn = flat illustrations (below), with a colour or a soft sky */
-let WXS = "real", WXSKY = "colour";
-/** the style and sky in use; the Classic theme defaults to drawn, Nova to realistic */
-export const wxStyleOf = c => ({ style: ["real", "simple", "drawn"].includes(c.wxStyle) ? c.wxStyle : c.theme === "classic" ? "drawn" : "real", sky: c.wxSky === "soft" ? "soft" : "colour" });
-export const setWxStyle = (v, sk) => { WXS = v === "simple" || v === "drawn" ? v : "real"; WXSKY = sk === "soft" ? "soft" : "colour"; };
-/** the simple sky is only a tint, so the card adds this style's own line icon (the drawn sky has its icon in the drawing) */
-export const cardIcon = c => WXS === "simple" ? html`<div class="wxci">${wxIcon(c, 62)}</div>` : nothing;
+/* the weather card's settings have two styles.
+   Backdrop (wxBack), the weather card and the top of its popup: plain = nothing behind it, a card like the others; simple =
+   one soft glow from the corner of the icon in the colour of the weather, with light rain or snow; realistic = the same glow
+   with real clouds, rain and drops on the glass; drawn = flat illustrations (below), with a colour or a soft sky (wxSky).
+   Icons (wxIcon): realistic, simple (lines in the colour of the text) or drawn, on the card, in the popup and the screensaver;
+   a weather widget can pick its own (widget settings, w.icons), else it shows these.
+   Both used to be one setting, wxStyle: it is still read as the default of both. */
+const ICON_ST = ["real", "simple", "drawn"], BACK_ST = ["plain", "simple", "real", "drawn"];
+let BACK = "real", WXSKY = "colour", ICO = "real";
+/** the backdrop, sky and icons in use; the Classic theme defaults to drawn, Nova to realistic */
+export const wxStyleOf = c => { const old = ICON_ST.includes(c.wxStyle) ? c.wxStyle : c.theme === "classic" ? "drawn" : "real";
+  return { back: BACK_ST.includes(c.wxBack) ? c.wxBack : old, sky: c.wxSky === "soft" ? "soft" : "colour", icon: ICON_ST.includes(c.wxIcon) ? c.wxIcon : old }; };
+export const setWxStyle = wx => { BACK = wx.back; WXSKY = wx.sky; ICO = wx.icon; };
+/** an icon style as given (a widget's own), or the card's */
+export const iconStyle = v => ICON_ST.includes(v) ? v : ICO;
+/** the icon on the weather card, top right; a drawn backdrop with drawn icons has it in the drawing */
+export const cardIcon = c => BACK === "drawn" && ICO === "drawn" ? nothing : html`<div class="wxci">${wxIcon(c, 62)}</div>`;
+/** the same at the top of the weather window, beside the temperature */
+export const popIcon = c => BACK === "drawn" && ICO === "drawn" ? nothing : html`<div class="wxpi">${wxIcon(c, 72)}</div>`;
 const CLOUD_D = "M64 150 H138 A30 30 0 0 0 140 90 A42 42 0 0 0 60 98 A26 26 0 0 0 64 150 Z";
 function lineGlyph(c) {
   const sun = (cx, cy, k, mask = "") => `<g transform="translate(${cx - 100 * k} ${cy - 100 * k}) scale(${k})"${mask}><circle cx="100" cy="100" r="28"/><g class="w-rot">${Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return `<line x1="${(100 + Math.cos(a) * 46).toFixed(1)}" y1="${(100 + Math.sin(a) * 46).toFixed(1)}" x2="${(100 + Math.cos(a) * 60).toFixed(1)}" y2="${(100 + Math.sin(a) * 60).toFixed(1)}"/>`; }).join("")}</g></g>`;
@@ -206,7 +217,7 @@ let dzN = 0;
 /** the drawn sky. W × H is the slot's own frame (the svg slices to the real size, anchored right, where the icon sits);
     colour: its own sky behind everything; soft: shapes over the card's surface (light: a white Classic or Nova light card) */
 const WING = "M.6 -.6C-1.4 -3.5 -4.6 -4.5 -10.6 -2.4C-6.8 -2.5 -3.6 -1.5 -1.2 1.1Z";   // the left wing, from the shoulder at 0,0
-function drawnScene(cond, k, night, still, slot, soft, light) {
+function drawnScene(cond, k, night, still, slot, soft, light, ico = true) {
   const [W, H, sx, sy, size] = slot === "popup" ? [570, 240, 478, 124, 96] : slot === "card" ? [320, 200, 271, 47, 74] : [320, 200, 262, 96, 80];
   const moon = k === "night" || (night && k === "partly"), sunny = !night && (k === "sun" || k === "partly"), dark = !soft || night || !light;
   const P = dark ? { cl: ["#ffffff", "#dce5f1"], dk: ["#c3cddd", "#97a5bb"], st: ["#8e88b8", "#625d8c"], fall: "#e8f1ff", fallO: .7, flake: "#ffffff", ring: "#ffffff", ringO: .075, bird: "#ffffff", fog: "#ffffff", gust: "#ffffff" }
@@ -252,16 +263,17 @@ function drawnScene(cond, k, night, still, slot, soft, light) {
     for (let i = 0; i < 3; i++) g += `<g transform="translate(0 ${f1(H * rnd(.3, .8))})"><g class="xs-leaf" style="--W:${W}px;${an(rnd(7, 10), rnd(0, 10))}"><path d="M-6 0C-3 -4.5 4 -4.5 6 0C4 4.5 -3 4.5 -6 0Z" fill="${["#a9c95f", "#e3a548", "#8cc04f"][i]}"/><path d="M-6 0H5" stroke="rgba(0,0,0,.25)" stroke-width=".8"/></g></g>`; }
   if (!soft && night && !moon) g += `<rect width="${W}" height="${H}" fill="#0b0f2c" opacity=".42"/>`;
   // the weather itself, in the middle of the sunburst
-  g += drawnGlyph(cond, night).replace("<svg ", `<svg class="xs-ico" x="${sx - size / 2}" y="${sy - size / 2}" width="${size}" height="${size}" `);
+  if (ico) g += drawnGlyph(cond, night).replace("<svg ", `<svg class="xs-ico" x="${sx - size / 2}" y="${sy - size / 2}" width="${size}" height="${size}" `);
   return `<div class="sky drawn${soft ? ` simple k-${k}${night ? " nt" : ""}` : " col"}${still ? " still" : ""}" aria-hidden="true"><svg class="xs" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMaxYMid slice">${g}</svg><i class="xs-grain"></i></div>`;
 }
 /** render once in the panel root, outside anything that can be hidden */
 export const wxDefs = unsafeHTML(`<svg class="wxdefs" width="0" height="0" aria-hidden="true">${DEFS}</svg>`);
 const ICONS = new Map();
 /** animated icon for a weather condition, `size` in px; "partlycloudy-night" (nightCond) is our own */
-export function wxIcon(c, size = 24) {
-  const k = `${c}|${size}|${WXS}`;
-  if (!ICONS.has(k)) ICONS.set(k, unsafeHTML(`<span class="wxi${WXS === "real" ? "" : " " + WXS}" style="--s:${size}px">${WXS === "simple" ? lineGlyph(c) : WXS === "drawn" ? (c === "partlycloudy-night" ? drawnGlyph("partlycloudy", true) : drawnGlyph(c)) : glyph(c)}</span>`));
+export function wxIcon(c, size = 24, st) {
+  st = iconStyle(st);
+  const k = `${c}|${size}|${st}`;
+  if (!ICONS.has(k)) ICONS.set(k, unsafeHTML(`<span class="wxi${st === "real" ? "" : " " + st}" style="--s:${size}px">${st === "simple" ? lineGlyph(c) : st === "drawn" ? (c === "partlycloudy-night" ? drawnGlyph("partlycloudy", true) : drawnGlyph(c)) : glyph(c)}</span>`));
   return ICONS.get(k);
 }
 
@@ -433,9 +445,11 @@ export function sky(p, cond, slot = "card", calm = false) {
   ensureTextures(p);
   if (cond === "sunny" && p.home?.sun?.state === "below_horizon") cond = "clear-night";   // no sun in a night sky
   const k = skyKind(cond), night = p.home?.sun?.state === "below_horizon" || cond === "clear-night", still = calm || !motionOn();
-  const drawn = WXS === "drawn" && slot !== "page", light = (p.classList.contains("classic") && !p.classList.contains("cdark")) || p.classList.contains("nlight");   // the page keeps the calm simple sky over its photo
-  const key = drawn ? `${slot}|${cond}|${night}|${still}|drawn|${WXSKY}|${light}` : `${slot}|${k}|${night}|${still}|${WXS}`;
-  if (!SCENES.has(key)) SCENES.set(key, unsafeHTML(drawn ? drawnScene(cond, k, night, still, slot, WXSKY === "soft", light) : buildScene(k, night, still, slot === "page", WXS !== "real")));
+  if (BACK === "plain" && (slot === "card" || slot === "popup")) return nothing;   // the plain backdrop: the card as any other
+  const drawn = BACK === "drawn" && slot !== "page", light = (p.classList.contains("classic") && !p.classList.contains("cdark")) || p.classList.contains("nlight");   // the page keeps the calm simple sky over its photo
+  const ico = slot === "card" || slot === "popup" ? ICO === "drawn" : true;   // the drawing's own icon; with other icons the card shows those (cardIcon)
+  const key = drawn ? `${slot}|${cond}|${night}|${still}|drawn|${WXSKY}|${light}|${ico}` : `${slot}|${k}|${night}|${still}|${BACK === "real"}`;
+  if (!SCENES.has(key)) SCENES.set(key, unsafeHTML(drawn ? drawnScene(cond, k, night, still, slot, WXSKY === "soft", light, ico) : buildScene(k, night, still, slot === "page", BACK !== "real")));
   return SCENES.get(key);
 }
 
@@ -495,6 +509,22 @@ export const skyStyles = `
   .sky.k-night::before,.sky.k-partly.nt::before{background:radial-gradient(circle, rgba(236,242,255,.78) 0%, rgba(185,202,255,.30) 35%, rgba(170,190,255,0) 70%);animation-duration:10s}
   /* other skies after dark: the same scene a little darker */
   .sky.nt:not(.k-night):not(.k-partly)::after{content:"";position:absolute;inset:0;background:rgba(12,16,42,.3)}
+  /* the simple and realistic backdrop on the weather card and at the top of its popup: no colour over the whole card (a cloudy
+     card turned grey next to the white ones, a night navy) but one soft glow from the corner of the icon, in the colour of
+     the weather. The tints above stay for the drawn soft sky and the screensaver */
+  .sky{--g:150 172 205;--ga:.5}   /* literal: the weather's own colours, here and below; on a dark card the glow needs more */
+  :host(.nlight) .sky,:host(.classic:not(.cdark)) .sky{--ga:.34}
+  .sky.k-sun,.sky.k-partly{--g:255 186 92}   /* literal */
+  .sky.k-rain,.sky.k-pour,.sky.k-hail{--g:96 140 205}   /* literal */
+  .sky.k-storm,.sky.k-bolt{--g:124 108 190}   /* literal */
+  .sky.k-snow,.sky.k-sleet{--g:164 192 236}   /* literal */
+  .sky.k-fog{--g:176 182 196}   /* literal */
+  .sky.k-wind{--g:132 178 222}   /* literal */
+  .sky.nt,.sky.k-night{--g:112 128 205}   /* literal */
+  :is(.card.wxsky>.sky,.popup.wxsky .skybg .sky):not(.drawn){background:radial-gradient(110% 95% at 100% 0%, rgb(var(--g) / var(--ga)) 0%, rgb(var(--g) / calc(var(--ga) * .35)) 45%, rgb(var(--g) / 0) 75%)}
+  /* realistic: the real clouds and rain fade out towards the text on the left, so they stay near the icon and the figures stay clear */
+  :is(.card.wxsky>.sky,.popup.wxsky .skybg .sky):not(.drawn):not(.simple){-webkit-mask-image:linear-gradient(to right,rgba(0,0,0,.12) 0%,rgba(0,0,0,.45) 42%,#000 78%);mask-image:linear-gradient(to right,rgba(0,0,0,.12) 0%,rgba(0,0,0,.45) 42%,#000 78%)}
+  :is(.card.wxsky>.sky,.popup.wxsky .skybg .sky):not(.drawn)::after,:is(.card.wxsky>.sky,.popup.wxsky .skybg .sky).simple:not(.drawn)::before,:is(.card.wxsky>.sky,.popup.wxsky .skybg .sky).simple:not(.drawn) .sk-sb{display:none}
   .sky .sk-cl{position:absolute;left:calc(var(--w) * -1);width:var(--w);aspect-ratio:var(--ar);background:var(--tx) center / 100% 100% no-repeat;animation:sk-drift linear infinite;will-change:transform}
   .sky .sk-d{position:absolute;top:-40px;border-radius:1px;background:linear-gradient(rgba(225,238,255,0),rgba(225,238,255,.95));transform:rotate(var(--a));animation:sk-fall linear infinite;will-change:transform}
   .sky .sk-d.near{filter:blur(.35px)}
@@ -612,7 +642,7 @@ export const skyStyles = `
   :host(.wxdc) .popup.wxsky>h2 .hb button{background:rgba(255,255,255,.16);border-color:transparent}
 
   /* ===== weather card: big temperature with "voelt als", the icon in the corner, UV and air quality under it, today and tomorrow side by side; the same on a phone ===== */
-  .card.wxsky{grid-template-rows:max-content 1fr max-content max-content 12px max-content;grid-template-areas:"i i" ". ." "n q" "s q" ". ." "l l";column-gap:12px;text-shadow:0 1px 10px rgba(0,0,0,.18)}
+  .card.wxsky{grid-template-rows:max-content 1fr max-content max-content 12px max-content;grid-template-areas:"i i" ". ." "n q" "s q" ". ." "l l";column-gap:12px}   /* no text shadow: only the colour sky (wxdc, above) has a picture behind the text that needs one */
   :where(.card.wxsky)>*:not(.sky){position:relative;z-index:1}
   .card.wxsky>.sky{inset:-1px}   /* past the edge, which the card cuts off: half a pixel of the card itself showed as a light line */
   .card.card.wxsky>.wxci{position:absolute;right:20px;top:16px;line-height:0;pointer-events:none}   /* where the drawn sky has its icon */
@@ -656,10 +686,13 @@ export const skyStyles = `
   /* the page: the same weather over the photo, behind the cards (Settings → Appearance → Weather on the page) */
   .pwx{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;container-type:size;animation:fadeIn .8s ease-out both}
   .pwx .sky{--fall:calc(100cqh + 60px);filter:blur(1.4px)}
-  .pwx .sky.k-rain,.pwx .sky.k-pour,.pwx .sky.k-hail{background:linear-gradient(165deg, rgba(110,140,180,.18) 0%, rgba(55,75,110,.08) 70%)}
-  .pwx .sky.k-storm,.pwx .sky.k-bolt{background:linear-gradient(165deg, rgba(85,70,130,.26) 0%, rgba(35,30,60,.16) 75%)}
-  .pwx .sky:not(.k-rain):not(.k-pour):not(.k-hail):not(.k-storm):not(.k-bolt){background:none}
-  .pwx .sky::before{display:none}
+  /* only weather you can see: rain, hail, snow, fog, wind and lightning. No colour over the whole photo (the blue of rain, the
+     purple of a storm, the navy veil at night, the haze at the bottom): it said nothing unless you knew it, and it lay over the
+     page's own overlay, so a light page turned grey. The night is the photo's own business (day and night, lights) */
+  .pwx .sky.sky.sky{background:none}   /* .sky.sky.sky: stronger than .sky.k-partly.nt (the night sky of partly cloudy), which won before */
+  .pwx .sky::before,.pwx .sky::after,.pwx .sk-haze{display:none}
+  /* over a photo the weather is white, also in light mode (where the ink is dark: grey flakes vanish on a dark photo) */
+  .pwx{--hc-ink:#fff;--hc-ink-rgb:255,255,255}   /* literal: snow, hail and drops over a photo */
   .pwx .sk-mist{height:30%;filter:blur(30px)}
   /* the weather popup: the header is the same sky, fading into the popup */
   .popup.wxsky{position:relative;isolation:isolate}   /* the sky (z-index:-1) stays above the popup's own background and its glass, below its content */

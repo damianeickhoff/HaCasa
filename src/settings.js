@@ -11,6 +11,8 @@ import { situationOf, SITUATION_LABEL } from "./situation.js";
 import { t, locale, LANGUAGES, timeOpts } from "./i18n.js";
 import { attentionSettings } from "./attention-settings.js";
 import { html, nothing } from "lit";
+import { labLook } from "./lab.js";
+import { LOOK_KINDS, lookKind, withLook, lookPatch, lookReset, hasOwn } from "./looks.js";
 import { domain, slug, roomSlug, SUFFIX, VERSION, labelClick } from "./util.js";
 import { topbarFields } from "./topbar.js";
 import { pagePanel } from "./popups.js";
@@ -102,13 +104,13 @@ export function settingsHistory(p) {
 }
 /** which part of the settings a stored key belongs to, as the settings page names it */
 const AREAS = [
-  [["theme", "themeMode", "themeCss", "themeKeep", "font", "reflect", "noReflect", "pageWeather", "cardRows", "sideMargin", "noMotion", "perfMode"], "Uiterlijk"],
+  [["theme", "themeMode", "themeCss", "themeKeep", "font", "reflect", "noReflect", "pageWeather", "cardRows", "sideMargin", "noMotion", "perfMode", "looks"], "Uiterlijk"],
   [["language", "timeFormat"], "Taal en tijd"],
   [["pages", "roomImage", "homeImage", "pageBg", "more"], "Pagina's"],
   [["rooms", "maxRooms", "title", "nav", "topbar"], "Bovenbalk"],
   [["fest"], "Feestdagen en seizoenen"],
   [["dyn", "devices"], "Dynamisch"],
-  [["cards", "groups", "graphs", "templates", "wxStyle", "wxSky"], "Kaarten"],
+  [["cards", "groups", "graphs", "templates", "wxStyle", "wxBack", "wxSky", "wxIcon"], "Kaarten"],
   [["home"], "Startpagina"],
 ];
 const areaOf = k => AREAS.find(([keys]) => keys.includes(k))?.[1] || "overige";
@@ -144,6 +146,16 @@ export function mergeConfig(...layers) {
     else if ((k === "cards" || k === "pages") && v && typeof v === "object") out[k] = { ...(out[k] || {}), ...v };
     else out[k] = v; } }
   return out;
+}
+
+/* ---------- the look of some devices only (looks.js) ---------- */
+export const kindName = k => ({ phone: t("telefoons"), tablet: t("tablets"), computer: t("computers") })[k];
+/** the kind of device the look and background settings are for now, "" = all devices */
+export const lookFor = p => LOOK_KINDS.includes(p._lookFor) ? p._lookFor : "";
+/** where the bar above the preview isn't there (a phone, a small tablet): a switch for this kind of device */
+export function lookScope(p) {
+  if (innerWidth > 900) return nothing; const here = lookKind();
+  return field(t("Alleen op {kind}", { kind: kindName(here) }), check(lookFor(p) === here, v => { p._lookFor = v ? here : null; p.requestUpdate(); }), t("aan: wat je hier verandert aan uiterlijk en achtergrond, geldt alleen op {kind}; de rest blijft op alle apparaten", { kind: kindName(here) }));
 }
 
 /* ---------- small form helpers ---------- */
@@ -288,7 +300,8 @@ export function renderSettings(p) {
   const tbc = d.topbar || {}, setTb = (k, v) => set("topbar", { ...tbc, [k]: v });
 
   // the background of every page without one of its own: its photo in roomImage, the rest (kind, night, times, look) in pageBg
-  const defBg = () => {
+  const defBg = (dd = d, sa = setAll) => {   // dd, sa: the settings and setter of one kind of device (its own look, looks.js)
+    const d = dd, setAll = sa;
     const b = { ...(d.pageBg || {}), image: !d.roomImage || d.roomImage === ROOM_PHOTO ? undefined : d.roomImage }, mode = b.bgMode && b.bgMode !== "one" ? b.bgMode : isLand(b.image) ? "land" : "one";
     const upd = patch => { const { image, ...rest } = { ...b, ...patch }, keep = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)); setAll({ roomImage: image || ROOM_PHOTO, pageBg: Object.keys(keep).length ? keep : undefined }); };
     const imgs = bgPhotos(b, mode);
@@ -301,23 +314,35 @@ export function renderSettings(p) {
     </div></div>`;
   };
 
+  // the look and the backgrounds for some devices only (looks.js): lk = "" (all devices) or the kind picked above the preview
+  // (p._lookFor), or on a screen without that bar the switch below; ld = what that kind shows, lset / lsetAll write into its own look
+  const lk = lookFor(p), ld = lk ? withLook(d, lk) : d;
+  const lset = lk ? (k, v) => setAll(lookPatch(d, lk, { [k]: v })) : set, lsetAll = lk ? patch => setAll(lookPatch(d, lk, patch)) : setAll;
+  const scopeRow = () => lookScope(p);
+  /** next to a setting this kind has of its own: back to what all devices have */
+  const lmark = keys => lk && hasOwn(d, lk, keys) ? html`<button class="lkown" title=${t("Eigen op {kind}: terug naar alle apparaten", { kind: kindName(lk) })} aria-label=${t("Eigen op {kind}: terug naar alle apparaten", { kind: kindName(lk) })} @click=${e => { e.preventDefault(); e.stopPropagation(); setAll(lookReset(d, lk, keys)); }}><ha-icon icon="mdi:restore"></ha-icon></button>` : nothing;
+  const LMARK = { [t("Thema")]: ["theme", "themeCss", "themeKeep"], [t("Kleurmodus")]: ["themeMode"], [t("Weerspiegeling")]: ["reflect", "noReflect"], [t("Lettertype")]: ["font"], [t("Weer op de pagina")]: ["pageWeather"], [t("Rijen kaarten")]: ["cardRows"], [t("Zijmarges")]: ["sideMargin"], [t("Animaties")]: ["noMotion"], [t("Prestatiemodus")]: ["perfMode"] };
+  const lf = (label, control, sub) => field(label, control, sub, LMARK[label] ? lmark(LMARK[label]) : nothing);
+
   const content = {
     look: () => html`
       ${grp(t("Taal en tijd"), () => html`
         ${field(t("Taal"), html`<select @change=${e => set("language", e.target.value || undefined)}><option value="" ?selected=${!d.language}>${t("automatisch (taal van Home Assistant)")}</option>${Object.entries(LANGUAGES).map(([k, l]) => html`<option value=${k} ?selected=${d.language === k}>${l}</option>`)}</select>`, t("direct zichtbaar na opslaan"))}
         ${field(t("Tijdnotatie"), html`<select @change=${e => set("timeFormat", e.target.value || undefined)}><option value="" ?selected=${!d.timeFormat}>${t("automatisch (zoals Home Assistant)")}</option><option value="12" ?selected=${d.timeFormat === "12"}>${t("12-uurs (2:30 PM)")}</option><option value="24" ?selected=${d.timeFormat === "24"}>${t("24-uurs (14:30)")}</option></select>`, t("automatisch volgt de tijdnotatie in je Home Assistant-profiel"))}`)}
       ${grp(t("Uiterlijk"), () => html`
-        ${field(t("Thema"), pills([{ v: "", l: "Nova" }, { v: "classic", l: "Classic" }, { v: "community", l: t("Community") }], themeChoice(d), "", v => { if (v === "community") { openThemes(p, "gallery"); toTop(p); } else setAll(builtIn(d, v)); }), t("Nova: glas over de foto; Classic: effen kaarten, de foto blijft de achtergrond; Community: thema's die anderen hebben gemaakt"))}
-        ${field(t("Eigen thema"), html`<span class="hct-own">${!d.themeCss && d.themeKeep ? html`<button class="hct-open" @click=${() => setAll(putBack(d))}><ha-icon icon="mdi:backup-restore"></ha-icon>${t("{name} terugzetten", { name: parseTheme(d.themeKeep).meta.name || t("Mijn thema") })}</button>` : nothing}<button class=${themeChoice(d) === "own" ? "hct-open on" : "hct-open"} @click=${() => { openThemes(p); toTop(p); }}><ha-icon icon="mdi:palette-outline"></ha-icon>${d.themeCss ? parseTheme(d.themeCss).meta.name || t("Mijn thema") : t("Thema aanpassen")}<ha-icon icon="mdi:chevron-right"></ha-icon></button></span>`, t("maak je eigen thema of pas er een aan: kleuren, vormen en eigen CSS, met het voorbeeld ernaast"))}
-        ${d.theme === "classic" ? field(t("Kleurmodus"), pills([{ v: "", l: t("automatisch") }, { v: "light", l: t("licht") }, { v: "dark", l: t("donker") }, { v: "sun", l: t("met de zon") }], d.themeMode === "auto" ? "" : d.themeMode || "", "", v => set("themeMode", v)), t("automatisch volgt de donkere modus van Home Assistant; met de zon is licht overdag en donker na zonsondergang"))
-          : field(t("Kleurmodus"), pills([{ v: "", l: t("donker") }, { v: "light", l: t("licht") }, { v: "auto", l: t("automatisch") }, { v: "sun", l: t("met de zon") }], d.themeMode === "dark" ? "" : d.themeMode || "", "", v => set("themeMode", v || undefined)), t("licht: heldere glazen kaarten met donkere tekst; automatisch volgt de donkere modus van Home Assistant; met de zon is licht overdag en donker na zonsondergang"))}
-        ${field(t("Weerspiegeling"), check(d.reflect ?? (d.theme === "classic" && !d.noReflect), v => set("reflect", v)), t("een zachte, wazige spiegeling van de kaarten eronder, zoals op een tafelblad; op een groot scherm"))}
-        ${field(t("Lettertype"), html`<select @change=${e => set("font", e.target.value || undefined)}><option value="" ?selected=${!d.font}>${t("Hanken Grotesk (meegeleverd)")}</option><option value="system" ?selected=${d.font === "system"}>${t("systeemlettertype")}</option></select>`, t("Hanken Grotesk zit in HaCasa Nova zelf, er wordt niets van internet geladen"))}
-        ${(land => field(t("Weer op de pagina"), check(!!d.pageWeather && land !== "all", v => set("pageWeather", v || undefined), land === "all"), land === "all" ? t("staat uit: je pagina's hebben een levend landschap, en dat heeft zijn eigen weer") : t("regen, sneeuw, mist en druppels op het raam over de foto, achter de kaarten; per pagina aan of uit te zetten") + (land ? " · " + t("niet op pagina's met een levend landschap, dat heeft zijn eigen weer") : "")))(landPages(p, d))}
-        ${field(t("Rijen kaarten"), pills([{ v: "", l: t("1 rij") }, { v: "2", l: t("2 rijen") }], d.cardRows === 2 ? "2" : "", "", v => set("cardRows", v ? 2 : undefined)), t("op een groot scherm; de kaarten worden kleiner om te passen, op een laag scherm blijft het één rij"))}
-        ${field(t("Zijmarges"), pills([{ v: "narrow", l: t("smal") }, { v: "", l: t("normaal") }, { v: "wide", l: t("breed") }], d.sideMargin || "", "", v => set("sideMargin", v || undefined)), t("de ruimte links en rechts van de pagina, op een groot scherm; de kaarten houden hun grootte"))}
-        ${field(t("Animaties"), check(!d.noMotion, v => set("noMotion", v ? undefined : true)), t("overgangen en kleine bewegingen; uit = alles direct, handig op een trage wandtablet"))}
-        ${field(t("Prestatiemodus"), check(!!d.perfMode, v => set("perfMode", v ? true : undefined)), t("voor een trage wandtablet: geen live vervaging achter de kaarten, de foto staat stil"))}`)}
+        ${scopeRow()}
+        ${labLook({ ld, lset, field, mark: lmark })}
+        ${lf(t("Thema"), pills([{ v: "", l: "Nova" }, { v: "classic", l: "Classic" }, ...(lk ? [] : [{ v: "community", l: t("Community") }])], themeChoice(ld), "", v => { if (v === "community") { openThemes(p, "gallery"); toTop(p); } else lsetAll(builtIn(ld, v)); }), t("Nova: glas over de foto; Classic: effen kaarten, de foto blijft de achtergrond; Community: thema's die anderen hebben gemaakt"))}
+        ${lk ? nothing : field(t("Eigen thema"), html`<span class="hct-own">${!ld.themeCss && ld.themeKeep ? html`<button class="hct-open" @click=${() => lsetAll(putBack(ld))}><ha-icon icon="mdi:backup-restore"></ha-icon>${t("{name} terugzetten", { name: parseTheme(ld.themeKeep).meta.name || t("Mijn thema") })}</button>` : nothing}<button class=${themeChoice(ld) === "own" ? "hct-open on" : "hct-open"} @click=${() => { openThemes(p); toTop(p); }}><ha-icon icon="mdi:palette-outline"></ha-icon>${ld.themeCss ? parseTheme(ld.themeCss).meta.name || t("Mijn thema") : t("Thema aanpassen")}<ha-icon icon="mdi:chevron-right"></ha-icon></button></span>`, t("maak je eigen thema of pas er een aan: kleuren, vormen en eigen CSS, met het voorbeeld ernaast"))}
+        ${ld.theme === "classic" ? lf(t("Kleurmodus"), pills([{ v: "", l: t("automatisch") }, { v: "light", l: t("licht") }, { v: "dark", l: t("donker") }, { v: "sun", l: t("met de zon") }], ld.themeMode === "auto" ? "" : ld.themeMode || "", "", v => lset("themeMode", v)), t("automatisch volgt de donkere modus van Home Assistant; met de zon is licht overdag en donker na zonsondergang"))
+          : lf(t("Kleurmodus"), pills([{ v: "", l: t("donker") }, { v: "light", l: t("licht") }, { v: "auto", l: t("automatisch") }, { v: "sun", l: t("met de zon") }], ld.themeMode === "dark" ? "" : ld.themeMode || "", "", v => lset("themeMode", v || undefined)), t("licht: heldere glazen kaarten met donkere tekst; automatisch volgt de donkere modus van Home Assistant; met de zon is licht overdag en donker na zonsondergang"))}
+        ${lf(t("Weerspiegeling"), check(ld.reflect ?? (ld.theme === "classic" && !ld.noReflect), v => lset("reflect", v)), CSS.supports("font", "-apple-system-body") ? t("niet in Safari en op de iPad: die tekenen kaarten met een spiegeling niet goed") : t("een zachte, wazige spiegeling van de kaarten eronder, zoals op een tafelblad; op een groot scherm"))}
+        ${lf(t("Lettertype"), html`<select @change=${e => lset("font", e.target.value || undefined)}><option value="" ?selected=${!ld.font}>${t("Hanken Grotesk (meegeleverd)")}</option><option value="system" ?selected=${ld.font === "system"}>${t("systeemlettertype")}</option></select>`, t("Hanken Grotesk zit in HaCasa Nova zelf, er wordt niets van internet geladen"))}
+        ${(land => lf(t("Weer op de pagina"), check(!!ld.pageWeather && land !== "all", v => lset("pageWeather", v || undefined), land === "all"), land === "all" ? t("staat uit: je pagina's hebben een levend landschap, en dat heeft zijn eigen weer") : t("regen, sneeuw, mist en druppels op het raam over de foto, achter de kaarten; per pagina aan of uit te zetten") + (land ? " · " + t("niet op pagina's met een levend landschap, dat heeft zijn eigen weer") : "")))(landPages(p, ld))}
+        ${lf(t("Rijen kaarten"), pills([{ v: "", l: t("1 rij") }, { v: "2", l: t("2 rijen") }], ld.cardRows === 2 ? "2" : "", "", v => lset("cardRows", v ? 2 : undefined)), t("op een groot scherm; de kaarten worden kleiner om te passen, op een laag scherm blijft het één rij"))}
+        ${lf(t("Zijmarges"), pills([{ v: "narrow", l: t("smal") }, { v: "", l: t("normaal") }, { v: "wide", l: t("breed") }], ld.sideMargin || "", "", v => lset("sideMargin", v || undefined)), t("de ruimte links en rechts van de pagina, op een groot scherm; de kaarten houden hun grootte"))}
+        ${lf(t("Animaties"), check(!ld.noMotion, v => lset("noMotion", v ? undefined : true)), t("overgangen en kleine bewegingen; uit = alles direct, handig op een trage wandtablet"))}
+        ${lf(t("Prestatiemodus"), check(!!ld.perfMode, v => lset("perfMode", v ? true : undefined)), t("voor een trage wandtablet: geen live vervaging achter de kaarten, de foto staat stil"))}`)}
       ${goRow(t("Feestdagen en seizoenen"), d.fest?.days || d.fest?.seasons ? t("aan") : t("uit"), () => openFest(p), t("versiering op bijzondere dagen, en wat er bij het seizoen past"))}
       ${grp(t("Bovenbalk"), () => html`
         ${split && !admin ? nothing : field(t("Titel"), text(d.title, v => set("title", v), t("Thuis") + "."), t("linksboven in de navigatie"))}
@@ -341,7 +366,7 @@ export function renderSettings(p) {
         ${field(t("Laatste nummer laten staan"), check(!!d.home?.nowPlaying?.keep, v => setNp("keep", v || undefined)), t("anders verdwijnt de balk als er niets speelt"))}`, { foot: t("op telefoons een nu-speelt-balk boven de navigatie; tik erop voor de bediening") })}
     `,
     rooms: () => html`
-      ${grp(t("Standaardachtergrond"), () => defBg(), { bare: true, foot: t("voor de startpagina en elke kamer zonder eigen achtergrond; een eigen achtergrond kies je per pagina met het tandwiel. In een pad wordt {slug} de naam van de kamer.", { slug: "{slug}" }) })}
+      ${grp(t("Standaardachtergrond"), () => html`${innerWidth <= 900 || lk ? html`<div class="list">${scopeRow()}${lk ? fdiv(t("Op {kind}", { kind: kindName(lk) }), hasOwn(d, lk, ["roomImage", "pageBg"]) ? html`<span class="sval">${t("eigen achtergrond")}</span>${lmark(["roomImage", "pageBg"])}` : html`<span class="sval">${t("zoals alle apparaten")}</span>`, t("wat je hieronder kiest, geldt alleen op {kind}", { kind: kindName(lk) })) : nothing}</div>` : nothing}${defBg(ld, lsetAll)}`, { bare: true, foot: t("voor de startpagina en elke kamer zonder eigen achtergrond; een eigen achtergrond kies je per pagina met het tandwiel. In een pad wordt {slug} de naam van de kamer.", { slug: "{slug}" }) })}
       ${grp(t("Pagina's"), () => html`
         <ul class="rooms">${["home", ...p.rooms.map(r => r.id)].map(key => { const pc = d.pages?.[key] || {}; const n = (pc.hidden || []).length, o = (pc.order || []).length, tk = Object.values(pc.ticker || {}).filter(v => v === false).length;
           return html`<li class="on"><span>${pageName(key)}<small>${[pc.title && t("titel: {t}", { t: pc.title }), pageMode(pageBg(d, key)) !== "default" && t("eigen achtergrond"), n && t("{n} verborgen", { n }), o && t("eigen volgorde"), tk && t("{n} meldingen uit", { n: tk }), (pc.lines || []).length && t("{n} eigen regels", { n: pc.lines.length })].filter(Boolean).join(" · ") || t("standaard")}</small></span>
@@ -442,7 +467,7 @@ export function renderSettings(p) {
 
     cards: () => html`
       ${grp(t("Kaarten van het paneel"), () => html`<ul class="rooms">${[
-          ["weather", t("Weer"), [ename(p.home?.weather?.entity_id) || t("automatisch"), `${t("Weerstijl")}: ${{ real: t("realistisch"), simple: t("eenvoudig"), drawn: t("getekend") }[wxStyleOf(d).style]}`, d.outWarn && t("eigen waarschuwingsbron")]],
+          ["weather", t("Weer"), [ename(p.home?.weather?.entity_id) || t("automatisch"), `${t("Weerachtergrond")}: ${{ plain: t("effen"), real: t("realistisch"), simple: t("eenvoudig"), drawn: t("getekend") }[wxStyleOf(d).back]}`, d.outWarn && t("eigen waarschuwingsbron")]],
           ["climate", t("Thermostaat"), [ename(d.home?.climate) || ename(p.home?.climate?.entity_id) || t("automatisch")]],
           ["security", t("Beveiliging"), [ename(d.home?.alarm) || ename(p.home?.alarm?.entity_id) || t("automatisch")]],
           ["scenes", t("Scènes"), [d.home?.scenes ? t("{n} gekozen", { n: d.home.scenes.length }) : t("de eerste vier")]],

@@ -163,10 +163,12 @@ class Moving extends HTMLElement {
     const k = this.shadowRoot.querySelector("canvas"), c = k.getContext("2d", { alpha: false }); if (!c) return;
     const img = c.createImageData(k.width, k.height), paint = () => { frame(img.data, k.width, k.height, a, Date.now() / 1000 % 1e6); c.putImageData(img, 0, 0); };
     let last = 0;
-    const tick = now => { this._raf = requestAnimationFrame(tick); if (now - last < 31) return; last = now; paint(); };
-    paint(); cancelAnimationFrame(this._raf); this._raf = requestAnimationFrame(tick);
+    // the next frame from the screen, or from a timer when the screen holds frames back (seen on iPhones while nobody touches it; land.js does the same)
+    const next = () => { cancelAnimationFrame(this._raf); clearTimeout(this._wd); this._raf = requestAnimationFrame(tick); this._wd = setTimeout(() => { if (!document.hidden && this.isConnected) tick(performance.now()); }, 160); };
+    const tick = now => { next(); if (now - last < 31) return; last = now; paint(); };
+    paint(); next();
   }
-  disconnectedCallback() { cancelAnimationFrame(this._raf); }
+  disconnectedCallback() { cancelAnimationFrame(this._raf); clearTimeout(this._wd); }
 }
 if (!customElements.get("hcn-abs")) customElements.define("hcn-abs", Moving);
 /** does this background move? Not with the page's switch off, the Animations switch off, reduced motion or performance mode */

@@ -42,9 +42,9 @@ hide:
 
 <section id="demo" class="hc-demo" markdown>
 
-<h2 class="hc-display">See it in 40 seconds.</h2>
+<h2 class="hc-display">Take the two-minute tour.</h2>
 
-<video controls muted loop playsinline preload="metadata" poster="assets/screenshots/home.png">
+<video controls playsinline preload="metadata" poster="assets/demo/tour-poster.webp">
   <source src="assets/demo/hacasa-nova-demo.mp4" type="video/mp4">
 </video>
 

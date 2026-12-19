@@ -12,6 +12,7 @@ import { saverCfg } from "./saver.js";
 import { wxStyleOf } from "./sky.js";
 import { outsideSources } from "./weather-info.js";
 import { errorLog } from "./errlog.js";
+import { landStats } from "./land.js";
 import { mediaSources } from "./integrations/medialib.js";
 import { muPlayers } from "./integrations/musiclib.js";
 import { roots } from "./integrations/photolib.js";
@@ -74,7 +75,9 @@ export function diagReport(p) {
     const wx = wxStyleOf(c), sv = saverCfg(c);
     return [`theme ${c.theme === "classic" ? "Classic" : "Nova"}, own theme ${yn(c.themeCss)}, colour mode ${["light", "dark", "auto", "sun"].includes(c.themeMode) ? c.themeMode : "default"}, shown ${p.classList.contains("nlight") || (p.classList.contains("classic") && !p.classList.contains("cdark")) ? "light" : "dark"}`,
       `margins ${["narrow", "wide"].includes(c.sideMargin) ? c.sideMargin : "normal"}, card rows ${[1, 2].includes(+c.cardRows) ? +c.cardRows : "automatic"}, font ${c.font === "system" ? "system" : "HaCasa"}`,
-      `performance mode ${yn(c.perfMode)}, animations ${yn(!c.noMotion)}, weather ${wx.style}, weather on pages ${yn(c.pageWeather)}, screensaver ${yn(sv.after > 0)}`];
+      `performance mode ${yn(c.perfMode)}, animations ${yn(!c.noMotion)}, weather ${wx.back} with ${wx.icon} icons, weather on pages ${yn(c.pageWeather)}, screensaver ${yn(sv.after > 0)}`,
+      c.looks && Object.keys(c.looks).length ? `own look on: ${Object.keys(c.looks).filter(k => ["phone", "tablet", "computer"].includes(k)).join(", ") || "-"}` : "",
+      (s => s.frames ? `live landscape: ${Math.round(s.frames / Math.max(1, (Date.now() - s.since) / 1000))} frames/s since load (${Math.round(s.timer / s.frames * 100)}% by the timer), draw ${s.ms.toFixed(1)} ms, longest wait ${Math.round(s.gap)} ms, lighter drawing ${s.easy ? "on" + (s.eased ? " (this visit)" : " (from an earlier visit)") : "off"}` : "")(landStats())];
   });
   part("home", () => [`areas ${Object.keys(hass.areas || {}).length}, floors ${Object.keys(hass.floors || {}).length}, rooms shown ${p.rooms?.length ?? "?"} (${Array.isArray(c.rooms) ? "chosen" : "automatic"})`,
     `entities ${states.length}: ${tally(states.map(s => domain(s.entity_id)), DOMAINS)}`, `unavailable: ${tally(states.filter(s => s.state === "unavailable").map(s => domain(s.entity_id)), DOMAINS)}`,

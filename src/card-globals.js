@@ -37,14 +37,15 @@ export function globalCardFields(p, key, draft, upd, row) {
   /** in front of the explanation of one setting of the whole house, for who can't change it */
   const only = () => houseEditable() ? "" : t("alleen een beheerder kan dit wijzigen") + " · ";
   if (key === "weather") {
-    const reg = id => hass.entities?.[id], wx = wxStyleOf({ theme: p.config.theme, wxStyle: cur("wxStyle"), wxSky: cur("wxSky") });
+    const reg = id => hass.entities?.[id], wx = wxStyleOf({ theme: p.config.theme, wxStyle: cur("wxStyle"), wxBack: cur("wxBack"), wxSky: cur("wxSky"), wxIcon: cur("wxIcon") });
     const seg = (opts, on, set) => html`<div class="seg">${opts.map(([v, l]) => html`<button class=${on === v ? "on" : ""} @click=${() => set(v)}>${l}</button>`)}</div>`;
     const src = outsideSources({ hass, home: p.home, config: { ...p.config, outWarn: cur("outWarn"), outUv: cur("outUv"), outAqi: cur("outAqi") } });
     /** a part of the card that can be switched off; without a source there is nothing to switch */
     const show = (k, l, has, sub) => row(l, html`<input type="checkbox" ?disabled=${!has} .checked=${!!has && !draft[k]} @change=${e => upd({ [k]: e.target.checked ? undefined : true })}>`, has ? sub : t("geen bron gevonden, kies er hieronder een"));
     return html`
-      ${row(t("Weerstijl"), seg([["real", t("realistisch")], ["simple", t("eenvoudig")], ["drawn", t("getekend")]], wx.style, v => put("wxStyle", null, v)), t("de lucht op de kaart en alle weericonen in het paneel: realistisch, eenvoudige lijnen, of getekend (vlakke illustraties die bij Classic passen)"))}
-      ${wx.style === "drawn" ? row(t("Weerlucht"), seg([["colour", t("kleur")], ["soft", t("zacht")]], wx.sky, v => put("wxSky", null, v === "soft" ? v : undefined)), t("kleur: de weerkaart en de kop van het weervenster worden een lucht met witte tekst; zacht: de kaart houdt haar eigen kleur met een lichte tint")) : nothing}
+      ${row(t("Weerachtergrond"), seg([["plain", t("effen")], ["simple", t("eenvoudig")], ["real", t("realistisch")], ["drawn", t("getekend")]], wx.back, v => put("wxBack", null, v)), t("achter de weerkaart en boven in het weervenster: niets, een zachte gloed in de kleur van het weer, met echte wolken en regen, of getekend (vlakke illustraties die bij Classic passen)"))}
+      ${wx.back === "drawn" ? row(t("Weerlucht"), seg([["colour", t("kleur")], ["soft", t("zacht")]], wx.sky, v => put("wxSky", null, v === "soft" ? v : undefined)), t("kleur: de weerkaart en de kop van het weervenster worden een lucht met witte tekst; zacht: de kaart houdt haar eigen kleur met een lichte tint")) : nothing}
+      ${row(t("Weericonen"), seg([["real", t("realistisch")], ["simple", t("eenvoudig")], ["drawn", t("getekend")]], wx.icon, v => put("wxIcon", null, v)), t("op de kaart, in het weervenster en op de schermbeveiliging; een weerwidget kan in zijn eigen instellingen andere kiezen"))}
       ${row(t("Weer"), select(hass, "weather", cur("home", "weather"), v => put("home", "weather", v || undefined)), t("voor deze kaart, het weer naast de begroeting en de weerpopup"))}
       ${row(t("Weer op telefoon"), box(cur("home", "wxMobile") === true, v => put("home", "wxMobile", v ? true : undefined)), t("het weerblok naast de begroeting ook op kleine schermen"))}
       ${sh(t("Op de kaart"))}

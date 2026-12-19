@@ -25,7 +25,7 @@ What only one page uses is in the [page settings](rooms.md#page-settings). What 
 On a computer or tablet you see your real page next to the settings, scaled to fit. What you change shows there straight away. Above the page:
 
 - The **page menu** picks which page you see: the home page or a room.
-- **Computer, Tablet, Phone** show the page at the real size of each.
+- **All devices, Computer, Tablet, Phone** show the page at the real size of each, and choose which devices you change the look for. See [A look per kind of device](#a-look-per-kind-of-device).
 - **Edit** shows the page with the buttons to arrange cards, see [edit mode](rooms.md#edit-mode). **Preview** shows exactly what the screen shows, without those buttons.
 - **Tap what you want to change:** a card, the title, the top bar or an empty spot of the background. The settings for it open in the panel.
 
@@ -91,6 +91,21 @@ So you can set up a wall tablet from your computer and watch it change.
 | **Holidays and seasons** | see [Holidays and seasons](photos.md#holidays-and-seasons) |
 | **On phones** | the bar with your rooms at the bottom or at the top, and two shortcuts in the bar at the bottom |
 | **Floating media player** | see [Floating media player](extras.md#floating-media-player) |
+
+### A look per kind of device
+
+Your phone can look different from your computer. Pick **Computer**, **Tablet** or **Phone** above the preview, and what you change in the look and the backgrounds only applies there. With **All devices** it applies everywhere, except where a kind of device has its own choice.
+
+| can differ per device | is the same on every device |
+|---|---|
+| theme, colour mode, reflection, font, weather on the page, card rows, side margins, animations, performance mode, the default background and the background of each page | cards, their order and settings, pages, and all other settings |
+
+- A dot on the button means that kind of device has a look of its own.
+- A small button next to a setting puts it back to what all devices have. **Same as all devices**, in the line above the preview, does that for everything at once.
+- On a phone or a small tablet that bar isn't there. Use the switch **Only on phones** (or tablets) at the top of the settings for the look and the background instead.
+- It works together with the [person switch](#change-someone-elses-dashboard): pick someone and *Tablet*, and only their tablet changes.
+
+HaCasa goes by the size of the screen, not of the window: a narrow window on your computer keeps the look of the computer.
 
 ### The top bar
 

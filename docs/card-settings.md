@@ -75,7 +75,7 @@ Weather, calendar, waste, energy, scenes and the other cards of HaCasa itself ha
 
 | card | what you set there |
 |---|---|
-| **Weather** | the weather style and sky, what shows on the card, and the sources for warnings, UV, air quality and pollen |
+| **Weather** | the weather backdrop and the weather icons, what shows on the card, and the sources for warnings, UV, air quality and pollen |
 | **Calendar** | which calendars this card shows |
 | **Waste** | the style, the sensors and the colour of each bin |
 | **Energy** | the sensors (administrators) |

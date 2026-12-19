@@ -13,6 +13,10 @@ For every room, in this order:
 
 The home view works the same way: its own photo if you chose one, otherwise the default background (`/config/www/images/rooms/home.jpg` with a photo per room).
 
+The **brightness**, **blur** and **overlay** of the default background count on every page, also on one with its own photo or an area picture, unless you set them for that page. The crop belongs to the picture, so it only counts where a page shows the default's picture.
+
+A phone, a tablet and a computer can each have [their own backgrounds](settings.md#a-look-per-kind-of-device).
+
 To let a page follow the default again, set **Background → Kind of background** to **Default**, or remove its photo with the ×.
 
 Files in `/config/www/` are served by Home Assistant under `/local/`, so `/config/www/images/rooms/kitchen.jpg` is `/local/images/rooms/kitchen.jpg` in the settings.

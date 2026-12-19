@@ -337,8 +337,8 @@ function sensors(p) {
 
 /* ---------- security: the alarm, cameras, doors & windows, locks and motion on one page (was the camera page, #179).
    "Kiezen" switches to picking: tap a camera or sensor to leave it off the page (config.security.hide) ---------- */
-const ALARM_MODES = () => [["alarm_disarm", "disarmed", t("Uit"), 0], ["alarm_arm_home", "armed_home", t("Thuis"), 1], ["alarm_arm_away", "armed_away", t("Weg"), 2], ["alarm_arm_night", "armed_night", t("Nacht"), 4]];
-const ALARM_STATE = () => ({ disarmed: t("Uit"), armed_home: t("Thuis"), armed_away: t("Weg"), armed_night: t("Nacht"), triggered: t("Alarm!"), arming: t("Inschakelen…"), pending: t("Inschakelen…") });
+export const ALARM_MODES = () => [["alarm_disarm", "disarmed", t("Uit"), 0], ["alarm_arm_home", "armed_home", t("Thuis"), 1], ["alarm_arm_away", "armed_away", t("Weg"), 2], ["alarm_arm_night", "armed_night", t("Nacht"), 4]];
+export const ALARM_STATE = () => ({ disarmed: t("Uit"), armed_home: t("Thuis"), armed_away: t("Weg"), armed_night: t("Nacht"), triggered: t("Alarm!"), arming: t("Inschakelen…"), pending: t("Inschakelen…") });
 function security(p) {
   const h = p.home, hass = p.hass, alarm = h.alarm, pick = !!p.pageFilter?.secPick, hide = new Set(p.config.security?.hide || []);
   const toggleHide = id => { const next = hide.has(id) ? [...hide].filter(x => x !== id) : [...hide, id]; p.saveUser({ security: { ...(p.userConfig?.security || {}), hide: next.length ? next : undefined } }); };

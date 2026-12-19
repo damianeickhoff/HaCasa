@@ -8,10 +8,10 @@
 import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { t } from "./i18n.js";
-import { isOn, unavailable } from "./util.js";
+import { isOn, unavailable, can, COVER, quiet } from "./util.js";
 import { name, deviceName } from "./model.js";
 import { applianceState } from "./extras2.js";
-import { pressDir, ico } from "./cards.js";
+import { pressDir, ico, coverText } from "./cards.js";
 import { isAdmin, profilesOn } from "./profiles.js";
 
 export const SITUATIONS = ["morning", "day", "evening", "night", "away", "leaving"];
@@ -81,8 +81,8 @@ export function allOff(p, s = stillOn(p), going = false) {
     sub: [lights.length ? t("{n} lampen uit", { n: lights.length }) : "", media.length ? t("{n} spelers stoppen", { n: media.length }) : "", alarm ? t("alarm aan (afwezig)") : ""].filter(Boolean).join(" · "),
     okLabel: going ? t("Ik ga weg") : t("Alles uit"),
     ok: async () => {
-      if (lights.length) await p.call("light", "turn_off", { entity_id: lights });
-      for (const id of media) await p.call("media_player", "media_pause", { entity_id: id });
+      // one that fails (call() shows why) must not keep the rest on, or the alarm off
+      await Promise.allSettled([...(lights.length ? [p.call("light", "turn_off", { entity_id: lights })] : []), ...media.map(id => quiet(p, p.hass.states[id] || { entity_id: id }))]);
       if (alarm) { try { await p.hass.callService("alarm_control_panel", "alarm_arm_away", { entity_id: alarm.entity_id }); } catch { p.showToast?.(t("Alarm vraagt een code: schakel het in via de beveiliging")); } }
     } });
 }
@@ -140,22 +140,23 @@ export function leavingPopup(p, pop, ui) {
 
 /** home card "All covers": how many are open, all up / stop / down; a tap lists them */
 export function coversCard(p) {
-  const all = p.rooms.flatMap(r => r.ents.covers).filter(c => c.state && !unavailable(c.state)), ids = all.map(c => c.id);
-  const open = all.filter(c => c.state.state === "open" || c.state.state === "opening"), canStop = all.some(c => (c.state.attributes.supported_features || 0) & 8);
-  const go = svc => ev => { ev.stopPropagation(); p.call("cover", svc, { entity_id: ids }); };
+  const all = p.rooms.flatMap(r => r.ents.covers).filter(c => c.state && !unavailable(c.state));
+  const open = all.filter(c => c.state.state === "open" || c.state.state === "opening"), canStop = all.some(c => can(c.state, COVER.stop));
+  // only the covers that can do it: Home Assistant refuses the call for all of them when one can't
+  const go = (svc, bit) => ev => { ev.stopPropagation(); const ids = all.filter(c => can(c.state, bit)).map(c => c.id); if (ids.length) p.call("cover", svc, { entity_id: ids }); };
   return html`<div class=${classMap({ card: true, cvb: true, on: open.length > 0 })} ${pressDir(p, { tap: () => p.openPopup({ type: "coversall" }) })}>
     <div class="i">${ico("mdi:window-shutter", "window")}</div>
     <div class="c">${open.length ? t("{n} open", { n: open.length }) : t("Dicht")}</div>
     <div class="n">${t("Alle rolluiken")}</div>
     <div class="s">${open.length ? open.slice(0, 2).map(c => name(p.hass, c)).join(" · ") : t("{n} rolluiken dicht", { n: all.length })}</div>
-    <div class="ctl cvctl"><button @click=${go("open_cover")} title=${t("Omhoog")} aria-label=${t("Omhoog")}><ha-icon icon="mdi:chevron-up"></ha-icon></button>
-      ${canStop ? html`<button @click=${go("stop_cover")} title=${t("Stoppen")} aria-label=${t("Stoppen")}><ha-icon icon="mdi:stop"></ha-icon></button>` : nothing}
-      <button @click=${go("close_cover")} title=${t("Omlaag")} aria-label=${t("Omlaag")}><ha-icon icon="mdi:chevron-down"></ha-icon></button></div>
+    <div class="ctl cvctl"><button @click=${go("open_cover", COVER.open)} title=${t("Omhoog")} aria-label=${t("Omhoog")}><ha-icon icon="mdi:chevron-up"></ha-icon></button>
+      ${canStop ? html`<button @click=${go("stop_cover", COVER.stop)} title=${t("Stoppen")} aria-label=${t("Stoppen")}><ha-icon icon="mdi:stop"></ha-icon></button>` : nothing}
+      <button @click=${go("close_cover", COVER.close)} title=${t("Omlaag")} aria-label=${t("Omlaag")}><ha-icon icon="mdi:chevron-down"></ha-icon></button></div>
   </div>`;
 }
 export function coversPopup(p, pop, ui) {
   const all = p.rooms.flatMap(r => r.ents.covers.map(c => ({ ...c, room: r }))).filter(c => c.state);
-  return ui.wrap(t("Alle rolluiken"), html`<div class="big">${t("{n} rolluiken", { n: all.length })}</div>`, "", html`<ul>${all.map(c => ui.li("mdi:window-shutter", name(p.hass, c), c.state.attributes.current_position != null ? `${c.state.attributes.current_position}%` : c.state.state, { sub: c.room.name, onclick: () => p.moreInfo(c.id) }))}</ul>`);
+  return ui.wrap(t("Alle rolluiken"), html`<div class="big">${t("{n} rolluiken", { n: all.length })}</div>`, "", html`<ul>${all.map(c => ui.li("mdi:window-shutter", name(p.hass, c), c.state.attributes.current_position != null ? `${c.state.attributes.current_position}%` : unavailable(c.state) ? t("Onbereikbaar") : coverText(c.state), { sub: c.room.name, onclick: () => p.moreInfo(c.id) }))}</ul>`);
 }
 /** home card "Lights": how many are on, all off; a tap opens the lights list */
 export function lightsAllCard(p) {

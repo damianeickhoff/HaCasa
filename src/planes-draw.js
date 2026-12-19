@@ -117,7 +117,7 @@ function draw(g, t, pic) {
     // after dark it would be a black thing in a black sky: then it keeps a pale blue colour of its own
     const tone = c => { const col = f.mil && !ROTOR[f.kind] ? c.map((v, i) => v * [.58, .61, .64][i]) : c, k = f.mil ? ROTOR[f.kind] ? 1.7 : 1.35 : 1; return css(mix(m.shade(col, .7), [col[0] * .52 * k, col[1] * .58 * k, col[2] * .72 * k], m.dark * .85)); }, d = brush(g, tone);
     g.save(); g.globalAlpha = fade; g.translate(x, y); g.scale(dir, 1); g.rotate(Math.atan(2 * BEND * me.x / half) * dir); g.scale(size, size);
-    SHAPE[f.kind](g, d, tone, f.mil ? ROTOR[f.kind] ? [104, 114, 88] : [184, 192, 202] : tail(f), t);
+    const fin = f.mil ? ROTOR[f.kind] ? [104, 114, 88] : [184, 192, 202] : tail(f); if (!pic.b?.out?.plane?.(g, f.kind, fin, t, m)) SHAPE[f.kind](g, d, tone, fin, t);   // a scene can draw them in its own style
     if (m.dark > .35) {   // after dark: small lights on the wing and the nose, and now and then a flash
       const u = ((T / 1000 + f.lat * 99) % 1.3 + 1.3) % 1.3, night = clamp((m.dark - .35) / .3), L = clamp(size * .08, 1.5, 2.4) / size;
       const dot = (X, Y, col, r) => { const h = g.createRadialGradient(X, Y, 0, X, Y, r); h.addColorStop(0, css(col, night)); h.addColorStop(.3, css(col, .7 * night)); h.addColorStop(1, css(col, 0)); g.fillStyle = h; g.fillRect(X - r, Y - r, r * 2, r * 2); };

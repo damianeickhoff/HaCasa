@@ -12,7 +12,7 @@ import { energyFlow, enCfg } from "./cards2.js";
 import { calendarBody, whenText } from "./calendar.js";
 import { agendaEvents } from "./agenda-card.js";
 import { outsideSources, warnBlock, pollenToday, kleenexPollen, uvAqi, POLLEN_WORD, UV_WORD, AQI_WORD } from "./weather-info.js";
-import { sky, wxIcon, feelsLike, precipUnit, precipText, nightAt, nightCond, condNow } from "./sky.js";
+import { sky, wxIcon, popIcon, feelsLike, precipUnit, precipText, nightAt, nightCond, condNow } from "./sky.js";
 
 const hm = d => new Date(d).toLocaleTimeString(locale(), timeOpts());
 /** colour weather glyphs for the popup (the cards keep the thin-line icons) */
@@ -86,7 +86,7 @@ export function weatherPopup(p, pop, ui) {
     sun ? { v: hm(sun.attributes.next_setting), u: "", n: t("Zonsondergang") } : null,
     a.visibility != null ? { v: a.visibility, u: a.visibility_unit || "km", n: t("Zicht") } : null,
   ].filter(Boolean).slice(0, 9);
-  const head = html`<div class="wxhd"><div class="wt"><strong>${Math.round(num(a.temperature) ?? 0)}<sup>°</sup></strong><div><b>${condText(condNow(p, w))}</b>${feels != null ? html`<span>${t("Voelt als {v}", { v: Math.round(feels) + "°" })}</span>` : nothing}</div></div>${rainLine(rain) ? html`<p>${rainLine(rain)}</p>` : pop.loading ? html`<p>${t("Laden…")}</p>` : nothing}</div>`;
+  const head = html`<div class="wxhd">${popIcon(condNow(p, w))}<div class="wt"><strong>${Math.round(num(a.temperature) ?? 0)}<sup>°</sup></strong><div><b>${condText(condNow(p, w))}</b>${feels != null ? html`<span>${t("Voelt als {v}", { v: Math.round(feels) + "°" })}</span>` : nothing}</div></div>${rainLine(rain) ? html`<p>${rainLine(rain)}</p>` : pop.loading ? html`<p>${t("Laden…")}</p>` : nothing}</div>`;
   const chance = list => list.some(f => f.precipitation_probability != null), wet = f => prob(f) ? html`<em class=${parseFloat(prob(f)) ? "" : "no"}>${prob(f)}</em>` : html`<em></em>`;
   // opened from the warning line: scroll to that part once and let it light up
   if (pop.focus && !SCROLLED.has(pop)) { SCROLLED.add(pop); setTimeout(() => { const el = p.renderRoot.querySelector(`.popup [data-sec="${pop.focus}"]`); if (!el) return; el.scrollIntoView({ block: "center", behavior: "smooth" }); el.classList.add("secflash"); setTimeout(() => el.classList.remove("secflash"), 1600); }, 350); }
@@ -217,6 +217,8 @@ export const popup2Styles = `
   .popup .rain{display:flex;align-items:flex-end;gap:4px;height:64px;padding:0 1px}
   .popup .rain i{flex:1;border-radius:3px 3px 0 0;background:var(--hc-open);opacity:.85}
   .popup .wxhd{position:relative;letter-spacing:0;font-weight:500}
+  .popup .wxhd>.wxpi{position:absolute;right:0;top:-6px;line-height:0;pointer-events:none}   /* the icon, where the drawn sky has its own */
+  .popup .wxhd:has(>.wxpi) .wt{padding-right:84px}
   .popup .wt{display:flex;align-items:flex-end;gap:16px;min-width:0}
   .popup .wt strong{flex:none;font-size:78px;font-weight:600;letter-spacing:-4px;line-height:.8;white-space:nowrap}
   .popup .wt strong sup{font-size:30px;letter-spacing:0;vertical-align:top;line-height:1;font-weight:500;opacity:.8;margin-left:2px}

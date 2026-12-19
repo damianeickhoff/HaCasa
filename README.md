@@ -2,9 +2,9 @@
 
 <img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/header.webp" alt="HaCasa Nova: a modern, room-first panel for your Home Assistant" width="100%">
 
-<a href="https://damianeickhoff.github.io/HaCasa/#demo"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/demo/hero.webp" alt="A room photo lighting up as the lamps turn on, then swiping to the next room" width="100%"></a>
+<a href="https://damianeickhoff.github.io/HaCasa/#demo"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/demo/hero.webp" alt="An evening living room lighting up as the lamps turn on, then on to the home page" width="100%"></a>
 
-**Your own room photos, lighting up with your lamps.** HaCasa Nova turns your Home Assistant areas into rooms, with a home page that follows the time of day and pages for your movies, music and photos. Everything is set up in the panel: no YAML, no templates.
+**Your rooms, your photos, your look.** HaCasa Nova turns your Home Assistant areas into rooms, each with its own photo and the cards that belong there. Everything is set up in the panel itself: no YAML, no templates, nothing else to install.
 
 [![Marketplace](https://img.shields.io/badge/Marketplace-HaCasa%20Nova-41BDF5?style=flat-square)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=damianeickhoff&repository=HaCasa&category=plugin)
 [![Release](https://img.shields.io/github/v/release/damianeickhoff/HaCasa?style=flat-square&label=release)](https://github.com/damianeickhoff/HaCasa/releases)
@@ -12,61 +12,113 @@
 [![License](https://img.shields.io/github/license/damianeickhoff/HaCasa?style=flat-square)](https://github.com/damianeickhoff/HaCasa/blob/main/LICENSE)
 [![Discord](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Fv10%2Finvites%2F2Xgtqm8Xmw%3Fwith_counts%3Dtrue&query=%24.approximate_member_count&suffix=%20members&label=Discord&logo=discord&logoColor=white&color=5865F2&style=flat-square)](https://discord.gg/2Xgtqm8Xmw)
 
-[Documentation](https://damianeickhoff.github.io/HaCasa/) · [Watch the 40-second demo](https://damianeickhoff.github.io/HaCasa/#demo) · [Install](#install) · [Discussions](https://github.com/damianeickhoff/HaCasa/discussions) · [Discord](https://discord.gg/2Xgtqm8Xmw) · [Screenshots](#screenshots) · [HaCasa v2 (legacy)](https://github.com/damianeickhoff/HaCasa/tree/legacy)
+[Install](#install) · [Documentation](https://damianeickhoff.github.io/HaCasa/) · [Watch the tour](https://damianeickhoff.github.io/HaCasa/#demo) · [What's new](https://github.com/damianeickhoff/HaCasa/blob/main/CHANGELOG.md) · [Discord](https://discord.gg/2Xgtqm8Xmw) · [Discussions](https://github.com/damianeickhoff/HaCasa/discussions)
 
 </div>
+
+## Your rooms, your photos
+
+<img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/room.png" alt="The living room page: a photo of the room with its lights, blind and humidity as cards" width="100%">
+
+Every area in Home Assistant becomes a room: a page with a photo of that room and a row of cards for what's in it. Add a lamp to the area and it shows up, there's no dashboard to edit.
+
+Give a room a second photo with the lights on, and it fades in as soon as a lamp goes on. A TV, a speaker or a running washing machine can get a small effect of its own on the photo. Or let the photo follow the time of day.
+
+## A home page that keeps up
+
+<img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/home.png" alt="The home page: a greeting, the weather, and cards for attention, security, the household, the weather and the agenda" width="100%">
+
+The home page greets you with what's worth knowing: the weather, who's home, the bins for tomorrow, an open door, the next appointment. Next to the title stands a widget, and there are fourteen to pick from: your energy, a countdown, when to leave, a camera, any sensor you like. Swipe between them, or let the right one come forward by itself, like the camera when the doorbell rings.
+
+<table>
+  <tr>
+    <td width="50%"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/widgets.webp" alt="The energy widget next to the title"><br><sub><b>Widgets</b> · your energy today, next to the title</sub></td>
+    <td width="50%"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/widget-people.webp" alt="The household widget next to the title"><br><sub><b>Who's home</b> · and who's on the way</sub></td>
+  </tr>
+</table>
+
+## Make it yours
+
+Nova in light or dark, the solid Classic look, or a theme of your own. The theme editor sits next to your page: pick an accent, the glass, corners, shadow and font, and every change shows right away. A theme is a single CSS file, so you can share it, and the [theme gallery](https://damianeickhoff.github.io/HaCasa/themes/) has themes from others.
+
+<table>
+  <tr>
+    <td width="33%"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/nova-light.webp" alt="Nova light"><br><sub><b>Nova light</b></sub></td>
+    <td width="33%"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/nova-dark.webp" alt="Nova dark"><br><sub><b>Nova dark</b></sub></td>
+    <td width="33%"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/classic-light.webp" alt="Classic"><br><sub><b>Classic</b></sub></td>
+  </tr>
+</table>
+
+<img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/theme-editor.webp" alt="The theme editor next to a preview of the home page" width="100%">
+
+## Set up next to your page
+
+Settings and editing are one: your real page sits next to the settings, at computer, tablet or phone size, and nothing is saved until you press *Done*. Adding a card happens there too. Pick a device and its card already stands where it will go. Changed something you regret? *Earlier settings* puts one of your last 15 versions back.
+
+Everyone who logs in to Home Assistant gets a dashboard of their own, and as an admin you can set one up for someone else, like the account of a wall tablet.
+
+<table>
+  <tr>
+    <td width="50%"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/add-card.webp" alt="Adding a card in the side panel, with the new card's spot on the page"><br><sub><b>Add card</b> · next to the page, where it will go</sub></td>
+    <td width="50%"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/card-settings.png" alt="A card's settings next to the page"><br><sub><b>Card settings</b> · every change shows on the card</sub></td>
+  </tr>
+</table>
+
+## Every card opens up
+
+Tap a card to switch it, hold it for the details: brightness and colour, the thermostat with every room's temperature, the weather for the coming hours and days, and the history of the last day.
+
+<table>
+  <tr>
+    <td width="33%"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/popup-light.webp" alt="Light popup"><br><sub><b>Lights</b> · brightness, colour, colour temperature</sub></td>
+    <td width="33%"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/popup-climate.webp" alt="Climate popup"><br><sub><b>Climate</b> · target, modes, presets</sub></td>
+    <td width="33%"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/popup-weather.webp" alt="Weather popup"><br><sub><b>Weather</b> · hours, days, rain</sub></td>
+  </tr>
+</table>
+
+## Movies, music and photos
+
+Recently added movies and series from Plex, Jellyfin or Emby, your Music Assistant library with a real player, and the pictures in Home Assistant's media sources (Immich, Synology, Google Photos …). Each one is a home card and a page of its own.
+
+<table>
+  <tr>
+    <td width="50%"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/library.png" alt="The Library page"><br><sub><b>Library</b> · continue watching, seasons and episodes</sub></td>
+    <td width="50%"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/music.png" alt="The Music page"><br><sub><b>Music</b> · your library and what's playing, in any room</sub></td>
+  </tr>
+</table>
+
+## Live landscapes and a screensaver
+
+No photos? Pick a live landscape instead. It follows the real sun, moon and weather, animals wander through, and with the free Flightradar24 integration the real planes over your house fly across its sky. The same scenes make a screensaver, with a clock, your photos, the weather or the agenda on top.
+
+<table>
+  <tr>
+    <td width="50%"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/landscape.webp" alt="A room page over a live mountain landscape with planes in the sky"><br><sub><b>Live landscape</b> · with the planes overhead</sub></td>
+    <td width="50%"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/screensaver.jpg" alt="The screensaver with a lake landscape and a clock"><br><sub><b>Screensaver</b> · when nobody uses the screen</sub></td>
+  </tr>
+</table>
+
+## And the rest of the house
+
+Pages for your sensors (what needs attention first), energy, automations, security and the system. And on a phone, everything fits in your hand, with the menu at the bottom.
+
+<table>
+  <tr>
+    <td width="33%"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/sensors.png" alt="The Sensors page"><br><sub><b>Sensors</b> · attention first, then every room</sub></td>
+    <td width="33%"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/energy.png" alt="The Energy page"><br><sub><b>Energy</b> · now, today per hour, biggest users</sub></td>
+    <td width="33%"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/security.png" alt="The Security page"><br><sub><b>Security</b> · alarm, cameras, doors and locks</sub></td>
+  </tr>
+</table>
+
+<img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/phones.png" alt="HaCasa Nova on three phones: the kitchen, the home page and the climate popup" width="100%">
+
+**Also in the box:** cards for nearly everything Home Assistant has (lights, plugs and power strips, covers, thermostats, media, locks, vacuums, appliances with their programme, cameras, groups, scenes and your own template cards), search, an alarm keypad, a doorbell popup, light scenes per room, guest and vacation modes, holidays and seasons if you like them, a performance mode for older wall tablets, and [several languages](https://damianeickhoff.github.io/HaCasa/extras/#language).
 
 ## Why a reboot?
 
 HaCasa started as a set of button-card templates: a calm, good-looking dashboard that the whole household could use. It grew to almost 500 stars, and then it stalled, because every new device meant more YAML and every Home Assistant update risked breaking a template.
 
-**HaCasa Nova** keeps the idea and throws out the YAML. It is a single JavaScript file that reads your home straight from Home Assistant:
-
-- **Your areas become rooms.** Every entity assigned to an area (directly or through its device) shows up on that room's page. Add a lamp in Home Assistant and it appears; no dashboard to edit.
-- **Everything is set up in the panel.** A short setup on first open for your look, rooms and background, then settings that sit next to your page, so you see every change as you make it. Everyone in the house has a dashboard of their own, which follows them to every device and survives updates.
-- **No dependencies.** No button-card, card-mod, layout-card or theme required.
-
-The look comes from [Homio](https://github.com/iamtherufus/Homio) by iamtherufus: big photo backgrounds, frosted-glass cards, a pill navigation and a lot of breathing room. Nova rebuilds that design as a native panel and adds HaCasa's focus on being friendly for everyone in the house.
-
-## Features
-
-| | |
-|---|---|
-| **Home view** | Greeting, date, indoor climate, weather with hourly forecast, a rotating line of things worth knowing (waste pickup, open doors, appointments), status pills and quick actions. It can follow the time of day: weather and calendar in the morning, lights and covers in the evening, a dimmed photo with *All shut?* at night. Next to the title stands the weather or another widget: your next appointment, when to leave, the doorbell camera. |
-| **Room pages** | One page per area with a photo, its temperature and humidity, and a scrolling strip of cards. Swipe or scroll between rooms. |
-| **Living photos** | Add a second photo of the room with the lights on and it fades in when a lamp turns on, with small effects for a TV, a speaker or a running appliance. Or let the photo change with the time of day, or pick a live landscape that follows the sun, the moon and the weather outside. |
-| **Movies, music, photos** | Recently added movies and series from Plex, Jellyfin or Emby, your Music Assistant library, and pictures from Home Assistant's media sources (Immich, Synology, Google Photos …), each as a home card and a page of its own. |
-| **Cards** | Lights (vertical dimmer, brightness steps or colour dots), switches and smart plugs (live watts, kWh today, timers), media with artwork and transport, covers, thermostats (drag rail, modes, presets), fans, locks, vacuums, humidifiers, cameras, appliances (Home Connect, Miele …: programme, progress, finish time), groups, scenes and Jinja template cards. |
-| **Pages** | Sensors (attention first, per room or per kind, trend bars), Energy (today per hour, biggest consumers), Automations (toggle, errors, last run), Security (alarm, cameras, doors, locks) and System (CPU, memory, disk, network, updates). |
-| **Attention** | Unavailable devices, low batteries, pending updates and persistent notifications in one place, with one-tap install for updates. |
-| **Popups** | Every card opens a detailed popup: brightness, colour and colour temperature, climate modes, media volume, history of the last 24 hours, and a shortcut to Home Assistant's own dialog. |
-| **Per-card settings** | Name, icon, tap and hold behaviour, bottom line, custom action buttons and template overrides per card, plus defaults per card type. |
-| **Themes** | Nova in dark and light, the solid Classic look, a theme editor and a [gallery](https://damianeickhoff.github.io/HaCasa/themes/) with themes from others. |
-| **Extras** | Search, presence pill, alarm keypad, doorbell camera popup, light scene presets per room, guest and vacation modes, a screensaver, holidays and seasons, real planes over your landscape, [several languages](https://damianeickhoff.github.io/HaCasa/extras/#language). |
-| **Phone and tablet** | Built for wall tablets and phones alike: the strip becomes a two-column grid on phones. |
-
-## Screenshots
-
-<table>
-  <tr>
-    <td width="50%"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/room.png" alt="Room page"><br><sub><b>Room page</b> · photo, climate and a strip of cards</sub></td>
-    <td width="50%"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/kitchen.png" alt="Kitchen"><br><sub><b>Appliances and plugs</b> · power strips, dishwasher programme and progress</sub></td>
-  </tr>
-  <tr>
-    <td><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/popup-light.png" alt="Light popup"><br><sub><b>Light popup</b> · brightness, colour and colour temperature</sub></td>
-    <td><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/popup-climate.png" alt="Climate popup"><br><sub><b>Climate popup</b> · target, modes, presets, every room's temperature</sub></td>
-  </tr>
-  <tr>
-    <td><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/sensors.png" alt="Sensors page"><br><sub><b>Sensors</b> · attention first, then every room</sub></td>
-    <td><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/energy.png" alt="Energy page"><br><sub><b>Energy</b> · now, today per hour, biggest consumers</sub></td>
-  </tr>
-  <tr>
-    <td><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/settings.png" alt="Settings"><br><sub><b>Settings</b> · next to your page, every change shows right away</sub></td>
-    <td><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/wizard.png" alt="The setup next to the page"><br><sub><b>First run</b> · every choice shows right away</sub></td>
-  </tr>
-</table>
-
-<img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/phones.png" alt="HaCasa Nova on phones" width="100%">
+**HaCasa Nova** keeps the idea and throws out the YAML. It's a single JavaScript file that reads your home straight from Home Assistant, with no button-card, card-mod, layout-card or theme needed. The look comes from [Homio](https://github.com/iamtherufus/Homio) by iamtherufus: big photo backgrounds, frosted-glass cards, a pill navigation and a lot of breathing room. Nova rebuilds that design as a native panel and adds HaCasa's focus on being friendly for everyone in the house.
 
 ## Install
 
@@ -108,7 +160,7 @@ panel_custom:
     module_url: /local/community/HaCasa/hacasa-nova.js
 ```
 
-**HaCasa** now appears in the sidebar with the HaCasa logo. Open it and the setup wizard starts.
+**HaCasa** now appears in the sidebar with the HaCasa logo. Open it and a short setup starts, with every choice showing on the page right away.
 
 > 💡 Already have a `frontend:` section (for themes, for example)? Add `extra_module_url` to it instead of adding a second one. Without `extra_module_url` the panel still works; use `sidebar_icon: mdi:home-outline` then, because the logo icon only loads once the panel has been opened.
 
@@ -130,7 +182,7 @@ Inside a card the rooms are routed through the URL hash (`#/kitchen`), so the da
 
 ### 3. Add room photos (optional)
 
-Put a photo per room in `/config/www/images/rooms/`, named after the area: `Living room` → `living-room.jpg` (`.jpeg`, `.png` and `.webp` work too). The home view uses `home.jpg`. You can also set a picture on the area in Home Assistant, or choose a photo per page in the panel settings. Rooms without a photo get a calm gradient.
+Put a photo per room in `/config/www/images/rooms/`, named after the area: `Living room` → `living-room.jpg` (`.jpeg`, `.png` and `.webp` work too). The home page uses `home.jpg`. You can also set a picture on the area in Home Assistant, or pick a photo, a live landscape or one of HaCasa's own backgrounds per page in the settings. Rooms without a photo get a calm gradient.
 
 That's it. Everything else lives in the panel: **More → HaCasa settings**.
 
@@ -138,13 +190,15 @@ That's it. Everything else lives in the panel: **More → HaCasa settings**.
 
 ## Documentation
 
-The full guide is at **[damianeickhoff.github.io/HaCasa](https://damianeickhoff.github.io/HaCasa/)**: installation, the setup wizard, every card and its settings, the built-in pages, the optional theme for the rest of Home Assistant, and troubleshooting.
+The full guide is at **[damianeickhoff.github.io/HaCasa](https://damianeickhoff.github.io/HaCasa/)**: installation, the setup, every card and its settings, the built-in pages, themes, the optional theme for the rest of Home Assistant, and troubleshooting.
 
 ## Good to know
 
-- **Admin features.** Template cards and your own ticker lines use Home Assistant's template renderer, installing updates calls `update.install`, and the System page asks the Supervisor for host info. These need an administrator account; for other users those parts stay empty.
-- **Fonts.** The panel uses [Hanken Grotesk](https://fonts.google.com/specimen/Hanken+Grotesk) from Google Fonts. Without internet access it falls back to the system font.
+- **A dashboard per person** needs Home Assistant 2025.12 or newer. On older versions everything still works, and the settings stay per user.
+- **Admin features.** Template cards and your own lines in the notification line use Home Assistant's template renderer, installing updates calls `update.install`, and the System page asks the Supervisor for host info. These need an administrator account; for other users those parts stay empty.
+- **Font.** Hanken Grotesk is built into the file, so nothing is loaded from the internet. You can switch to your system font in the settings.
 - **Languages.** Follows your Home Assistant language; see the [list of languages](https://damianeickhoff.github.io/HaCasa/extras/#language). Other languages fall back to English. Translations are welcome: each language is one file in [`src/lang/`](https://github.com/damianeickhoff/HaCasa/tree/main/src/lang), see [CONTRIBUTING](https://github.com/damianeickhoff/HaCasa/blob/main/CONTRIBUTING.md#translations).
+- **Updated, but still the old version?** Browsers can hold on to the old file for a while. Press Ctrl + F5 once (Cmd + Shift + R on a Mac), or clear the cache in the app. From 3.2 on, HaCasa notices this and fetches the new version by itself.
 
 ## Community
 
@@ -169,7 +223,7 @@ npx http-server .. -p 8097 -c-1
 npm run deploy:dev       # a dev panel in your own Home Assistant, next to the installed one
 ```
 
-`dev/index.html` runs the panel outside Home Assistant against a mock home (`dev/mock-hass.js`); add `?lang=nl` for Dutch. `dev/card.html?fresh` shows the card wrapper with the first-run wizard. Icons are drawn by `dev/make-icons.mjs` and inlined into the bundle by `build.mjs`. See the [development guide](https://damianeickhoff.github.io/HaCasa/development/) for more.
+`dev/index.html` runs the panel outside Home Assistant against a mock home (`dev/mock-hass.js`); add `?lang=nl` for Dutch. `dev/card.html?fresh` shows the card wrapper with the first-run setup. Icons are drawn by `dev/make-icons.mjs` and inlined into the bundle by `build.mjs`. See the [development guide](https://damianeickhoff.github.io/HaCasa/development/) for more.
 
 ## Credits
 
