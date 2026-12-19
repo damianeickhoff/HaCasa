@@ -42,6 +42,7 @@ import { saverScreen, saverTick, saverWoke, saverWatch } from "./saver.js";
 import { sunAt, homeAt } from "./astro.js";
 /** is the sun up? sun.sun, else worked out from the home's location */
 const sunUp = p => { const s = p.hass.states["sun.sun"]; return s ? s.state === "above_horizon" : sunAt(new Date(), ...homeAt(p)).alt > -0.83; };
+import { fetchCameraEvents } from "./camera-events.js";
 import { fetchEvents, fetchHistory, nextEvent, birthdayDays, applianceState, applianceEnd, tickerCalendars, eventTime } from "./extras2.js";
 import { isHidden, pressDir, label, cardCfg, APPLIANCE_ACTIVE, applianceIcon, condHiddenBy, deviceHidden, anyIco, inkIco, wxDays } from "./cards.js";
 import { wxIcon, wxDefs, sky, nightAt, nightCond, condNow } from "./sky.js";
@@ -738,11 +739,12 @@ class HacasaNova extends LitElement {
 
   async loadNetHist(ids) { this._netKey = ids.join(); this._netAt = Date.now(); const h = await fetchNumeric(this.hass, ids, 1); for (const id in h) h[id] = thin(h[id]); this.netHist = { ...(this.netHist || {}), ...h }; }
   async loadBatteryEta(ids) { this._battKey = ids.join(); this.battEta = await batteryEta(this.hass, ids); }
-  /** motion events of the camera's room (and doorbell triggers) for the camera popup */
-  async loadCamEvents(pop, ids) {
-    this.popup = { ...pop, events: null };
-    const all = (await Promise.all(ids.map(id => fetchHistory(this.hass, id)))).flatMap(r => r || []).filter(r => r.s === "on").sort((a, b) => b.t - a.t);
-    if (this.popup?.type === "camera" && this.popup.s?.entity_id === pop.s.entity_id) this.popup = { ...this.popup, events: all };
+  /** Camera detections for the last 24 hours, with a request identity for reopened popups. */
+  async loadCamEvents(pop, sources) {
+    const request = {};
+    this.popup = { ...pop, events: null, cameraEventRequest: request };
+    const events = await fetchCameraEvents(this.hass, sources);
+    if (this.popup?.cameraEventRequest === request) this.popup = { ...this.popup, events, cameraEventsLoaded: true };
   }
   /** host and core info through the Supervisor API (only on supervised installs; otherwise stays empty) */
   async loadSystem() {
