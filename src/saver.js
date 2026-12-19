@@ -23,6 +23,7 @@ import { landScene, SCENES } from "./saver-land.js";
 import { planesIn } from "./planes.js";
 import { planesLayer } from "./planes-draw.js";
 import { landTry } from "./land-settings.js";
+import { vizOk } from "./visualizer.js";
 
 export const SAVER_MODES = ["summary", "clock", "weather", "landscape", "photos", "agenda", "music", "library"];
 export const MODE_INFO = () => ({
@@ -313,11 +314,24 @@ function libraryMode(p, c) {
 const emptyMode = (a, b) => html`<div class="svempty"><b>${a}</b>${b ? html`<span>${b}</span>` : nothing}</div>`;
 const RENDER = { summary, clock: clockMode, weather: weatherMode, landscape, photos: photosMode, agenda: agendaMode, music: musicMode, library: libraryMode };
 
+/** the Music Assistant player that plays now: with "With music: MilkDrop" on, its visuals take the saver's place */
+const playingMA = p => Object.values(p.hass.states).find(s => s.entity_id.startsWith("media_player.") && s.state === "playing" && s.attributes.app_id === "music_assistant" && s.attributes.active_queue) || null;
+function milkSaver(p) {
+  const s = p.config.idleMilk && !p.preview && vizOk(p) ? playingMA(p) : null;
+  if (!s) return null;
+  const a = s.attributes;
+  return html`<div class="saver sv-milk" @pointerdown=${() => p.wake()}>
+    <hcn-milk class="saver-milk" .hass=${p.hass} .player=${a.active_queue}></hcn-milk>
+    <div class="svmk"><b>${a.media_title || ""}</b><span>${[a.media_artist, a.friendly_name].filter(Boolean).join(" · ")}</span><i>${hm(new Date())}</i></div>
+  </div>`;
+}
+
 /** the screensaver over the panel; any touch wakes it. In the studio preview it shows the mode being edited (p.preview._svPick) */
 export function saverScreen(p) {
   const c = saverCfg(p.config), pick = p.preview?._svPick, d = new Date(), night = isNight(c, d) && !pick;
   const mode = pick || saverMode(p, c, d), look = night ? c.night.look : null;
   if (look === "blank" || look === "off") return html`<div class="saver blank" @pointerdown=${() => p.wake()}></div>`;
+  const mk = !night && !pick && milkSaver(p); if (mk) return mk;
   const drift = (mode === "clock" || mode === "summary") && c.clock.drift !== false && motionOn() ? `--dx:${(d.getMinutes() % 7 - 3) * 4}px;--dy:${(d.getMinutes() % 5 - 2) * 4}px` : "";
   const bg = mode === "summary" && c.summary.bg !== "dark" ? p.bgUrl?.(null) : "";
   const badge = c.overlay.badge !== false && !["summary"].includes(mode) ? (p.home?.attention || []).filter(x => x.kind !== "update").length : 0;
@@ -332,6 +346,13 @@ export function saverScreen(p) {
 }
 
 export const saverStyles = `
+  .saver hcn-milk.saver-milk{position:absolute;inset:0;border-radius:0;opacity:0;transition:opacity 1.5s ease}
+  .saver hcn-milk.saver-milk[live]{opacity:1}
+  .saver hcn-milk.saver-milk canvas{filter:saturate(1.3) blur(.4px)}
+  .svmk{position:absolute;left:0;right:0;bottom:6cqh;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:0 10vw;text-shadow:0 2px 12px rgba(var(--svk),.6)}
+  .svmk b{font-size:clamp(22px,3.2vw,40px);font-weight:700;letter-spacing:-.5px}
+  .svmk span{font-size:clamp(14px,1.6vw,20px);opacity:.75}
+  .svmk i{font-style:normal;font-weight:600;font-size:clamp(28px,4vw,48px);letter-spacing:-1px;opacity:.7;margin-top:8px}
   .svlandw{position:absolute;inset:0}
   .svlandw::after{content:"";position:absolute;left:0;bottom:0;width:min(680px,100%);height:min(380px,60%);pointer-events:none;background:radial-gradient(100% 100% at 0% 100%,rgba(var(--hc-shadow-rgb),.5),rgba(var(--hc-shadow-rgb),.3) 45%,transparent)}   /* the clock stays readable on snow and sand */
   .saver{--sv:255,255,255;--svk:0,0,0;position:absolute;inset:0;z-index:60;overflow:hidden;background:rgb(var(--svk));color:rgb(var(--sv));cursor:pointer;user-select:none;-webkit-user-select:none;animation:fadeIn 1.2s ease-out both;container-type:size}

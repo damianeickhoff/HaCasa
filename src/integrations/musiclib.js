@@ -16,34 +16,8 @@ import { t, locale } from "../i18n.js";
 import { pressDir, ico } from "../cards.js";
 import { muPage, mvStyles, featured } from "./mupage.js";
 import { soft } from "./stage.js";
-
-/* Music Assistant's app (add-on) in any of its channels: stable, beta, nightly or the dev server (…_music_assistant_beta etc.).
-   Its ingress gives the image proxy under Home Assistant's own address: one ingress session for the page, kept alive like
-   HA's ingress panel does (sessions are admins only) */
-const SLUG_RE = /(^|_)music_assistant(_(beta|nightly|dev))?$/;
-let ingressP = null, session = null, keep = null;
-async function ingressBase(hass) {
-  if (!ingressP) ingressP = (async () => {
-    const list = await hass.callWS({ type: "supervisor/api", endpoint: "/addons", method: "get" });
-    const addon = (list.addons || []).find(a => SLUG_RE.test(a.slug) && a.state === "started");
-    if (!addon) throw new Error("no Music Assistant add-on");
-    const info = await hass.callWS({ type: "supervisor/api", endpoint: `/addons/${addon.slug}/info`, method: "get" });
-    if (!info.ingress_url) throw new Error("no ingress");
-    await newSession(hass);
-    return info.ingress_url;
-  })().catch(e => { ingressP = null; throw e; });
-  return ingressP;
-}
-async function newSession(hass) {
-  const r = await hass.callWS({ type: "supervisor/api", endpoint: "/ingress/session", method: "post" });
-  session = r.session;
-  document.cookie = `ingress_session=${session};path=/api/hassio_ingress/;SameSite=Strict${location.protocol === "https:" ? ";Secure" : ""}`;
-  clearInterval(keep);
-  keep = setInterval(async () => {   // HA lets an ingress session lapse after a few minutes without this
-    try { await hass.callWS({ type: "supervisor/api", endpoint: "/ingress/validate_session", method: "post", data: { session } }); }
-    catch { try { await newSession(hass); } catch { /* the next picture tries again */ } }
-  }, 60000);
-}
+import { ingressBase, maOpen } from "./ma-ingress.js";
+import { vizOk } from "../visualizer.js";
 
 export const MA = "music_assistant", GROUPING = 524288, PKEY = "hcn:muPlayer", TTL = 10 * 60000;
 const dead = s => !s || ["unavailable", "unknown"].includes(s.state);
@@ -164,7 +138,7 @@ export function queueList(p) {
   return QU.items;
 }
 /* mass_queue gives no picture for tracks of local providers (Jellyfin, files); Music Assistant's own queue has one for each,
-   as an id for its image proxy (reached through the add-on's ingress, admins only, like the other covers) */
+   as an id for its image proxy (reached through the add-on's ingress, like the other covers) */
 const COV = new Map();   // queue item id → a cover that loads (or "" when none does), so a track change only fetches the new ones
 /* Music Assistant names several pictures per track (its own, the album's, from Jellyfin, TheAudioDB, …); the first is
    often one the source no longer has (a Jellyfin picture with an old key: the proxy answers 404). Each is tried in turn
@@ -245,11 +219,11 @@ export function muPlaylists(p, x) {
 /** a picture straight from where Music Assistant says it is: the provider (Apple Music, theaudiodb, fanart …) or Music
  *  Assistant's own image proxy. That one is http on the local network (http://<host>:8095/imageproxy/…), which an https
  *  Home Assistant may not load; when Music Assistant runs as an app in Home Assistant, the same proxy is reached through the
- *  app's ingress under Home Assistant's own address, like Music Assistant's panel in the sidebar does (an ingress session,
- *  admins only). Without it an http picture loads only when the panel is on http */
+ *  app's ingress under Home Assistant's own address, like Music Assistant's panel in the sidebar does (ma-ingress.js).
+ *  Without it an http picture loads only when the panel is on http */
 const ING = { base: "", tried: false };   // sizes Music Assistant's proxy takes: 0 (original), 80, 160, 256, 512, 1024
 function ingress(p) {
-  if (ING.tried || !p.hass.user?.is_admin) return;
+  if (ING.tried || !maOpen(p.hass)) return;
   ING.tried = true;
   ingressBase(p.hass).then(b => { ING.base = b || ""; QU.at = 0; LIB.clear(); SRCH.clear(); OPEN.clear(); p.requestUpdate(); }).catch(() => { setTimeout(() => { ING.tried = false; p.requestUpdate(); }, 30000); });   // try again later (the add-on restarting)
 }
@@ -576,7 +550,33 @@ export function queueActs(p, y, now) {
 /* shuffle and repeat beside the transport buttons: dimmed when off, the state in the icon and the tooltip */
 export const modeBtn = (p, icon, tip, on, go) => html`<button class=${classMap({ mode: true, on })} title=${tip} @click=${ev => { ev.stopPropagation(); go(); }}><ha-icon icon=${icon}></ha-icon></button>`;
 
+/* MilkDrop behind the page (optional, the wave button on the now-playing panel, kept per browser; there once the visuals
+   are switched on in the settings): the same MilkDrop Lite
+   as the idle screen, fed by Music Assistant's MilkDrop Visualizer plugin through the add-on's ingress. Not
+   in the performance mode or with motion off; it fades in once frames arrive, the blurred cover stays under it */
+const MKEY = "hcn:muMilk";
+const milkOn = () => { try { return localStorage.getItem(MKEY) === "1"; } catch { return false; } };
+const milkOk = p => (p.config.mediaViz || p.config.idleMilk) && vizOk(p);
+/** the MilkDrop layer for the page (panel.js renderLib puts it under the title) */
+export function muMilk(p) {
+  if (!milkOn() || !milkOk(p)) return nothing;
+  // a radio station's next song (or a track change) can leave the player without a title for a moment: MilkDrop stays for
+  // up to 15 s then, instead of being taken off the page and connecting anew (which looked like a pause)
+  const np = nowPlaying(p), k = p._milkQ;
+  if (np?.queue) { clearTimeout(k?.t); p._milkQ = { q: np.queue, at: Date.now() }; }
+  else if (!k || Date.now() - k.at > 15000) return nothing;
+  else k.t = k.t || setTimeout(() => p.requestUpdate(), 15500);   // drop it once the grace is over, should nothing else redraw the page
+  return html`<hcn-milk class="mubgmilk" .hass=${p.hass} .player=${p._milkQ.q}></hcn-milk>`;
+}
+export const milkBtn = (p, np) => !milkOk(p) || !np.queue ? nothing : html`<button class=${classMap({ mk: true, on: milkOn() })} title=${t("MilkDrop op de achtergrond")} @click=${ev => { ev.stopPropagation(); try { localStorage.setItem(MKEY, milkOn() ? "0" : "1"); } catch {} p.requestUpdate(); }}><ha-icon icon="mdi:waveform"></ha-icon></button>`;
+
 export const muStyles = `
+  hcn-milk.mubgmilk{position:absolute;inset:0;z-index:0;border-radius:0}
+  hcn-milk.mubgmilk[live]{opacity:.85}
+  hcn-milk.mubgmilk canvas{filter:saturate(1.15) brightness(.62)}   /* MilkDrop's bright flashes stay under the title: dimmed, */
+  hcn-milk.mubgmilk::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.42),rgba(0,0,0,.12) 62%,rgba(0,0,0,.22))}   /* and darker on the left, where the text is */
+  :host(.nlight) hcn-milk.mubgmilk canvas{filter:saturate(1.15)}
+  :host(.nlight) hcn-milk.mubgmilk::after{background:linear-gradient(90deg,rgb(248 248 248 / .72),rgb(248 248 248 / .6) 62%,rgb(248 248 248 / .68))}   /* literal: a light veil under dark text */
   .card.mlib.mu .mlbg{background-position:center}
   .card.mlib.mu.solid{backdrop-filter:none;-webkit-backdrop-filter:none}   /* the cover fills the card: a glass blur under it is never seen, yet it was paid for on ~60 cards (radio logos are not full, they keep it) */
   .card.mlib.mu .mlbg.logo{background-size:70% auto;background-color:var(--hc-fill-1)}

@@ -14,7 +14,10 @@
  },
  "src/integrations/musiclib.js": {
   "color #7bd88f": 1,
-  "color hsl(var(--h)38%34%)": 2
+  "color hsl(var(--h)38%34%)": 2,
+  "color rgba(0,0,0,.12)": 1,
+  "color rgba(0,0,0,.22)": 1,
+  "color rgba(0,0,0,.42)": 1
  },
  "src/motion.js": {
   "blur 20px": 2,
@@ -103,5 +106,16 @@
   "color rgba(242,105,75,.35)": 1,
   "radius 12px": 1,
   "radius 16px": 1
+ },
+ "src/visualizer.js": {
+  "js rgb(hi,.35)": 1,
+  "js rgb(hi,.95)": 1,
+  "js rgb(main,.08)": 1,
+  "js rgb(main,.4+this.bass*0.3+this.flash*0.25)": 1,
+  "js rgb(main,.55+this.flash*0.2)": 1,
+  "js rgb(main,0)": 1,
+  "js rgb(this.kickv>0.5?c2:c1,.5+this.kickv*0.3)": 1,
+  "js rgba(${c[0]},${c[1]},${c[2]},${a})": 1,
+  "js rgba(255,255,255,${a})": 1
  }
 }

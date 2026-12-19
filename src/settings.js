@@ -2,6 +2,7 @@ import { phSheet, closeSheet } from "./studio.js";
 import { birthdayDays, tickerCalendars } from "./extras2.js";
 import { wasteFields } from "./waste-fields.js";
 import { dynSettings } from "./dyn-settings.js";
+import { saverCfg } from "./saver.js";
 import { saverSettings, saverSettingsStyles } from "./saver-settings.js";
 import { festSettings } from "./fest-settings.js";
 import { situationOf, SITUATION_LABEL } from "./situation.js";
@@ -455,8 +456,10 @@ export function renderSettings(p) {
             t("vult beschrijving, genres, cast, regie en trailer aan waar de bron die niet meestuurt (Plex, Emby; bij JellyHA vooral cast en regie); een gratis API-sleutel of leestoken via themoviedb.org → Instellingen → API. Opgezochte gegevens blijven 30 dagen in deze browser."))}`); })()}
       ${muOn ? (() => { const mu = d.music || {}, setMu = (k, v) => set("music", { ...mu, [k]: v });
         return grp(t("Muziek"), () => html`
-          ${field(t("Hoezen"), html`<span class="mlnone">${t("rechtstreeks van Music Assistant en de diensten")}</span>`, t("hoezen die Music Assistant zelf levert, komen via de Music Assistant-app in Home Assistant, zoals in het Music Assistant-paneel (alleen voor beheerders); voor anderen alleen als Music Assistant een https-adres heeft (Webserver → Basis-URL)"))}
-          ${field(t("Music Assistant-ID"), html`<input type="text" placeholder=${t("automatisch")} .value=${mu.entry || ""} @change=${e => setMu("entry", e.target.value.trim() || undefined)}>`, t("alleen nodig als de bibliotheek leeg blijft: de ID uit het adres van de integratie in Home Assistant"))}`); })() : nothing}
+          ${field(t("Hoezen"), html`<span class="mlnone">${t("rechtstreeks van Music Assistant en de diensten")}</span>`, t("hoezen die Music Assistant zelf levert, komen via de Music Assistant-app in Home Assistant; werkt dat niet, geef Music Assistant dan een https-adres (Webserver → Basis-URL)"))}
+          ${field(t("Music Assistant-ID"), html`<input type="text" placeholder=${t("automatisch")} .value=${mu.entry || ""} @change=${e => setMu("entry", e.target.value.trim() || undefined)}>`, t("alleen nodig als de bibliotheek leeg blijft: de ID uit het adres van de integratie in Home Assistant"))}
+          ${field(t("Muziek visualiseren"), pills([{ v: "", l: t("uit") }, { v: "icon", l: t("Als icoon") }, { v: "card", l: t("Hele kaart") }, { v: "milk", l: t("MilkDrop (licht)") }], d.mediaViz || "", "", v => set("mediaViz", v || undefined)), t("bij Music Assistant-spelers: echte balken uit de muziek, via de plug-in MilkDrop Visualizer van Music Assistant"))}
+          ${field(t("Bij muziek: MilkDrop"), check(!!d.idleMilk, v => set("idleMilk", v || undefined)), saverCfg(d).after > 0 ? t("speelt Music Assistant, dan vult MilkDrop Lite het slaapscherm, met het nummer en een kleine klok; tik om te stoppen") : t("zet eerst bij Schermbeveiliging in na hoeveel minuten die start"))}`); })() : nothing}
       ${phOn ? (() => { const ph = d.photos || {}, setPh = (k, v) => set("photos", { ...ph, [k]: v }), dirs = phoFolders(p);
         return grp(t("Foto's"), () => html`
           ${(() => { const sel = ph.folders?.length ? ph.folders : ph.folder ? [ph.folder] : [], tog = id => { const l = sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]; set("photos", { ...ph, folder: undefined, folders: l.length ? l : undefined }); };
