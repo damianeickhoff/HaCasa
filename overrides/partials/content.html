@@ -1,0 +1,43 @@
+{#-
+  HaCasa Nova: the article. Above it the way back to the list of pages (on
+  small screens) and the section it belongs to; under it previous and next,
+  and the link to edit the page. Replaces
+  material/templates/partials/content.html (mkdocs-material 9.x).
+-#}
+{% set section = page.parent.title if page.parent else "" %}
+{% set toc = page.toc %}
+{% set first = toc | first %}
+{% if first and first.level == 1 %}{% set toc = first.children %}{% endif %}
+<label class="hc-allpages" for="__drawer">
+  <span><span>{{ section or config.site_name }}</span><b>{{ page.title }}</b></span>
+  <em>All pages</em>
+  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+</label>
+{% if section %}<div class="hc-crumb">{{ section }} <span aria-hidden="true">›</span> {{ page.title }}</div>{% endif %}
+{% include "partials/tags.html" %}
+{% include "partials/actions.html" %}
+{% if "\u003ch1" not in page.content %}
+  <h1>{{ page.title | d(config.site_name, true)}}</h1>
+{% endif %}
+{% if toc | length > 1 %}
+  <nav class="hc-chips" aria-label="{{ lang.t('toc') }}">
+    {% for item in toc %}<a href="{{ item.url }}">{{ item.title }}</a>{% endfor %}
+  </nav>
+{% endif %}
+{{ page.content }}
+{% include "partials/source-file.html" %}
+{% if page.previous_page or page.next_page %}
+  <nav class="hc-pn" aria-label="{{ lang.t('footer') }}">
+    {% if page.previous_page %}
+      <a class="hc-pn__prev" href="{{ page.previous_page.url | url }}"><span>← {{ lang.t("footer.previous") }}</span><b>{{ page.previous_page.title }}</b></a>
+    {% else %}<span></span>{% endif %}
+    {% if page.next_page %}
+      <a class="hc-pn__next" href="{{ page.next_page.url | url }}"><span>{{ lang.t("footer.next") }} →</span><b>{{ page.next_page.title }}</b></a>
+    {% endif %}
+  </nav>
+{% endif %}
+{% if page.edit_url %}
+  <p class="hc-edit"><a href="{{ page.edit_url }}">Edit this page</a></p>
+{% endif %}
+{% include "partials/feedback.html" %}
+{% include "partials/comments.html" %}

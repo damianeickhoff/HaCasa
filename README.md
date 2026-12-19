@@ -233,6 +233,10 @@ npm run deploy:dev       # a dev panel in your own Home Assistant, next to the i
 - **Made with AI assistance.** HaCasa Nova was written together with an AI coding assistant ([Claude Code](https://claude.com/claude-code)). The design decisions, the testing and the maintenance are mine; much of the code was written by the AI under my direction, which is why you'll see it credited in the commit history. It is also what made bringing HaCasa back possible at all.
 - **And the community**, who kept asking about HaCasa long after it went quiet. This one is for you. 💜
 
+## Not an official project
+
+HaCasa Nova is an independent community project. It is not affiliated with or endorsed by Nabu Casa, Home Assistant or the Open Home Foundation.
+
 ## License
 
 [MIT](https://github.com/damianeickhoff/HaCasa/blob/main/LICENSE). The Homio design credit and the license notices of what is bundled are in [NOTICE.md](https://github.com/damianeickhoff/HaCasa/blob/main/NOTICE.md).

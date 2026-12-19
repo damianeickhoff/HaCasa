@@ -1,49 +1,250 @@
 {#-
-  HaCasa Nova docs home: a charcoal hero under the floating header, the
-  page's own Markdown below it, and a community band above the footer.
-  Used by docs/index.md through `template: home.html`.
+  HaCasa Nova docs home. Everything on the page lives here (docs/index.md
+  only picks this template): the intro, a panel you can use, the feature
+  sections with their small demos, the card wall, the tour and the steps.
+  The demos are drawn by docs/assets/hacasa-docs.js into the data-hc spots;
+  without JavaScript the page still reads, with the pictures in their place.
 -#}
 {% extends "main.html" %}
 
+{% set a = "assets/home/" %}
+{% set sun = "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z M12 2v2 M12 20v2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M2 12h2 M20 12h2 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4" %}
+{% set moon = "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" %}
+
+{% block htmltitle %}<title>{{ config.site_name }}: a room-first panel for Home Assistant</title>{% endblock %}
+
 {% block hero %}
-<section class="hc-hero" aria-labelledby="hc-hero-title">
-  <div class="hc-hero__inner">
-    <p class="hc-hero__badge">
-      Now in the Home Assistant Marketplace
-      <a href="{{ 'changelog/' | url }}">What's new in 3.2 →</a>
-    </p>
-    <h1 id="hc-hero-title" class="hc-hero__title">Your own room photos, <span>lighting up</span> with your lamps.</h1>
-    <p class="hc-hero__lead">A room-first Home Assistant panel. Your areas become rooms, the home page follows the time of day, and everything is set up in the panel itself.</p>
-    <div class="hc-hero__actions">
-      <a href="{{ 'installation/' | url }}" class="hc-btn hc-btn--primary">Get started</a>
-      <a href="#demo" class="hc-btn hc-btn--ghost">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5Z"/></svg>
-        Watch the demo
-      </a>
-    </div>
-  </div>
-  <div class="hc-hero__shot">
-    <img src="{{ 'assets/demo/hero.webp' | url }}" width="1280" height="720" alt="A room photo lighting up as the lamps turn on, then swiping to the next room">
-  </div>
+<div class="hc-home" id="hc-home" data-art="{{ (a ~ 'abstract.jpg') | url }}" data-video="{{ 'assets/demo/hacasa-nova-demo.mp4' | url }}" data-poster="{{ 'assets/demo/tour-poster.webp' | url }}">
+
+<div style="position: relative">
+<div class="aur a1" aria-hidden="true" style="left: 4%; top: 60px; width: 520px; height: 520px; background: var(--b1)"></div>
+<div class="aur a2" aria-hidden="true" style="right: 2%; top: 220px; width: 560px; height: 560px; background: var(--b2)"></div>
+<div class="aur a3" aria-hidden="true" style="left: 38%; top: 640px; width: 620px; height: 420px; background: var(--b3)"></div>
+
+<header class="hh" style="position: relative; max-width: 1240px; margin: 0 auto; padding: 56px 16px 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 24px 64px">
+<div class="ld" style="flex: 1.6 1 520px; min-width: 0">
+<a class="nw" href="{{ 'changelog/' | url }}"><i aria-hidden="true"></i>{{ config.extra.hc_version }} is out: themes, a screensaver and media pages<span aria-hidden="true">→</span></a>
+<h1 class="hw" style="margin: 10px 0 0; font-size: clamp(42px, 6.2vw, 88px); line-height: .97; letter-spacing: -0.045em; font-weight: 800">A calm home view, and a page for <span class="acc">every room.</span></h1>
+</div>
+<div class="ld d3" style="flex: 1 1 340px; max-width: 430px; padding-bottom: 10px">
+<p style="margin: 0 0 22px; font-size: 19px; line-height: 1.5; color: var(--ink2)">HaCasa Nova is a full-screen panel for Home Assistant. Your areas become rooms, each with its own photo and cards.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<a class="btn pk" href="{{ 'installation/' | url }}">Install in three steps</a>
+<a class="btn gh" href="#demo"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="fill: currentColor"><path d="M8 5l12 7-12 7Z"></path></svg>Watch the tour, 2 minutes</a>
+</div>
+<div class="spec">hacasa-nova.js · one file · MIT licence</div>
+</div>
+</header>
+
+<section style="position: relative; max-width: 1240px; margin: 0 auto; padding: 52px 16px 0">
+<div id="hc-pinw">
+<div class="pinner">
+<div class="pan wp wph" data-hc="pan">
+<img class="ph" data-ph="hd" src="{{ (a ~ 'house-day.jpg') | url }}" alt="" style="opacity: var(--day)">
+<img class="ph" data-ph="he" src="{{ (a ~ 'house-eve.jpg') | url }}" alt="" style="opacity: var(--eve)">
+<img class="ph" data-ph="ld" src="{{ (a ~ 'living-day.jpg') | url }}" alt="" loading="lazy" style="opacity: 0">
+<img class="ph" data-ph="lo" src="{{ (a ~ 'living-off.jpg') | url }}" alt="" loading="lazy" style="opacity: 0">
+<img class="ph" data-ph="le" src="{{ (a ~ 'living-eve.jpg') | url }}" alt="" loading="lazy" style="opacity: 0">
+<div class="wash"></div>
+<div class="pin" data-hc="panel"></div>
+</div>
+<div style="position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 20px; margin-top: 18px">
+<span style="font-size: 14.5px; color: var(--ink2)">You can use this one: pick a room, tap a card, change the time of day.</span>
+<span class="seg" role="group" aria-label="Time of day">
+<button class="sg" type="button" data-hc-scheme="default" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 18px; height: 18px"><path d="{{ sun }}"></path></svg>Day · Nova light</button>
+<button class="sg" type="button" data-hc-scheme="slate" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 18px; height: 18px"><path d="{{ moon }}"></path></svg>Evening · Nova</button>
+</span>
+</div>
+</div>
+<div class="pingap" aria-hidden="true"></div>
+</div>
 </section>
+</div>
+
+<section style="max-width: 1240px; margin: 0 auto; padding: 48px 16px 0">
+<div class="facts seq" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr))">
+<div class="fact"><b>One JavaScript file</b><span>No button-card, card-mod or layout-card.</span></div>
+<div class="fact"><b>No YAML, no templates</b><span>Every setting lives in the panel, next to your page.</span></div>
+<div class="fact"><b>Rooms build themselves</b><span>Straight from your Home Assistant areas.</span></div>
+<div class="fact"><b>Free and open source</b><span>MIT licence, built in the open on GitHub.</span></div>
+</div>
+</section>
+
+<section id="rooms" style="max-width: 1240px; margin: 0 auto; padding: 96px 16px 0; display: flex; flex-wrap: wrap; gap: 32px 56px; align-items: center">
+<div class="seq" style="flex: 1 1 340px; display: flex; flex-direction: column; gap: 14px">
+<span class="eye">Rooms</span>
+<h2>Your areas become rooms, by themselves.</h2>
+<p class="lead">Add a device to an area in Home Assistant and it shows up in the right room. Tick an area here and watch it appear.</p>
+<fieldset style="border: 0; padding: 0; margin: 6px 0 0; display: flex; flex-direction: column; gap: 4px">
+<legend style="font-size: 14px; font-weight: 700; padding: 0; margin-bottom: 8px">Areas in Home Assistant</legend>
+{% for id, name, n, on in [("living", "Living room", 9, true), ("kitchen", "Kitchen", 7, true), ("bedroom", "Bedroom", 5, true), ("attic", "Attic", 3, false), ("garage", "Garage", 4, false)] %}
+<label class="area"><input type="checkbox" data-area="{{ id }}" data-name="{{ name }}" data-n="{{ n }}"{% if on %} checked{% endif %}><span style="flex: 1">{{ name }}</span><span style="font-weight: 500; font-size: 14px; color: var(--ink2)">{{ n }} devices</span></label>
+{% endfor %}
+</fieldset>
+</div>
+<div class="stage fd pv" style="flex: 1.5 1 520px; background: #1b1a19">
+<img class="ph" src="{{ (a ~ 'house-day.jpg') | url }}" alt="A house on a sunny afternoon" loading="lazy" style="opacity: var(--day)">
+<img class="ph" src="{{ (a ~ 'house-eve.jpg') | url }}" alt="The same house in the evening" loading="lazy" style="opacity: var(--eve)">
+<div class="wash"></div>
+<div data-hc="rooms" style="position: relative; min-height: 470px; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 18px"></div>
+</div>
+</section>
+
+<section id="photos" style="max-width: 1240px; margin: 0 auto; padding: 104px 16px 0; display: flex; flex-wrap: wrap-reverse; gap: 32px 56px; align-items: center">
+<div class="stage fd" style="flex: 1.5 1 520px; background: #0e0d0c">
+<img src="{{ (a ~ 'living-off.jpg') | url }}" alt="A living room in the evening with the lamp off" loading="lazy">
+<img data-hc="lit" src="{{ (a ~ 'living-eve.jpg') | url }}" alt="The same living room with the floor lamp on" loading="lazy" style="opacity: .76; transition: opacity 1.4s cubic-bezier(.4,0,.2,1)">
+<div style="position: absolute; inset: 0; background: linear-gradient(to top, rgba(10,8,6,.55), rgba(10,8,6,0) 55%)"></div>
+<div style="position: relative; min-height: 470px; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start">
+<span data-hc="photo-label" style="align-self: flex-end; font-size: 13.5px; font-weight: 700; color: #fff; padding: 6px 14px; border-radius: 99px; background: rgba(0,0,0,.45); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px)">Showing: lights-on photo</span>
+<div data-hc="photo-card" style="width: 288px; max-width: 100%"></div>
+</div>
+</div>
+<div class="seq" style="flex: 1 1 340px; display: flex; flex-direction: column; gap: 14px">
+<span class="eye">Living photos</span>
+<h2>The room on screen lights up with the real one.</h2>
+<p class="lead">Give a room a second photo with the lamps on, and it fades in when a lamp turns on. These are two photos of the same room: tap the card to try it.</p>
+<a href="{{ 'photos/' | url }}" style="font-weight: 700">How room photos work →</a>
+</div>
+</section>
+
+<section id="popups" style="max-width: 1240px; margin: 0 auto; padding: 104px 16px 0; display: flex; flex-wrap: wrap; gap: 32px 56px; align-items: center">
+<div class="seq" style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 14px">
+<span class="eye">Popups</span>
+<h2>Every card opens into its controls.</h2>
+<p class="lead">Brightness and colour temperature for lights, modes and presets for climate, transport and volume for media. Drag a slider: the card and the room follow.</p>
+<span class="seg" data-hc="pop-tabs" role="group" aria-label="Which popup" style="align-self: flex-start; margin-top: 4px"></span>
+<a href="{{ 'extras/' | url }}" style="font-weight: 700">Popups and extras →</a>
+</div>
+<div class="stage fd pv" style="flex: 1.6 1 540px; background: #0e0d0c">
+<img class="ph" src="{{ (a ~ 'living-day.jpg') | url }}" alt="" loading="lazy" style="opacity: var(--day)">
+<img class="ph" src="{{ (a ~ 'living-off.jpg') | url }}" alt="" loading="lazy" style="opacity: var(--eve)">
+<img class="ph" data-hc="pop-lit" src="{{ (a ~ 'living-eve.jpg') | url }}" alt="" loading="lazy" style="opacity: 0; transition: opacity .35s">
+<div data-hc="pop-tint" style="position: absolute; inset: 0; mix-blend-mode: overlay; transition: background .3s"></div>
+<div class="wash"></div>
+<div style="position: relative; min-height: 700px; box-sizing: border-box; padding: 26px 28px; display: flex; flex-direction: column">
+<div class="caps">Tuesday 16 June · 20.8° inside</div>
+<div style="font-size: 52px; font-weight: 600; letter-spacing: -0.035em; line-height: 1.04; margin-top: 6px">Living room</div>
+<div data-hc="pop-cards" style="margin-top: auto; display: flex; flex-wrap: wrap; gap: 14px"></div>
+</div>
+<div data-hc="pop"></div>
+</div>
+</section>
+
+<section id="phones" style="max-width: 1240px; margin: 0 auto; padding: 104px 16px 0; display: flex; flex-wrap: wrap-reverse; gap: 32px 56px; align-items: center">
+<div class="stage fd phs" style="flex: 2 1 560px; aspect-ratio: 3 / 2; background: #272522">
+<img src="{{ (a ~ 'phones-light.jpg') | url }}" alt="HaCasa Nova on three phones: the kitchen, the home page and the thermostat popup" loading="lazy" style="opacity: var(--day); transition: opacity .9s cubic-bezier(.4,0,.2,1)">
+<img src="{{ (a ~ 'phones.jpg') | url }}" alt="" loading="lazy" style="opacity: var(--eve); transition: opacity .9s cubic-bezier(.4,0,.2,1)">
+</div>
+<div class="seq" style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 14px">
+<span class="eye">Phones and tablets</span>
+<h2>The same panel, laid out for each screen.</h2>
+<p class="lead">On phones and tablets the rooms live in a bar at the bottom and the cards become a two-column grid. The panel adapts to the small screen by itself.</p>
+<a href="{{ 'best-experience/' | url }}" style="font-weight: 700">Get the best experience →</a>
+</div>
+</section>
+
+<section class="open wall pv" style="position: relative; margin-top: 112px; overflow: hidden; background: #1b1a19">
+<img class="ph" src="{{ (a ~ 'house-day.jpg') | url }}" alt="" loading="lazy" style="opacity: var(--day)">
+<img class="ph" src="{{ (a ~ 'house-eve.jpg') | url }}" alt="" loading="lazy" style="opacity: var(--eve)">
+<div class="wash"></div>
+<div style="position: relative; padding: 84px 0 88px">
+<div class="rv" style="max-width: 1240px; margin: 0 auto; padding: 0 16px 36px; display: flex; flex-wrap: wrap; align-items: end; gap: 12px 32px">
+<div style="flex: 1 1 420px">
+<div class="caps">Cards</div>
+<h2 style="margin: 8px 0 0; font-size: clamp(36px, 4.4vw, 56px); line-height: 1.04; letter-spacing: -0.03em; font-weight: 700">A card for everything in the house.</h2>
+</div>
+<a class="glass" href="{{ 'cards/' | url }}">Browse all cards →</a>
+</div>
+<div class="rowA"><div class="mq" data-hc="wall-a" inert></div></div>
+<div class="rowB" style="margin-top: 14px"><div class="mq mqr" data-hc="wall-b" inert></div></div>
+</div>
+</section>
+
+<section id="new" style="max-width: 1240px; margin: 0 auto; padding: 104px 16px 0">
+<div class="rv" style="display: flex; flex-wrap: wrap; align-items: end; gap: 12px 32px; margin-bottom: 22px">
+<h2 style="flex: 1 1 420px">And there is a lot more in the box.</h2>
+<a href="{{ 'changelog/' | url }}" style="font-weight: 700; min-height: 44px; display: inline-flex; align-items: center">Everything new in {{ config.extra.hc_version }} →</a>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); gap: 36px 24px">
+{% for title, text, img, alt, href, new in [
+  ("Screensaver", "Your photos or a live landscape, with the time and what needs attention.", "shot-saver.jpg", "The screensaver: a drawn mountain lake with the time", "extras/#screensaver", true),
+  ("Library, music and photos", "Media pages with a real player, built into the panel.", "shot-music.jpg", "The music page with a player and the speakers", "pages/", true),
+  ("Pages built in", "Security, energy, sensors and more, without extra cards.", "shot-security.jpg", "The security page: alarm, doors, motion and cameras", "pages/", false),
+  ("Set up in the panel", "You see every change as you make it. Everyone has their own dashboard.", "shot-setup.jpg", "The setup, choosing a background next to the home view", "settings/", false)
+] %}
+<a class="shot" href="{{ href | url }}">
+<span class="fr fd{% if loop.index0 % 2 %} rv2{% endif %}"><img src="{{ (a ~ img) | url }}" alt="{{ alt }}" loading="lazy"></span>
+<span class="cap rv{% if loop.index0 % 2 %} rv2{% endif %}"><b>{{ title }}</b>{% if new %}<em>New in {{ config.extra.hc_version }}</em>{% endif %}<span>{{ text }}</span></span>
+</a>
+{% endfor %}
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 0 24px; margin-top: 40px; border-top: 1px solid var(--line)">
+<a class="also" href="{{ 'themes/' | url }}"><span><b>Themes</b><em>New in {{ config.extra.hc_version }}</em><span>Four looks to start from, and one small .css file.</span></span><span aria-hidden="true" style="font-size: 20px">→</span></a>
+<a class="also" href="{{ 'cards/' | url }}"><span><b>Every card, with its options</b><span>What each card shows and how to change it.</span></span><span aria-hidden="true" style="font-size: 20px">→</span></a>
+</div>
+</section>
+
+<section id="demo" style="max-width: 1240px; margin: 0 auto; padding: 104px 16px 0">
+<div class="stage fd" data-hc="demo" style="border-radius: 32px">
+<img src="{{ (a ~ 'house-eve.jpg') | url }}" alt="" loading="lazy">
+<div style="position: absolute; inset: 0; background: linear-gradient(90deg, rgba(15,10,7,.86), rgba(15,10,7,.35) 60%, rgba(15,10,7,.1))"></div>
+<div style="position: relative; min-height: 440px; box-sizing: border-box; padding: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 28px 48px; color: #fff">
+<div style="flex: 1 1 340px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="font-size: 48px; line-height: 1.03; letter-spacing: -0.03em">Take the two-minute tour.</h2>
+<span style="font-size: 14.5px; opacity: .7">1:54</span>
+</div>
+<a class="play" href="{{ 'assets/demo/hacasa-nova-demo.mp4' | url }}" aria-label="Play the demo video"><svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true" style="fill: currentColor"><path d="M8 5l12 7-12 7Z"></path></svg></a>
+<span class="hidem" style="flex: 0 1 120px"></span>
+</div>
+</div>
+</section>
+
+<section class="open band" style="padding: 80px 16px; margin-top: 104px">
+<div style="max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 40px 56px">
+<div class="seq" style="flex: 1 1 340px">
+<h2>Up and running in three steps.</h2>
+<p style="margin: 14px 0 22px; color: #C9BDB3; max-width: 28em; font-size: 18px">Home Assistant 2024.4 or newer. Try it next to your current dashboard first: nothing gets replaced.</p>
+<a class="btn pk" href="{{ 'installation/' | url }}">Read the installation guide</a>
+</div>
+<ol class="steps" style="flex: 1.4 1 480px; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px">
+<span class="ln" aria-hidden="true"></span>
+<li class="rv rvx"><span class="num">1</span><div><b>Download from the Marketplace</b><div class="dim">Settings → Marketplace → search for HaCasa Nova → Download.</div></div></li>
+<li class="rv rvx rv2"><span class="num">2</span><div style="min-width: 0; flex: 1"><b>Add it as a panel or a card</b><div class="code"><code>type: custom:hacasa-nova-card</code><button type="button" data-hc-copy="type: custom:hacasa-nova-card">Copy</button></div></div></li>
+<li class="rv rvx rv3"><span class="num">3</span><div><b>Follow the short setup</b><div class="dim">Your look, rooms and background, and you see every choice right away.</div></div></li>
+</ol>
+</div>
+</section>
+
+<section style="max-width: 1240px; margin: 0 auto; padding: 88px 16px 0; display: flex; flex-wrap: wrap; gap: 32px 56px">
+<div class="rv" style="flex: 1 1 380px">
+<h2 class="small">What it is</h2>
+<p style="margin: 0; color: var(--ink2); font-size: 17px">HaCasa Nova turns your Home Assistant areas into rooms, each with its own photo and a strip of cards, and puts a calm home view in front of them: greeting, weather, what needs attention, and the things you use every day. There is no YAML dashboard to maintain.</p>
+</div>
+<div class="rv rv2" style="flex: 1 1 380px">
+<h2 class="small">Why "Nova"?</h2>
+<p style="margin: 0; color: var(--ink2); font-size: 17px">The original HaCasa was a button-card dashboard that grew to almost 500 stars on GitHub before it was archived in 2025. <i>Casa nova</i> means "new house", and a nova is an old star that suddenly shines again. This is HaCasa rebuilt from scratch, on the beautiful <a href="https://github.com/iamtherufus/Homio">Homio</a> design by iamtherufus.</p>
+</div>
+</section>
+
+<section style="max-width: 1240px; margin: 0 auto; padding: 72px 16px 96px; display: flex; flex-wrap: wrap; gap: 16px">
+<div class="rv" style="flex: 1.3 1 420px; border-radius: 28px; background: linear-gradient(120deg, #FF8A6E, #FFB37A); color: #1B1A19; padding: 32px; display: flex; flex-direction: column; gap: 12px">
+<b style="font-size: 30px; line-height: 1.1">Questions, ideas, or a setup to show off?</b>
+<span style="max-width: 30em">Ask in the Discord or in GitHub Discussions. Share your dashboard there too.</span>
+<span style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 10px">
+<a class="btn" href="https://discord.gg/2Xgtqm8Xmw" style="background: #1B1A19; color: #fff">Join the Discord</a>
+<a class="btn" href="{{ config.repo_url }}/discussions" style="background: rgba(27,26,25,.1); color: #1B1A19">GitHub Discussions</a>
+</span>
+</div>
+<div class="rv rv2" style="flex: 1 1 320px; border-radius: 28px; background: var(--sf); border: 1px solid var(--line); padding: 32px; display: flex; flex-direction: column; gap: 10px">
+<span class="eye">On the roadmap</span>
+<b style="font-size: 26px; line-height: 1.15">A card marketplace, right inside the panel</b>
+<span style="color: var(--ink2)">Share your own cards, and add other people's with a tap.</span>
+<a href="{{ 'roadmap/' | url }}" style="margin-top: auto; font-weight: 700">See the roadmap →</a>
+</div>
+</section>
+
+</div>
 {% endblock %}
 
-{% block content %}
-{{ page.content }}
-{% endblock %}
-
-{% block footer %}
-<section class="hc-community" aria-labelledby="hc-community-title">
-  <div class="hc-community__inner">
-    <div>
-      <h2 id="hc-community-title">Made with the people who use it.</h2>
-      <p>Get help, test betas and show your setup.</p>
-    </div>
-    <div class="hc-community__actions">
-      <a href="https://discord.gg/2Xgtqm8Xmw" class="hc-btn hc-btn--primary">Join the Discord</a>
-      <a href="https://github.com/damianeickhoff/HaCasa/discussions" class="hc-btn hc-btn--ghost">GitHub Discussions</a>
-    </div>
-  </div>
-</section>
-{{ super() }}
-{% endblock %}
+{% block content %}{{ page.content }}{% endblock %}
