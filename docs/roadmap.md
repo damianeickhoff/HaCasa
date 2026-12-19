@@ -42,21 +42,21 @@ Where HaCasa Nova is heading. This is a plan, not a promise: priorities shift wi
 Each of these has its own issue on GitHub. Add a 👍 or tell what you would want from it there.
 
 <div class="hc-planned">
-  <a href="https://github.com/damianeickhoff/HaCasa/issues/292"><span class="hc-status">Planned</span><code>#292</code><b>More options for the weather next to the greeting</b>Choose what the weather area shows, or put something else there.</a>
-  <a href="https://github.com/damianeickhoff/HaCasa/issues/293"><span class="hc-status">Planned</span><code>#293</code><b>A better library page and photos page</b>Easier browsing, a richer detail view, albums and a proper photo viewer.</a>
-  <a href="https://github.com/damianeickhoff/HaCasa/issues/294"><span class="hc-status">Planned</span><code>#294</code><b>A proper music page</b>Now playing, the queue, your library and which speakers to play on.</a>
+  <a href="https://github.com/damianeickhoff/HaCasa/issues/292"><span class="hc-status">Planned</span><code>#292</code><b>More options for the weather next to the greeting</b>Pick a weather source of its own, and use your own sensors in it.</a>
   <a href="https://github.com/damianeickhoff/HaCasa/issues/295"><span class="hc-status">Planned</span><code>#295</code><b>Your own custom pages</b>Add pages of your own and fill them with cards.</a>
   <a href="https://github.com/damianeickhoff/HaCasa/issues/296"><span class="hc-status">Planned</span><code>#296</code><b>More customization for the More pages</b>Reorder, hide and change the pages under More.</a>
-  <a href="https://github.com/damianeickhoff/HaCasa/issues/297"><span class="hc-status">Planned</span><code>#297</code><b>The look and feel of cards and pills</b>More control over corners, colours, sizes and transparency.</a>
   <a href="https://github.com/damianeickhoff/HaCasa/issues/322"><span class="hc-status">Planned</span><code>#322</code><b>A better media card and media pop-up</b>Clearer about what is playing, with source and speakers easier to reach.</a>
 </div>
 
 ## Recently shipped
 
 <div class="hc-shipped">
-  <div><code>3.1.0</code><b>The weather card is the sky</b><p>Sun glow, drifting clouds, rain on the glass, and animated weather icons.</p></div>
-  <div><code>3.1.0</code><b>Seven new cards</b><p>Security, Household and more, plus an air quality card per room.</p></div>
-  <div><code>3.1.0</code><b>An agenda that is a calendar</b><p>A week grid with a colour per calendar, and day and list views.</p></div>
+  <div><code>3.2.0</code><b>Widgets next to the title</b><p>Your energy, who's home, a countdown, a camera and more. Swipe between them, or let the right one come forward.</p></div>
+  <div><code>3.2.0</code><b>Live landscapes and a screensaver</b><p>They follow the real sun, moon and weather at your home.</p></div>
+  <div><code>3.2.0</code><b>Settings next to your page</b><p>Every change shows on your real page right away, and cards are added there too.</p></div>
+  <div><code>3.2.0</code><b>Library, Photos and Music</b><p>Full pages for your movies and series, your photos, and your music with a real player.</p></div>
+  <div><code>3.2.0</code><b>A theme editor</b><p>Corners, colours, sizes and more, plus a gallery with themes from others.</p></div>
+  <div><code>3.2.0</code><b>A dashboard per person</b><p>Everyone in the house their own, and a look per kind of device.</p></div>
 </div>
 
 Everything else is in the [changelog](changelog.md).
