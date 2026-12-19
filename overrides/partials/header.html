@@ -1,6 +1,6 @@
 {#-
   HaCasa Nova: the menu bar. A floating charcoal pill with the logo, the
-  section links, search, light or dark, GitHub and Install. On a phone it is
+  section links, search, light or dark, GitHub and Discord (their logos) and Install. On a phone it is
   one row (logo, search, light or dark, menu) and the links open from the
   menu button. Replaces material/templates/partials/header.html
   (mkdocs-material 9.x); the search and palette partials are Material's own.
@@ -38,7 +38,8 @@
     {% if not config.theme.palette is mapping %}
       {% include "partials/javascripts/palette.html" %}
     {% endif %}
-    <a class="hc-nav__gh" href="{{ config.repo_url }}">GitHub</a>
+    <a class="hc-nav__gh hc-nav__ico" href="{{ config.repo_url }}" aria-label="GitHub" title="GitHub">{% include ".icons/fontawesome/brands/github.svg" %}</a>
+    <a class="hc-nav__gh hc-nav__ico" href="https://discord.gg/2Xgtqm8Xmw" aria-label="Discord" title="Discord">{% include ".icons/fontawesome/brands/discord.svg" %}</a>
     {% if config.extra.install_url %}
       <a class="hc-nav__install" href="{{ config.extra.install_url | url }}">Install</a>
     {% endif %}
@@ -50,7 +51,8 @@
         <a href="{{ link.url | url }}" data-hc-nav="{{ ([link.url] + (link.section | d([]))) | join(' ') }}">{{ link.title }}<span aria-hidden="true">→</span></a>
       {% endfor %}
       <div>
-        <a class="hc-nav__gh" href="{{ config.repo_url }}">GitHub</a>
+        <a class="hc-nav__gh hc-nav__ico" href="{{ config.repo_url }}" aria-label="GitHub" title="GitHub">{% include ".icons/fontawesome/brands/github.svg" %}</a>
+        <a class="hc-nav__gh hc-nav__ico" href="https://discord.gg/2Xgtqm8Xmw" aria-label="Discord" title="Discord">{% include ".icons/fontawesome/brands/discord.svg" %}</a>
         {% if config.extra.install_url %}<a class="hc-nav__install" href="{{ config.extra.install_url | url }}">Install</a>{% endif %}
       </div>
     </div>
