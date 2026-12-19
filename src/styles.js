@@ -23,6 +23,7 @@ import { calendarStyles } from "./calendar.js";
 import { wasteFieldStyles } from "./waste-fields.js";
 import { labStyles } from "./lab.js";
 import { cards2Styles } from "./cards2.js";
+import { plantsStyles } from "./plants.js";
 import { popup2Styles } from "./popups2.js";
 import { skyStyles } from "./sky.js";
 import { napStyles } from "./naps.js";
@@ -1204,6 +1205,7 @@ const nova = css`
   ${unsafeCSS(wasteFieldStyles)}
   ${unsafeCSS(labStyles)}
   ${unsafeCSS(cards2Styles)}
+  ${unsafeCSS(plantsStyles)}
   ${unsafeCSS(popup2Styles)}
   ${unsafeCSS(napStyles)}
   ${unsafeCSS(skyStyles)}

@@ -23,7 +23,7 @@ export const PARTS = [
   [".card", "card", {
     on: "on", unavailable: "unavailable", tinted: "colored", heating: "heating", cooling: "cooling",
     light: "light", climate: "climate", cover: "cover", media: "media", cam: "camera", wxsky: "weather", fan: "fan",
-    plug: "plug", group: "group", people: "people", security: "security", todo: "todo", air: "air", garden: "garden",
+    plug: "plug", group: "group", people: "people", security: "security", todo: "todo", air: "air", garden: "garden", plants: "plants",
     timers: "timers", ev: "ev", value: "sensor", graph: "graph", planes: "planes", waste: "waste"
   }],
   [".card>.i", "card-icon"],

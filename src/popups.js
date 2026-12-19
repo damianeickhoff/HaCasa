@@ -28,6 +28,7 @@ import { dynPageTab } from "./dyn-settings.js";
 import { widgetTab } from "./widget-settings.js";
 import { pillEditor, pillList, pillMatches } from "./pills.js";
 import { headerSensorFields } from "./header-settings.js";
+import { plantsPopup, plantsFields, isPlantsKey } from "./plants.js";
 import { globalKeyOf, globalCardFields } from "./card-globals.js";
 import { dragRows } from "./drag.js";
 import { isAgenda } from "./agenda-card.js";
@@ -62,6 +63,7 @@ const cardKeyOf = (p, pop) => {
   if (pop.type === "agenda" && pop.key) return pop.key;   // which of the calendar cards it was opened from
   if (pop.type === "planes") return "planes";   // also opened from the landscape, on a page without the card
   const keys = p.pageCards(p.room?.id || "home").map(c => c.key), id = entityOf(pop);
+  if (pop.type === "plants") return keys.includes(pop.key) ? pop.key : null;
   return id && keys.includes(id) ? id : PANEL_POPUPS.includes(pop.type) && keys.includes(pop.type) ? pop.type : null;
 };
 /** popups that get the ⋯ menu: an entity, or a card on the page */
@@ -219,7 +221,7 @@ function cardForm(p, pop) {
   const rNight = p.config.situations && p.config.nightDim !== false ? row(t("’s Nachts"), seg("night", [{ v: "show", l: t("tonen"), icon: "mdi:weather-night" }, { v: "hide", l: t("verbergen"), icon: "mdi:eye-off-outline" }], nightDefault(id) ? "show" : "hide"), t("op de startpagina, als die ’s nachts gedimd is")) : nothing;
   // "More options" folds the less used ones. Changing a card: open when one of them is set, or when there is nothing else
   const extra = ["hideName", "hideSub", "hideState", "showBattery", "showOn", "night", "noColor", "tap", "hold", "confirm", "measureOnly", "tplState", "tplSub", "tplFoot", "tplVisible", "visEntity"].some(k => draft[k]) || acts.length > 0;
-  const noteOnly = builtin && !gd && !gkey && !["ev", "garden", "todo", "people"].includes(id) && !isAgenda(id), more = pop.more ?? (!!editing && (extra || noteOnly || !!p._cfgMore));
+  const noteOnly = builtin && !gd && !gkey && !["ev", "garden", "todo", "people"].includes(id) && !isAgenda(id) && !isPlantsKey(id), more = pop.more ?? (!!editing && (extra || noteOnly || !!p._cfgMore));
   if (side) p._addBtn = { ok: !addWhy, go: addNow, why: addWhy, none: !!adding && needsSensor() };   // none: no card to see yet
   return html`<div class=${side ? "popup pinline sadd" : "fwrap"}>
     ${side && !loose ? nothing : html`<div class=${loose ? "pv loose" : "pv"}>
@@ -232,7 +234,7 @@ function cardForm(p, pop) {
       ${adding && !gd && !inst && !side ? placeGrp() : nothing}
       <div class="grp">${side ? nothing : sh(t("Weergave"))}
         ${noteOnly ? row(t("Kaart van het paneel"), html`<span class="note">${t("Naam en inhoud volgen de instellingen van het paneel; hieronder kun je de kaart op voorwaarde verbergen.")}</span>`) : nothing}
-        ${builtin ? panelCardFields(p, id, draft, upd, row) : nothing}
+        ${isPlantsKey(id) ? plantsFields(p, id, draft, upd, row) : builtin ? panelCardFields(p, id, draft, upd, row) : nothing}
         ${gkey ? globalCardFields(p, gkey, draft, upd, row) : nothing}
         ${grp ? html`${row(t("Naam"), html`<div class="two"><input type="text" .value=${gd.name || ""} @change=${e => gupd({ name: e.target.value || undefined })}>${iconInput(p, gd.icon, v => gupd({ icon: v }), "mdi:shape-outline")}</div>`)}
           ${row(t("Soort"), html`<div class="seg">${[["light", t("Lampen")], ["plug", t("Stekkers & schakelaars")]].map(([v, l]) => html`<button class=${gkind === v ? "on" : ""} @click=${() => gupd({ kind: v, members: (gd.members || []).filter(x => x.startsWith("light.") === (v === "light")) })}>${l}</button>`)}</div>`, gkind === "light" ? t("helderheid-stappen of kleuren onderaan, zoals op een lampkaart") : t("schakelaars, stekkers en ventilatoren"))}
@@ -242,7 +244,7 @@ function cardForm(p, pop) {
         ${grf ? html`${row(t("Sensor"), html`<input type="text" list="hcn-numeric" .value=${gd.entity || ""} placeholder="sensor.x" @change=${e => gupd({ entity: e.target.value || undefined })}><datalist id="hcn-numeric">${options(numericIds(p.hass))}</datalist>`)}
           ${row(t("Naam"), html`<input type="text" .value=${gd.name || ""} placeholder=${p.hass.states[gd.entity]?.attributes.friendly_name || ""} @change=${e => gupd({ name: e.target.value || undefined })}>`, t("leeg = naam van de sensor"))}
           ${row(t("Periode"), html`<div class="seg">${GRAPH_HOURS.map(n => html`<button class=${(+gd.hours || 24) === n ? "on" : ""} @click=${() => gupd({ hours: n })}>${hoursLabel(n)}</button>`)}</div>`)}` : nothing}
-        ${!builtin || isAgenda(id) || ["ev", "garden", "todo", "planes"].includes(id) ? row(t("Naam"), html`<div class="two">${inp("name", inst ? (tc?.name || "") : st?.attributes.friendly_name || (id.startsWith("device:") ? deviceName(p.hass, id.slice(7)) : ""))}${iconInput(p, draft.icon, v => upd({ icon: v }), inst ? (tc?.icon || "mdi:code-braces") : (st?.attributes.icon || "mdi:lightbulb-outline"))}</div>`, inst ? t("leeg = zoals in de template") : t("leeg = naam en icoon uit Home Assistant")) : nothing}
+        ${!builtin || isAgenda(id) || ["ev", "garden", "todo", "planes"].includes(id) || isPlantsKey(id) ? row(t("Naam"), html`<div class="two">${inp("name", inst ? (tc?.name || "") : st?.attributes.friendly_name || (id.startsWith("device:") ? deviceName(p.hass, id.slice(7)) : ""))}${iconInput(p, draft.icon, v => upd({ icon: v }), inst ? (tc?.icon || "mdi:code-braces") : (st?.attributes.icon || "mdi:lightbulb-outline"))}</div>`, inst ? t("leeg = zoals in de template") : t("leeg = naam en icoon uit Home Assistant")) : nothing}
         ${inst ? html`${row(t("Entiteit"), html`<input type="text" list="hcn-entities" .value=${draft.fields?.entity || ""} placeholder="sensor.x" @change=${e => upd({ fields: { ...(draft.fields || {}), entity: e.target.value || undefined } })}>`, t("voor $entity in de templates, details (vasthouden) en schakelen"))}
           ${TPL_ASK.filter(([k]) => askList.includes(k)).map(([k, l]) => row(t(l), html`<input type="text" .value=${draft.fields?.[k] || ""} placeholder=${tc?.[k] || ""} @change=${e => upd({ fields: { ...(draft.fields || {}), [k]: e.target.value || undefined } })}>`, once ? t("Jinja, live gerenderd") : t("door de template gevraagd")))}` : nothing}
         ${dom === "binary_sensor" ? row(t("Soort"), seg("kind", [{ v: "door", l: t("Deur"), icon: "mdi:door" }, { v: "window", l: t("Raam"), icon: "mdi:window-closed-variant" }, { v: "motion", l: t("Beweging"), icon: "mdi:motion-sensor" }, { v: "binary", l: t("Algemeen"), icon: "mdi:checkbox-blank-circle-outline" }], pop.kind || "binary"), side ? "" : t("bepaalt icoon en teksten; zichtbaar na opslaan")) : nothing}
@@ -698,7 +700,7 @@ export function renderPopup(p, pop) {
     case "topbar": return topbarPopup(p, pop);
     case "photopick": return photoPicker(p, pop);
     case "update": return updatePopup(p, pop);
-    case "cardcfg": return wrap(roomName, p.pageCards(p.room?.id || "home").find(c => c.key === pop.key)?.label || ({ ev: t("Auto"), garden: t("Tuin"), todo: t("Lijst") })[pop.key] || pop.key, "", nothing);
+    case "cardcfg": return wrap(roomName, p.pageCards(p.room?.id || "home").find(c => c.key === pop.key)?.label || ({ ev: t("Auto"), garden: t("Tuin"), todo: t("Lijst") })[pop.key] || (isPlantsKey(pop.key) ? t("Planten") : "") || pop.key, "", nothing);
     case "value": {
       const s = hass.states[pop.e.id] || pop.e.state, v = num(s?.state), unit = s?.attributes?.unit_of_measurement || "";
       return wrap(roomName, label(p, pop.e), unavailable(s) ? t("Onbereikbaar") : v != null ? `${s.state} ${unit}`.trim() : (s?.state || ""), html`
@@ -714,6 +716,7 @@ export function renderPopup(p, pop) {
     case "ev": return evPopup(p, wrap, li, modes);
     case "timers": return timersPopup(p, wrap, li, modes);
     case "garden": return gardenPopup(p, wrap, li, modes);
+    case "plants": return plantsPopup(p, pop, wrap, modes);
     case "planes": return planesPopup(p, pop, wrap);
     default: return nothing;
   }
