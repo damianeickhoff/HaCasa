@@ -24,6 +24,7 @@ import { planesCard } from "./planes-card.js";
 import { wasteCard } from "./waste-card.js";
 import { planesReady } from "./planes.js";
 import "./camsnap.js";
+import { vizQueue } from "./visualizer.js";
 import { timerLeft } from "./plugtimer.js";
 
 const HOLD_MS = 500;
@@ -309,11 +310,14 @@ export function mediaCard(p, e) {
   const kind = a.media_content_type === "music" || a.media_artist ? "music" : "tv";
   const nap = s?.attributes?.device_class === "speaker" || /speaker|sonos|homepod|echo|nest|muziek|music/i.test(label(p, e)) ? "speaker" : "media";
   const corner = un ? t("Onbereikbaar") : v.app && !off && v.title ? `${st} · ${v.app.name}` : st;
+  // the music seen (visualizer.js), off unless chosen: config.mediaViz = "icon" (bars in the icon's place) | "card" (a spectrum) | "milk" (the small MilkDrop)
+  const viz = p.config.mediaViz, vq = vizQueue(p, a, on);
   return html`<div class=${classMap({ card: true, media: true, actions: true, on, unavailable: un, art: !!art, appart: !!brand, ...infoCls(cfg) })} style=${art ? `background-image:url("${art}")` : brand?.color ? `--app:${brand.color}` : ""}
       ${pressDir(p, pressFor(p, e.id, null, () => p.openPopup({ type: "media", e })))}>
+    ${vq && viz === "card" ? html`<hcn-viz class="mviz" .hass=${p.hass} .player=${vq}></hcn-viz>` : vq && viz === "milk" ? html`<hcn-milk class="mviz" .hass=${p.hass} .player=${vq}></hcn-milk>` : nothing}
     ${un ? ua(nap) : nothing}
     ${brand ? html`<ha-icon class="appi" icon=${brand.icon}></ha-icon>` : nothing}
-    <div class="i">${icoFor(p, e.id, kind === "music" ? "mdi:music-note-outline" : "mdi:television-play", kind === "music" ? "music" : "tv")}</div>
+    <div class="i">${icoFor(p, e.id, kind === "music" ? "mdi:music-note-outline" : "mdi:television-play", kind === "music" ? "music" : "tv")}${vq && viz === "icon" ? html`<hcn-eq .hass=${p.hass} .player=${vq}></hcn-eq>` : nothing}</div>
     <div class="c">${corner}</div>
     <div class="n">${v.title && !off ? v.title : label(p, e)}</div>
     <div class="s">${v.title && !off ? [v.artist, label(p, e)].filter(Boolean).join(" · ") : un ? napLine(e.id, nap) : v.app && !off ? v.app.name : st}</div>

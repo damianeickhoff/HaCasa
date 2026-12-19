@@ -1,5 +1,5 @@
 // The way to the Music Assistant app (add-on) under Home Assistant's own address: its ingress, for covers through its image
-// proxy. One ingress session for the page, kept alive like Home Assistant's ingress panel does.
+// proxy and for the music visuals. One ingress session for the page, kept alive like Home Assistant's ingress panel does.
 // Music Assistant lets every user of Home Assistant in (panel_admin: false). Home Assistant 2026.11 has commands of their own
 // for this (supervisor/ingress/…); before that the same calls went through supervisor/api, which lets everyone open a session
 // and read one app's details, and now is for administrators only. The list of apps always was.
@@ -38,7 +38,7 @@ async function newSession(hass, slug) {
   clearInterval(keep);
   keep = setInterval(async () => {   // it lapses after a few minutes without this
     try { await call(hass, "validate_session", { session }, ["/ingress/validate_session", "post", { session }]); }
-    catch { try { await newSession(hass, slug); } catch { /* the next picture tries again */ } }
+    catch { try { await newSession(hass, slug); } catch { /* the next connection or picture tries again */ } }
   }, 60000);
 }
 /** the address of the app's ingress, with a session for it */
@@ -50,3 +50,5 @@ export function ingressBase(hass) {
   })().catch(e => { base = null; throw e; });
   return base;
 }
+/** a connection dropped: the session may have lapsed, so the next one starts with a new one */
+export const ingressLost = () => { base = null; };

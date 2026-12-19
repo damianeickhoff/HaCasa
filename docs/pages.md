@@ -45,6 +45,8 @@ Your music library, and a player for everything that plays in the house. It need
 
 The player also shows music that wasn't started from Music Assistant, such as Spotify Connect.
 
+**See the music.** Under *Settings → Connections → Music → Visualize music* a playing media card can show the sound itself: a few bars in place of the icon, a spectrum across the card, or a small MilkDrop. The Music page then gets a button with a wave that puts MilkDrop behind the page, and *With music: MilkDrop* shows it on the screensaver. It is off until you choose it, and needs the *MilkDrop Visualizer* plugin in Music Assistant.
+
 !!! note "Covers stay empty?"
     Covers that Music Assistant serves itself come through its app in Home Assistant. If you run Music Assistant somewhere else, give it an https address (*Web server → Base URL*).
 

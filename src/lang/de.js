@@ -2202,4 +2202,13 @@ export default {
   "Aan de slag": "Los geht's",
   "HaCasa Nova {v} is geïnstalleerd, maar deze browser houdt de oude versie vast. Wis de cache van de browser of de app.": "HaCasa Nova {v} ist installiert, aber dieser Browser hält an der alten Version fest. Leere den Cache des Browsers oder der App.",
   "Bijgewerkt naar HaCasa Nova {v}": "Auf HaCasa Nova {v} aktualisiert",
+  "MilkDrop op de achtergrond": "MilkDrop im Hintergrund",
+  "Muziek visualiseren": "Musik visualisieren",
+  "Als icoon": "Als Icon",
+  "Hele kaart": "Ganze Karte",
+  "bij Music Assistant-spelers: echte balken uit de muziek, via de plug-in MilkDrop Visualizer van Music Assistant": "bei Music-Assistant-Playern: echte Balken aus der Musik, über das Plugin MilkDrop Visualizer von Music Assistant",
+  "MilkDrop (licht)": "MilkDrop Lite",
+  "Bij muziek: MilkDrop": "Bei Musik: MilkDrop",
+  "speelt Music Assistant, dan vult MilkDrop Lite het slaapscherm, met het nummer en een kleine klok; tik om te stoppen": "spielt Music Assistant, füllt MilkDrop Lite den Ruhebildschirm, mit Titel und kleiner Uhr; antippen beendet ihn",
+  "zet eerst bij Schermbeveiliging in na hoeveel minuten die start": "stelle zuerst unter Bildschirmschoner ein, nach wie vielen Minuten er startet",
 };
