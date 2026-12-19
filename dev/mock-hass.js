@@ -1,6 +1,12 @@
 // A fake `hass` object for developing the panel outside Home Assistant.
 // A generic demo home: nine areas on three floors, five persons and a plausible set of devices per room.
-// Add ?lang=nl to the page URL to see the Dutch UI.
+// ?planes=none | off | small | gone | jets | busy changes what flies overhead (mock-planes.js).
+// Add ?lang=nl to the page URL to see the Dutch UI; ?lib adds a Jellyfin library (JellyHA, Radarr, Sonarr: mock-jellyfin.js).
+import { addJellyfin, jellyWS, jellyService, jellyApi } from "./mock-jellyfin.js";
+import { addPhotos, photoWS } from "./mock-photos.js";
+import { LIB_ON } from "./mock-jellyfin.js";
+import { addPlanes, movePlanes } from "./mock-planes.js";
+const MOCK_USERS = [{ id: "u1", name: "Alex", is_admin: true }, { id: "u2", name: "Wall tablet", is_admin: false }, { id: "u3", name: "Sam", is_admin: false }];
 const now = () => new Date().toISOString();
 const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
 
@@ -36,8 +42,23 @@ export function makeHass(onChange) {
   add("media_player.sony_kd_55x85l_2", null, "on", { friendly_name: "Bedroom TV", app_name: "com.amazon.amazonvideo.livingroom", volume_level: .2 }, { device: dS1 });
   add("media_player.sony_kd_55x85l_4", null, "on", { friendly_name: "Sony KD-55X85L", source: "HDMI 1" }, { device: dS2 });
   add("media_player.sony_kd_55x85l", null, "playing", { friendly_name: "SONY KD-55X85L", app_name: "Prime Video", media_series_title: "The Boys", media_title: "S4 E3 · We'll Keep the Red Flag Flying Here", entity_picture: "/images/rooms/livingroom.png" }, { device: dS3 });
-  add("media_player.speaker", "living_room", "playing", { friendly_name: "Speaker", media_title: "B2b", media_artist: "Charli xcx", media_album_name: "Brat", app_name: "Spotify", media_content_type: "music", volume_level: .35, entity_picture: "http://192.168.1.6:8095/imageproxy/mock?size=512", entity_picture_local: "/images/rooms/lounge.png", media_duration: 178, media_position: 72, media_position_updated_at: now(), supported_features: 524288 + 4096 + 4, group_members: ["media_player.speaker"] });
-  add("media_player.kitchen_speaker", "kitchen", "idle", { friendly_name: "Kitchen speaker", volume_level: .2, supported_features: 524288 });
+  add("media_player.speaker", "living_room", "playing", { friendly_name: "Speaker", media_title: "B2b", media_artist: "Charli xcx", media_album_name: "Brat", app_name: "Spotify", media_content_type: "music", volume_level: .35, entity_picture: "http://192.168.1.6:8095/imageproxy/mock?size=512", entity_picture_local: "/images/rooms/lounge.png", media_duration: 178, media_position: 72, media_position_updated_at: now(), supported_features: 524288 + 4096 + 4 + 32768 + 262144 + 2, shuffle: false, repeat: "off", group_members: ["media_player.speaker"], active_queue: "mock_speaker" }, { reg: { platform: "music_assistant", config_entry_id: "mock_ma" } });
+  add("media_player.kitchen_speaker", "kitchen", "idle", { friendly_name: "Kitchen speaker", volume_level: .2, supported_features: 524288 }, { reg: { platform: "music_assistant", config_entry_id: "mock_ma" } });
+  addJellyfin(add, devices); addPhotos(add);
+  add("media_player.bedroom_speaker", "bedroom", "idle", { friendly_name: "Bedroom speaker", volume_level: .25, supported_features: 524288 }, { reg: { platform: "music_assistant", config_entry_id: "mock_ma" } });
+  if (LIB_ON) {   // ?lib: the music page with a cover that loads and a few more speakers
+    states["media_player.speaker"].attributes.entity_picture = "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300' viewBox='0 0 300 300'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#ff8a5b'/><stop offset='.55' stop-color='#d9476b'/><stop offset='1' stop-color='#3a2a6b'/></linearGradient></defs><rect width='300' height='300' fill='url(#g)'/><circle cx='198' cy='108' r='50' fill='#ffd38a'/><rect y='192' width='300' height='108' fill='rgba(30,20,70,.55)'/></svg>");
+    add("media_player.office_speaker", null, "idle", { friendly_name: "Office", volume_level: .3, supported_features: 524288 }, { reg: { platform: "music_assistant", config_entry_id: "mock_ma" } });
+    add("media_player.garden_speaker", null, "off", { friendly_name: "Garden", supported_features: 524288 }, { reg: { platform: "music_assistant", config_entry_id: "mock_ma" } });
+    const sp = states["media_player.speaker"].attributes, q = new URLSearchParams(location.search); sp.supported_features |= 1 + 16 + 32 + 16384;
+    // &spotify: Spotify Connect plays on the speaker; Music Assistant's player only knows the track and says idle. &tv: a TV app that Music Assistant calls "music"
+    // &two: a radio station on another speaker at the same time. &silent: nothing plays
+    if (q.has("spotify")) { const { active_queue, group_members, ...a } = sp; states["media_player.speaker"].state = "idle";
+      add("media_player.spotify_me", null, "playing", { ...a, friendly_name: "Spotify Me", media_title: "Babydoll (feat. Somebody Else)", media_artist: "Dominic Fike", media_album_name: "Don't Forget About Me, Demos", source: "Music Assistant Playback", app_name: undefined, media_content_id: "spotify:track:mock", volume_level: .35 }, { reg: { platform: "spotify" } }); sp.media_title = "Babydoll (feat. Somebody Else)"; sp.media_artist = "Dominic Fike"; }
+    if (q.has("tv")) add("media_player.bedroom_tv", "bedroom", "playing", { friendly_name: "Bedroom", media_title: "House of the Dragon", app_name: "HBO Max", media_content_type: "music", supported_features: 524288 + 32 + 16 }, { reg: { platform: "music_assistant", config_entry_id: "mock_ma" } });
+    if (q.has("two")) Object.assign(states["media_player.kitchen_speaker"], { state: "playing" }).attributes = { ...states["media_player.kitchen_speaker"].attributes, media_title: "NPO Radio 2 · Het Grote Ochtendprogramma met een lange naam", media_content_type: "music", active_queue: "mock_kitchen", app_name: "Music Assistant", supported_features: 524288 + 1 + 4 + 16384, media_position_updated_at: now() };
+    if (q.has("silent")) states["media_player.speaker"].state = "idle";
+  }
   add("cover.blind_living_room", "living_room", "open", { friendly_name: "Blind", current_position: 100 });
   const dWin = dev("dev_window", "living_room");
   add("binary_sensor.living_room_living_room_window", "living_room", "off", { friendly_name: "Living room window", device_class: "window" }, { changed: ago(720), device: dWin });
@@ -148,6 +169,7 @@ export function makeHass(onChange) {
   add("sensor.network_throughput_in_eth0", null, "1.8", { friendly_name: "Network throughput in eth0", unit_of_measurement: "MB/s", device_class: "data_rate" });
   add("sensor.network_throughput_out_eth0", null, "0.3", { friendly_name: "Network throughput out eth0", unit_of_measurement: "MB/s", device_class: "data_rate" });
   add("sensor.last_boot", null, new Date(Date.now() - 36 * 3600000).toISOString(), { friendly_name: "Last boot", device_class: "timestamp" });
+  addPlanes(add);
   add("weather.home", null, "partlycloudy", { friendly_name: "Home", temperature: 14, humidity: 71, wind_speed: 17, wind_speed_unit: "km/h", attribution: "Home" });
   const d = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
   // Afvalwijzer format: state "Tomorrow, 08-10-2026", Sort_date 20261008, Days_until 1
@@ -157,6 +179,20 @@ export function makeHass(onChange) {
   add("calendar.work", null, "off", { friendly_name: "Work" });
   add("sun.sun", null, "above_horizon", { next_rising: new Date(Date.now() + 10 * 3600000).toISOString(), next_setting: new Date(Date.now() + 2 * 3600000).toISOString() });
   add("sensor.washing_machine_power", null, "0", { friendly_name: "Washing machine power", unit_of_measurement: "W", device_class: "power" }, { device: dWas });
+  // WashData (ha_washdata): a learned washer cycle on its own device, from a plug's power
+  const dWd = dev("dev_washdata_dryer", "attic"); devices[dWd].name = "Dryer";
+  const wd = (id, state, attr, tk) => add(id, null, state, attr, { device: dWd, reg: { translation_key: tk, platform: "ha_washdata" } });
+  wd("sensor.dryer_state", "running", { friendly_name: "Dryer State", device_class: "enum", icon: "mdi:tumble-dryer", current_program_guess: "Cotton dry" }, "washer_state");
+  wd("sensor.dryer_program", "Cotton dry", { friendly_name: "Dryer Program", device_class: "enum" }, "washer_program");
+  wd("sensor.dryer_time_remaining", "77", { friendly_name: "Dryer Time remaining", device_class: "duration", unit_of_measurement: "min" }, "time_remaining");
+  wd("sensor.dryer_cycle_progress", "50", { friendly_name: "Dryer Progress", unit_of_measurement: "%", projected_energy_kwh: 0.811, projected_cost: 0.34 }, "cycle_progress");
+  wd("sensor.dryer_current_power", "89.6", { friendly_name: "Dryer Current power", device_class: "power", unit_of_measurement: "W" }, "current_power");
+  wd("sensor.dryer_current_phase", "Spin", { friendly_name: "Dryer Current phase" }, "current_phase");
+  wd("binary_sensor.dryer_maintenance_due", "on", { friendly_name: "Dryer Maintenance due", due_tasks: [{ id: "filter_clean", name: "Clean filter" }] }, "maintenance_due");
+  wd("button.dryer_force_end_cycle", "unknown", { friendly_name: "Dryer Force end cycle" }, "force_end_cycle");
+  wd("button.dryer_pause_cycle", "unknown", { friendly_name: "Dryer Pause cycle" }, "pause_cycle");
+  wd("button.dryer_resume_cycle", "unavailable", { friendly_name: "Dryer Resume cycle" }, "resume_cycle");
+  wd("button.dryer_mark_unloaded", "unavailable", { friendly_name: "Dryer Mark unloaded" }, "mark_unloaded");
   add("scene.living_room_movie", "living_room", "unknown", { friendly_name: "Movie", icon: "mdi:movie-open-outline" });
   add("scene.morning", null, "unknown", { friendly_name: "Morning", icon: "mdi:weather-sunset-up" });
   add("scene.film", null, "unknown", { friendly_name: "Movie", icon: "mdi:movie-open-outline" });
@@ -165,25 +201,62 @@ export function makeHass(onChange) {
   add("sensor.p1_power", null, "412", { friendly_name: "Power", unit_of_measurement: "W" });
   add("sensor.p1_energy_today", null, "6.8", { unit_of_measurement: "kWh" });
   add("automation.night_mode", null, "unavailable", { friendly_name: "Night mode" });
+  // the media library (integrations/medialib.js): a sensor in the Upcoming Media Card format with invented titles; the first
+  // entry holds the card defaults, posters and backdrops are drawn SVGs
+  { const art = (txt, hue, w, h) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${w} ${h}'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='hsl(${hue},55%,42%)'/><stop offset='1' stop-color='hsl(${hue + 50},60%,16%)'/></linearGradient></defs><rect width='${w}' height='${h}' fill='url(#g)'/><text x='50%' y='54%' font-family='sans-serif' font-size='${w / 9}' fill='rgba(255,255,255,.8)' text-anchor='middle'>${txt}</text></svg>`);
+    const titles = [["The Lighthouse Keeper", 2026, "Drama, Mystery", 118, 7.4], ["Paper Satellites", 2025, "Science Fiction", 131, 7.9], ["Slow Weather", 2026, "Comedy", 96, 6.8],
+      ["Northern Lines", 2024, "Thriller", 109, 7.1], ["Glasshouse", 2025, "Drama", 124, 8.2], ["Harbour Lights", 2026, "Animation, Family", 88, 7.6]];
+    const data = [{ title_default: "$title", line1_default: "$release" }, ...titles.map(([title, release, genres, runtime, rating], i) => ({ title, release, genres, runtime, rating,
+      summary: "An invented film for the dev preview.", poster: art(title.split(" ").pop(), i * 55, 300, 450), fanart: art("", i * 55 + 20, 1600, 900) }))];
+    add("sensor.mock_recently_added_movies", null, String(titles.length), { friendly_name: "Recently added movies", data }); }
 
   const todoItems = [{ uid: "1", summary: "Milk", status: "needs_action" }, { uid: "2", summary: "Coffee beans", status: "needs_action" }, { uid: "3", summary: "Bread", status: "completed" }, { uid: "4", summary: "Olive oil", status: "needs_action" }, { uid: "5", summary: "Apples", status: "needs_action" }];
   const bumpTodo = () => { states["todo.shopping_list"] = { ...states["todo.shopping_list"], state: String(todoItems.filter(x => x.status !== "completed").length), last_updated: now() }; };
   const notifSubs = [];
   const notifications = [{ notification_id: "update_available", title: "Update available", message: "Home Assistant 2026.10.1 is available.", created_at: ago(40) }];
+  const lang = new URLSearchParams(location.search).get("lang") || "en";
+  // uploads into "My media" (the photo picker): kept per folder for this page load; a folder that doesn't exist yet appears with its first file
+  const MOCK_UP = {};
+  // stored settings: the keys of u1 have no user id in them; a change is told to the subscriptions of this tab too
+  const uk = k => (hass.user.id === "u1" ? "mock:" : "mock:" + hass.user.id + ":") + k;
+  const stored = (k, v) => { localStorage.setItem(k, JSON.stringify(v)); dispatchEvent(Object.assign(new Event("mock-stored"), { key: k })); };
   const hass = {
-    user: { id: "u1", name: "Alex", is_admin: true },
-    areas, devices, entities, states, floors, language: new URLSearchParams(location.search).get("lang") || "en",
-    connection: { subscribeMessage(cb, msg) { console.log("[mock] subscribe", msg.type); if (msg.type === "render_template") {
+    user: MOCK_USERS.find(u => u.id === localStorage.getItem("mock:user")) || MOCK_USERS[0],
+    fetchWithAuth: async (url, opts = {}) => {
+      if (url !== "/api/media_source/local_source/upload") return { ok: false, status: 404, json: async () => ({}) };
+      const id = String(opts.body.get("media_content_id")), f = opts.body.get("file"), base = "media-source://media_source/local";
+      const path = id === base + "/." ? "." : id.slice(base.length + 1);
+      await new Promise(r => setTimeout(r, 350));
+      (MOCK_UP[path] = MOCK_UP[path] || []).push(path === "." ? f.name : `${path}/${f.name}`);
+      return { ok: true, status: 200, json: async () => ({ media_content_id: `${id.replace(/\/\.$/, "")}/${f.name}` }) };
+    },
+    areas, devices, entities, states, floors, language: lang,
+    locale: { language: lang, time_format: new URLSearchParams(location.search).get("time") || "language" },  // ?time=12 | 24 | language | system
+    connection: { subscribeMessage(cb, msg) { console.log("[mock] subscribe", msg.type);
+      // stored settings, like Home Assistant: the value right away, then at every change (also from another tab, through the storage event)
+      if (/^frontend\/subscribe_(user|system)_data$/.test(msg.type)) {
+        const k = msg.type.includes("system") ? "mock:sys:" + msg.key : uk(msg.key), send = () => cb({ value: JSON.parse(localStorage.getItem(k) || "null") }), on = e => e.key === k && send();
+        if (msg.type.includes("system") && localStorage.getItem("mock:nosys")) return Promise.reject({ code: "unknown_command", message: "Unknown command." });
+        setTimeout(send, 10); addEventListener("storage", on); addEventListener("mock-stored", on); return Promise.resolve(() => { removeEventListener("storage", on); removeEventListener("mock-stored", on); }); }
+      if (msg.type === "assist_pipeline/run") { const q = msg.input.text.toLowerCase(), cid = msg.conversation_id || "mock-conv";
+        const reply = /licht|light|lamp/.test(q) ? "Turned on the lights in the living room." : /weer|weather/.test(q) ? "It's 14 °C and partly cloudy, rain expected around 10:00." : /fail|error/.test(q) ? null : "Sorry, I couldn't understand that";
+        setTimeout(() => cb({ type: "run-start", data: { pipeline: msg.pipeline || "p1" } }), 50);
+        if (!reply) setTimeout(() => cb({ type: "error", data: { code: "intent-failed", message: "Unexpected error during intent recognition" } }), 400);
+        else setTimeout(() => { cb({ type: "intent-end", data: { intent_output: { conversation_id: cid, response: { response_type: reply.startsWith("Sorry") ? "error" : "action_done", speech: { plain: { speech: reply } } } } } }); cb({ type: "run-end", data: null }); }, 900);
+        return Promise.resolve(() => {}); }
+      if (msg.type === "render_template") {
       // like HA with report_errors: an unknown entity ($entity left in) errors, a little later than a normal result; "warn" sends a WARNING first
       if (/\$entity(?!\w)/.test(msg.template)) { setTimeout(() => cb({ error: "UndefinedError: 'None' has no attribute 'last_changed'", level: "ERROR" }), 300); return Promise.resolve(() => {}); }
       if (msg.template.includes("warn")) setTimeout(() => cb({ error: "Template variable warning: no such attribute", level: "WARNING" }), 20);
       setTimeout(() => cb({ result: msg.template.includes("weather") ? "Partly cloudy" : "example" }), 30); return Promise.resolve(() => {}); } notifSubs.push(cb); setTimeout(() => cb({ type: "current", notifications: Object.fromEntries(notifications.map(n => [n.notification_id, n])) }), 50); return () => {}; } },   // like HA: the full set once, then only changes
     callService(domain, service, data) {
       console.log("[mock] callService", domain, service, data);
+      jellyService(domain, service, data);
       if (domain === "todo" && service === "add_item") { todoItems.push({ uid: String(Date.now()), summary: data.item, status: "needs_action" }); bumpTodo(); }
       if (domain === "todo" && service === "update_item") { const it = todoItems.find(x => x.uid === data.item || x.summary === data.item); if (it) it.status = data.status; bumpTodo(); }
       if (domain === "todo" && service === "remove_completed_items") { for (let i = todoItems.length - 1; i >= 0; i--) if (todoItems[i].status === "completed") todoItems.splice(i, 1); bumpTodo(); }
       if (domain === "persistent_notification" && service === "dismiss") { const i = notifications.findIndex(n => n.notification_id === data.notification_id); if (i >= 0) { const [n] = notifications.splice(i, 1); notifSubs.forEach(cb => cb({ type: "removed", notifications: { [n.notification_id]: n } })); } }
+      if (domain === "mass_queue" && service.startsWith("move_queue_item_") && window.__maq) { const o = window.__maq, i = o.indexOf(+data.queue_item_id.slice(1)), to = service.endsWith("next") ? 3 : i + (service.endsWith("up") ? -1 : 1); if (i >= 0) o.splice(to, 0, o.splice(i, 1)[0]); }
       const ids = [].concat(data.entity_id || []);
       for (const id of ids) {
         const s = states[id]; if (!s) continue;
@@ -193,6 +266,9 @@ export function makeHass(onChange) {
         if (service === "turn_off") set("off");
         if (service === "media_play_pause") set(s.state === "playing" ? "paused" : "playing");
         if (service === "volume_set") set(s.state, { volume_level: data.volume_level });
+        if (service === "shuffle_set") set(s.state, { shuffle: !!data.shuffle });
+        if (service === "repeat_set") set(s.state, { repeat: data.repeat });
+        if (service === "media_seek") setTimeout(() => { states[id] = { ...states[id], attributes: { ...states[id].attributes, media_position: data.seek_position, media_position_updated_at: now() } }; onChange(hass); }, 1500);   // like Music Assistant: the new place is reported a moment later
         if (service === "open_cover") set("open", { current_position: 100 });
         if (service === "close_cover") set("closed", { current_position: 0 });
         if (service === "set_cover_position") set(data.position > 0 ? "open" : "closed", { current_position: data.position });
@@ -207,15 +283,24 @@ export function makeHass(onChange) {
         if (domain === "timer" && service === "pause") set("paused", { remaining: "0:03:00" });
         if (domain === "timer" && service === "cancel") set("idle");
         if (domain === "timer" && service === "change") set("active", { finishes_at: new Date(new Date(s.attributes.finishes_at).getTime() + 300000).toISOString() });
-        if (domain === "media_player" && service === "join") set(s.state, { group_members: [id, ...data.group_members] });
+        if (domain === "media_player" && service === "join") { const g = [...new Set([...(s.attributes.group_members?.length ? s.attributes.group_members : [id]), ...data.group_members])];
+          g.forEach(m => { if (states[m]) states[m] = { ...states[m], attributes: { ...states[m].attributes, group_members: g } }; }); }
+        if (domain === "media_player" && service === "unjoin") Object.keys(states).filter(k => states[k].attributes?.group_members?.includes(id)).forEach(k => {
+          const a = states[k].attributes, g = k === id ? [id] : a.group_members.filter(m => m !== id); states[k] = { ...states[k], attributes: { ...a, group_members: g } }; });
+        if (domain === "music_assistant" && service === "transfer_queue" && states[data.source_player]) { const src = states[data.source_player].attributes, keys = ["media_title", "media_artist", "media_album_name", "media_duration", "media_position", "entity_picture", "media_content_type", "active_queue", "shuffle", "repeat"];
+          set("playing", { ...Object.fromEntries(keys.filter(k => src[k] != null).map(k => [k, src[k]])), media_position_updated_at: now(), supported_features: src.supported_features });
+          states[data.source_player] = { ...states[data.source_player], state: "idle", attributes: Object.fromEntries(Object.entries(src).filter(([k]) => !keys.includes(k))) }; }
         if (service.startsWith("alarm_")) console.log("[mock] alarm code", data.code), set({ alarm_disarm: "disarmed", alarm_arm_home: "armed_home", alarm_arm_away: "armed_away", alarm_arm_night: "armed_night" }[service]);
       }
       hass.states = { ...states };
       onChange(hass);
       return Promise.resolve();
     },
+    callApi(method, path) { const r = jellyApi(method, path); return r || Promise.reject({ status_code: 404, body: { message: "Not found" } }); },
     callWS(msg) {
       console.log("[mock] callWS", msg);
+      const jf = jellyWS(msg) || photoWS(msg, () => hass.callWS({ ...msg, _base: true })); if (jf) return jf;
+      if (msg.type === "assist_pipeline/pipeline/list") return Promise.resolve({ pipelines: [{ id: "p1", name: "Home Assistant", language: "en" }, { id: "p2", name: "OpenAI", language: "en" }], preferred_pipeline: "p1" });
       if (msg.type === "todo/item/list") return Promise.resolve({ items: todoItems.map(x => ({ ...x })) });
       if (msg.type === "call_service" && msg.domain === "calendar") { const t = new Date(), at = (d, h, m = 0) => { const x = new Date(t); x.setDate(x.getDate() + d); x.setHours(h, m, 0, 0); return x.toISOString(); }, day = d => { const x = new Date(t); x.setDate(x.getDate() + d); return x.toISOString().slice(0, 10); };
         return Promise.resolve({ response: {
@@ -230,10 +315,102 @@ export function makeHass(onChange) {
         return Promise.resolve({ [id]: [0, 1.5, 3, 4.2, 6, 7.1, 9, 9.8].map((h, i) => ({ s: "heat", a: { hvac_action: i % 2 ? "idle" : "heating" }, lu: (st + h * 3600000) / 1000 })).filter(x => x.lu * 1000 < now) }); }
       if (msg.type === "history/history_during_period") { const now = Date.now(); return Promise.resolve({ [msg.entity_ids[0]]: [3, 5, 8, 13].flatMap(h => [{ s: "on", lu: (now - h * 3600000) / 1000 }, { s: "off", lu: (now - h * 3600000 + (h === 8 ? 150 : 35) * 60000) / 1000 }]) }); }
       if (msg.type === "recorder/statistics_during_period") { const h = new Date().getHours(); const start = new Date(); start.setHours(0, 0, 0, 0); return Promise.resolve({ [msg.statistic_ids[0]]: Array.from({ length: h + 1 }, (_, i) => ({ start: new Date(start.getTime() + i * 36e5).toISOString(), change: +(0.1 + Math.abs(Math.sin(i / 3)) * 0.9).toFixed(2) })) }); }
-      if (msg.type === "frontend/get_user_data") return Promise.resolve({ value: JSON.parse(localStorage.getItem("mock:" + msg.key) || "null") });
-      if (msg.type === "frontend/set_user_data") { localStorage.setItem("mock:" + msg.key, JSON.stringify(msg.value)); if (msg.key === "core") hass.userData = msg.value; return Promise.resolve({}); }
+      // Music Assistant (integrations/musiclib.js): a small invented library, covers as coloured SVGs
+      if (msg.type === "config/entity_registry/get") return Promise.resolve(entities[msg.entity_id] || {});
+      if (msg.type === "call_service" && msg.domain === "music_assistant") {
+        const cover = (n, h) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='hsl(${h} 60% 55%)'/><stop offset='1' stop-color='hsl(${h + 60} 50% 22%)'/></linearGradient></defs><rect width='300' height='300' fill='url(#g)'/><circle cx='150' cy='150' r='70' fill='none' stroke='rgba(255,255,255,.35)' stroke-width='14'/><text x='24' y='270' font-family='Helvetica' font-size='30' font-weight='700' fill='white'>${n}</text></svg>`);
+        const al = [["Neon Harbour", "The Quiet Engines", 2026], ["Paper Satellites", "Mira Holt", 2025], ["Slow Weather", "Lake Atlas", 2026], ["Glasshouse Nights", "Velvet Static", 2024], ["Northern Lines", "Ada Ferrow", 2025], ["Copper Sun", "The Quiet Engines", 2023], ["Small Hours", "June Okafor", 2026], ["Afterglow FM", "Pilot Season", 2022]]
+          .map(([n, a, y], i) => ({ media_type: "album", uri: `library://album/${i + 1}`, name: n, image: i === 3 ? "/images/gone-cover.jpg" : cover(n.split(" ")[0], i * 45), favorite: i % 3 === 0, year: y, artists: [{ name: a }] }));
+        const pl = ["Sunday Morning", "Focus", "Dinner"].map((n, i) => ({ media_type: "playlist", uri: `library://playlist/${i + 1}`, name: n, image: cover(n.split(" ")[0], 200 + i * 40), favorite: i === 0 }));
+        const ar = [...new Set(al.map(x => x.artists[0].name))].map((n, i) => ({ media_type: "artist", uri: `library://artist/${i + 1}`, name: n, image: i % 2 ? null : cover(n.split(" ")[1] || n, 120 + i * 30) }));
+        const ra = [{ media_type: "radio", uri: "library://radio/1", name: "Radio Lighthouse", image: cover("FM", 10), favorite: true }];
+        const po = [{ media_type: "podcast", uri: "library://podcast/1", name: "Signal & Noise", image: cover("Pod", 300), publisher: "Mock Radio Network" }];
+        const ab = [{ media_type: "audiobook", uri: "library://audiobook/1", name: "The Lighthouse Keeper", image: cover("Book", 330), authors: ["Ada Ferrow"] }];
+        const d = msg.service_data;
+        if (msg.service === "get_library") { const tr = [["Night Drive", "Lake Atlas"], ["Paper Moon", "Mira Holt"], ["Static Bloom", "June Okafor"]].map(([n, a], i) => ({ media_type: "track", uri: i === 2 ? "apple_music://track/7731" : `library://track/${500 + i}`, name: n, image: cover(n.split(" ")[0], 120 + i * 50), favorite: true, artists: [{ name: a }], album: { name: "Mock Album" } }));
+          const LS = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };   // set them in localStorage to survive a reload
+          if ((window.__maFail || LS("mock:maFail"))?.includes(d.media_type)) return Promise.reject({ code: "home_assistant_error", message: "Mock error for " + d.media_type });   // window.__maFail = ["album"]: that request fails
+          const only = window.__maOnly || LS("mock:maOnly"); if (only && !only.includes(d.media_type)) return Promise.resolve({ response: { items: [] } });   // window.__maOnly = ["playlist"]: a library with only playlists
+          const by = { album: al, playlist: pl, artist: ar, radio: ra, track: tr, podcast: po, audiobook: ab }[d.media_type] || [];
+          const U = window.__unfav || new Set(), id = x => x.uri.split("/").pop(); by.forEach(x => { if (U.has(id(x))) x.favorite = false; else if (window.__fav?.has(id(x))) x.favorite = true; });
+          let items = d.favorite ? by.filter(x => x.favorite) : by.slice(); if (d.order_by === "last_played_desc") items = items.slice().reverse(); return Promise.resolve({ response: { items } }); }
+        if (msg.service === "search") { const q = String(d.name || "").toLowerCase(), m = x => x.name.toLowerCase().includes(q) || (x.artists || []).some(a => a.name.toLowerCase().includes(q));
+          return Promise.resolve({ response: { artists: ar.filter(m), albums: al.filter(m), playlists: pl.filter(m), tracks: [], radio: ra.filter(m) } }); }
+      }
+      // Music Assistant Queue Items (mass_queue): playlist tracks with lengths; "Dinner" (playlist 3) is an own, editable one
+      // the Music Assistant add-on's ingress (covers through its image proxy); only with ?ingress in the address
+      if (msg.type === "supervisor/api" && /[?&]ingress\b/.test(location.search)) { const e = msg.endpoint;
+        if (e === "/addons") return Promise.resolve({ addons: [{ slug: "mock_music_assistant", state: "started" }] });
+        if (e.endsWith("/info")) return Promise.resolve({ ingress_url: "/mock-ingress/" });
+        return Promise.resolve({ session: "mock" }); }
+      if (msg.type === "config_entries/get" && msg.domain === "mass_queue") return Promise.resolve([{ entry_id: "mock_mq", domain: "mass_queue", state: "loaded" }]);
+      if (msg.type === "call_service" && msg.domain === "mass_queue") {
+        // ?mq1 in the address: answers as mass_queue 1.0.0 gives them ("result", nothing for an empty answer, its own old queue order)
+        if (/[?&]mq1\b/.test(location.search) && !msg.mq1) { const no = message => Promise.reject({ code: "home_assistant_error", message });
+          if (msg.service === "remove_playlist_tracks") return no("Expected `str` for positions_to_remove, received <class 'list'>");
+          return this.callWS({ ...msg, mq1: true }).then(r => { if (msg.service !== "send_command") return r; const v = r?.response?.response;
+            return !v || (Array.isArray(v) && !v.length) ? no("Failed to process the returned action response data, expected a dictionary, but got <class 'NoneType'>") : { response: { result: v } }; }); }
+        const d = msg.service_data, M = window.__mq = window.__mq || { 1: ["Opening", "Harbour Lights", "Static Bloom", "Long Drive"], 2: ["Deep Work", "Quiet Room", "Late Shift", "Glass Rain", "Night Bus", "Afterword", "Small Hours"], 3: ["Candlelight", "Second Course", "Slow Weather"] };
+        if (msg.service === "get_playlist_tracks") { const n = +String(d.uri).split("/").pop();
+          return Promise.resolve({ response: { tracks: (M[n] || []).map((x, k) => ({ media_title: x, media_artist: ["Mira Holt", "Lake Atlas", "June Okafor"][k % 3], media_album_name: "Mock Album", media_content_id: `library://track/${n * 100 + k}`, duration: 150 + (k * 37) % 140, position: k + 1, media_image: null, favorite: false })) } }); }
+        const q = [["360", "Charli xcx", "Brat"], ["Club classics", "Charli xcx", "Brat"], ["B2b", "Charli xcx", "Brat"], ["Apple", "Charli xcx", "Brat"], ["Guess", "Charli xcx", "Brat"], ["Espresso", "Sabrina Carpenter", "Short n' Sweet"], ["Good Luck, Babe!", "Chappell Roan", "Single"], ["Birds of a Feather", "Billie Eilish", "Hit Me Hard and Soft"]];   // window.__maq: the order of the queue in Music Assistant, changed by the move actions
+        const order = window.__maq = window.__maq || q.map((_, k) => k);
+        if (msg.service === "get_queue_items") {
+          return Promise.resolve({ response: { [d.entity]: (msg.mq1 ? q.map((_, k) => k) : order).map(k => [q[k], k]).map(([[t, a, al], k]) => ({ queue_item_id: "q" + k, media_title: t, media_artist: a, media_album_name: al, media_content_id: `library://track/${900 + k}`, media_image: "", favorite: k === 2 })) } }); }
+        if (msg.service === "play_queue_item") return Promise.resolve({ response: {} });
+        if (msg.service === "remove_playlist_tracks") { const l = M[+d.playlist_id]; d.positions_to_remove.slice().sort((a, b) => b - a).forEach(i => l?.splice(i - 1, 1)); return Promise.resolve({ response: {} }); }
+        if (msg.service === "send_command") { const c = d.command, x = d.data || {};
+          if (c === "music/podcasts/podcast_episodes") return Promise.resolve({ response: { response: ["Static", "Harbours", "Pilot"].map((n, k) => ({ uri: `mock_pod://podcast_episode/feed ep${3 - k}`, name: `Episode ${3 - k}: ${n}`, duration: 1500 + k * 120, media_type: "podcast_episode", fully_played: k === 2 ? true : k === 1 ? false : null, resume_position_ms: k === 1 ? 600000 : null, metadata: { release_date: new Date(Date.now() - k * 7 * 864e5).toISOString(), images: [] } })) } });
+          if (c === "music/library/add_item") { const m = String(x.item).match(/^\w+:\/\/(\w+)\/(\w+)$/); return Promise.resolve({ response: { response: m ? { uri: `library://${m[1]}/${/^\d+$/.test(m[2]) ? m[2] : 4242}` } : null } }); }
+          if (c === "music/favorites/add_item" || c === "music/favorites/remove_item") { (window.__favLog = window.__favLog || []).push(c + " " + JSON.stringify(x));
+            const U = window.__unfav = window.__unfav || new Set(), F = window.__fav = window.__fav || new Set(), k = String(x.library_item_id || String(x.item).split("/").pop());
+            if (c.endsWith("add_item")) { U.delete(k); F.add(k); } else { U.add(k); F.delete(k); } }
+          if (c === "music/favorites/add_item" || c === "music/favorites/remove_item") return Promise.resolve({ response: { response: null } });
+          if (c === "music/albums/album_tracks") { const n = +x.item_id || 1, songs = ["Opening", "Harbour Lights", "Static Bloom", "Long Drive", "Glass Rain", "Night Bus", "Afterword", "B2b", "Low Sun"];
+            return Promise.resolve({ response: { response: songs.slice(0, 6 + n % 4).map((nm, k) => ({ uri: `library://track/${n * 10 + k}`, name: nm, track_number: k + 1, duration: 150 + (k * 47 + n * 13) % 160, artists: [{ name: k === 4 ? "Guest Artist" : "" }].filter(a => a.name), favorite: k === 1 })) } }); }
+          if (c === "player_queues/get") return Promise.resolve({ response: { response: { queue_id: x.queue_id, current_index: 12 } } });
+          if (c === "player_queues/items") return Promise.resolve({ response: { response: Array.from({ length: x.limit }, (_, k) => { const n = x.offset - 10 + k, at = order[n] ?? n, [t, a, al] = q[at] || [];
+            return { queue_item_id: "q" + at, image: { proxy_id: "px" + at }, media_item: t ? { name: t, uri: `library://track/${900 + at}`, media_type: "track", artists: [{ name: a }], album: { name: al }, favorite: at === 2 } : null }; }) } });
+          if (c === "music/playlists/remove_playlist_tracks") { const l = M[+x.db_playlist_id]; x.positions_to_remove.slice().sort((a, b) => b - a).forEach(i => l?.splice(i - 1, 1)); return Promise.resolve({ response: { response: null } }); }
+          if (c === "music/playlists/library_items") return Promise.resolve({ response: { response: [{ item_id: "1", uri: "library://playlist/1", name: "Sunday Morning", is_editable: false }, { item_id: "2", uri: "library://playlist/2", name: "Focus", is_editable: false }, { item_id: "3", uri: "library://playlist/3", name: "Dinner", is_editable: true }, ...Object.keys(M).filter(k => k > 3).map(k => ({ item_id: k, uri: `library://playlist/${k}`, name: M[k].name, is_editable: true }))] } });
+          if (c === "music/playlists/create_playlist") { const id = String(Object.keys(M).length + 1); M[id] = []; M[id].name = x.name; return Promise.resolve({ response: { response: { item_id: id, uri: `library://playlist/${id}`, name: x.name } } }); }
+          if (c === "music/playlists/add_playlist_tracks") { const l = M[x.db_playlist_id]; (x.uris || []).forEach(u => l?.push(u.includes("/album/") ? "Whole album " + u.split("/").pop() : "Track " + u.split("/").pop())); return Promise.resolve({ response: { response: null } }); }
+        }
+      }
+      if (msg.type === "media_player/browse_media" && String(msg.media_content_id || "").startsWith("library://")) {
+        const id = msg.media_content_id, n = +id.split("/").pop();
+        if (id.includes("/artist/")) return Promise.resolve({ title: "Artist", children: [1, 2].map(k => ({ title: `Album ${k}`, media_class: "album", media_content_id: `library://album/${k}`, can_expand: true, can_play: true, thumbnail: null })) });
+        const songs = ["Opening", "Harbour Lights", "Static Bloom", "Long Drive", "Glass Rain", "Night Bus", "Afterword"];
+        return Promise.resolve({ title: "Album", children: songs.map((x, k) => ({ title: `Mock Artist - ${x}`, media_class: "track", media_content_type: "music", media_content_id: `library://track/${n * 10 + k}`, can_play: true, can_expand: false, thumbnail: null })) });
+      }
+      // media sources with pictures: "My media" with folders and loose photos (the photo page); pictures are drawn SVGs
+      if (msg.type === "media_source/browse_media" || msg.type === "media_source/resolve_media") {
+        const id = String(msg.media_content_id || ""), MS = "media-source://media_source/local", pic = (t, k) => ({ title: t.split("/").pop(), media_class: "image", media_content_type: "image/jpeg", media_content_id: `${MS}/${t}`, can_play: true, can_expand: false, thumbnail: null });
+        const dir = (t, path) => ({ title: t, media_class: "directory", media_content_type: "", media_content_id: `${MS}/${path}`, can_play: false, can_expand: true, thumbnail: null });
+        const tree = { ".": [dir("Holiday 2024", "Holiday 2024"), dir("Family", "Family"), ...["_A644286.jpg", "_A644572.jpg", "_A645686.jpg", "sunset_beach.jpg", "garden.png", "snow.webp", "lake.jpg", "city.jpg", "forest.jpg"].map(pic)],
+          "Holiday 2024": Array.from({ length: 14 }, (_, k) => pic(`Holiday 2024/IMG_${2401 + k}.jpg`)), Family: [dir("Christmas", "Family/Christmas"), ...Array.from({ length: 6 }, (_, k) => pic(`Family/family_${k + 1}.jpg`))],
+          "Family/Christmas": Array.from({ length: 5 }, (_, k) => pic(`Family/Christmas/xmas_${k + 1}.jpg`)) };
+        if (msg.type === "media_source/resolve_media" && /^(lake|city|forest)\.jpg$/.test(id.slice(MS.length + 1))) return Promise.resolve({ url: "/dev/photos/" + id.slice(MS.length + 1), mime_type: "image/jpeg" });   // real JPEGs with EXIF / XMP / IPTC (dev/photos)
+        if (msg.type === "media_source/resolve_media") { const name = id.slice(MS.length + 1); let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
+          const wide = h % 3 !== 0, w = wide ? 1600 : 1000, hh = wide ? 1000 : 1500;
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${hh}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h},55%,55%)"/><stop offset="1" stop-color="hsl(${(h + 70) % 360},60%,22%)"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="${w * .7}" cy="${hh * .3}" r="${hh * .12}" fill="rgba(255,255,255,.55)"/><path d="M0 ${hh * .8} L${w * .3} ${hh * .55} L${w * .55} ${hh * .75} L${w * .8} ${hh * .5} L${w} ${hh * .7} V${hh} H0Z" fill="rgba(0,0,0,.35)"/><text x="40" y="${hh - 40}" font-family="sans-serif" font-size="48" fill="#fff">${name.replace(/&/g, "&amp;")}</text></svg>`;
+          return Promise.resolve({ url: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg), mime_type: "image/svg+xml" }); }
+        if (id === "media-source://") return Promise.resolve({ title: "Media", media_content_id: id, can_expand: true, children: [{ title: "My media", media_class: "app", media_content_id: "media-source://media_source", can_expand: true }, { title: "Camera", media_class: "app", media_content_id: "media-source://camera", can_expand: true }] });
+        if (id === "media-source://camera") return Promise.resolve({ title: "Camera", media_content_id: id, children: [] });
+        const path = id === "media-source://media_source" ? "." : id.slice(MS.length + 1) || ".";
+        const made = Object.keys(MOCK_UP).filter(k => k !== "." && (k.includes("/") ? k.slice(0, k.lastIndexOf("/")) : ".") === path && !(tree[path] || []).some(x => x.media_content_id === `${MS}/${k}`)).map(k => dir(k.split("/").pop(), k));
+        return Promise.resolve({ title: path === "." ? "media" : path.split("/").pop(), media_content_id: id, can_expand: true, children: [...(tree[path] || []), ...made, ...(MOCK_UP[path] || []).map(x => pic(x))] });
+      }
+      // settings per person: localStorage "mock:user" = "u2" logs in as someone else (u1 keeps the old keys); "mock:nosys" = HA before 2025.12
+      if (msg.type === "frontend/get_user_data") return Promise.resolve({ value: JSON.parse(localStorage.getItem(uk(msg.key)) || "null") });
+      if (msg.type === "frontend/set_user_data") { stored(uk(msg.key), msg.value); if (msg.key === "core") hass.userData = msg.value; return Promise.resolve({}); }
+      if (msg.type.endsWith("_system_data") && localStorage.getItem("mock:nosys")) return Promise.reject({ code: "unknown_command", message: "Unknown command." });
+      if (msg.type === "frontend/get_system_data") return Promise.resolve({ value: JSON.parse(localStorage.getItem("mock:sys:" + msg.key) || "null") });
+      if (msg.type === "frontend/set_system_data") { if (!hass.user.is_admin) return Promise.reject({ code: "unauthorized", message: "Unauthorized" }); stored("mock:sys:" + msg.key, msg.value); return Promise.resolve({}); }
+      if (msg.type === "config/auth/list") return hass.user.is_admin ? Promise.resolve(MOCK_USERS.map(u => ({ ...u, is_active: true, system_generated: false }))).then(l => [...l, { id: "sys", name: "Supervisor", system_generated: true, is_active: true }]) : Promise.reject({ code: "unauthorized" });
       return Promise.resolve({ response: {} });
     },
   };
+  movePlanes(states, () => onChange(hass));
   return hass;
 }

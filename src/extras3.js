@@ -1,6 +1,6 @@
 // Numeric history + sparklines (network card), battery ETA, modes (guest/vacation) and the camera motion timeline.
 import { html, nothing, svg } from "lit";
-import { t } from "./i18n.js";
+import { t, locale } from "./i18n.js";
 import { domain, num, isOn } from "./util.js";
 import { pressDir, ico } from "./cards.js";
 
@@ -14,12 +14,27 @@ export async function fetchNumeric(hass, ids, hours = 1) {
     return out;
   } catch (e) { console.warn("[hacasa-nova] history failed", e); return {}; }
 }
+/** at most ~2n points for a sparkline: the lowest and highest value of each of n time buckets, in time order, so peaks
+ *  stay visible. A 1 s power sensor otherwise gives ~10 800 points for 3 hours, each one an SVG coordinate on every render */
+export function thin(rows, n = 160) {
+  if (!rows || rows.length <= n * 2) return rows;
+  const t0 = rows[0].t, step = (rows[rows.length - 1].t - t0) / n || 1, out = [];
+  let b = -1, lo = null, hi = null;
+  const flush = () => { if (lo) { if (lo === hi) out.push(lo); else out.push(...(lo.t <= hi.t ? [lo, hi] : [hi, lo])); } };
+  for (const r of rows) {
+    const i = Math.min(n - 1, Math.floor((r.t - t0) / step));
+    if (i !== b) { flush(); b = i; lo = hi = r; continue; }
+    if (r.v < lo.v) lo = r; if (r.v > hi.v) hi = r;
+  }
+  flush();
+  return out;
+}
 /** tiny area sparkline; rows = [{t, v}] */
 export const spark = (rows, w = 160, h = 30) => {
-  if (!rows || rows.length < 2) return svg`<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><line x1="0" y1="${h - 1}" x2="${w}" y2="${h - 1}" stroke="rgba(255,255,255,.3)" stroke-width="1"/></svg>`;
+  if (!rows || rows.length < 2) return svg`<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><line x1="0" y1="${h - 1}" x2="${w}" y2="${h - 1}" style="stroke:var(--hc-fill-7)" stroke-width="1"/></svg>`;
   const t0 = rows[0].t, t1 = rows[rows.length - 1].t || t0 + 1, max = Math.max(...rows.map(r => r.v), 0.0001);
   const pts = rows.map(r => `${((r.t - t0) / (t1 - t0 || 1) * w).toFixed(1)},${(h - 2 - r.v / max * (h - 4)).toFixed(1)}`);
-  return svg`<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polygon points="0,${h} ${pts.join(" ")} ${w},${h}" fill="rgba(255,255,255,.15)"/><polyline class="draw" pathLength="1" points=${pts.join(" ")} fill="none" stroke="#fff" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+  return svg`<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polygon points="0,${h} ${pts.join(" ")} ${w},${h}" style="fill:var(--hc-fill-5)"/><polyline class="draw" pathLength="1" points=${pts.join(" ")} fill="none" style="stroke:var(--hc-ink)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 };
 
 /* ---------- network card: download + upload with sparklines (system page) ---------- */
@@ -28,7 +43,7 @@ export function netCard(p, inS, outS) {
   const ids = [inS, outS].filter(Boolean).map(s => s.entity_id);
   if (ids.length && (p._netKey !== ids.join() || !p._netAt || Date.now() - p._netAt > 60000)) p.loadNetHist(ids);
   const hist = p.netHist || {};
-  const val = s => s ? `${s.state} ${s.attributes.unit_of_measurement || ""}` : "–";
+  const val = s => s ? `${isNaN(parseFloat(s.state)) ? s.state : (+s.state).toLocaleString(locale(), { maximumFractionDigits: 1 })} ${s.attributes.unit_of_measurement || ""}` : "–";
   return html`<div class="card net" ${pressDir(p, { tap: () => p.moreInfo((inS || outS).entity_id) })}>
     <div class="lines">${sparkLines([inS && hist[inS.entity_id], outS && hist[outS.entity_id]])}</div>
     <div class="n">${t("Netwerk")}</div>
@@ -42,7 +57,7 @@ const sparkLines = (series, w = 320, h = 200) => svg`<svg viewBox="0 0 ${w} ${h}
   if (!rows || rows.length < 2) return nothing;
   const t0 = rows[0].t, t1 = rows[rows.length - 1].t || t0 + 1, max = Math.max(...rows.map(r => r.v), 0.0001);
   const pts = rows.map(r => `${((r.t - t0) / (t1 - t0 || 1) * w).toFixed(1)},${(h - 8 - r.v / max * (h * .55)).toFixed(1)}`).join(" ");
-  return svg`<polyline points=${pts} fill="none" stroke="#fff" stroke-width="1.5" stroke-opacity=${i ? .35 : .7} stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=${i ? "4 4" : "none"}/>`;
+  return svg`<polyline points=${pts} fill="none" style="stroke:var(--hc-ink)" stroke-width="1.5" stroke-opacity=${i ? .35 : .7} stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=${i ? "4 4" : "none"}/>`;
 })}</svg>`;
 
 /* ---------- battery ETA from daily statistics ---------- */

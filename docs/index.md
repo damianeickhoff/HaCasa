@@ -9,7 +9,7 @@ hide:
 
 <ul class="hc-facts">
   <li><b>One JavaScript file</b><span>No button-card, card-mod or layout-card.</span></li>
-  <li><b>No YAML, no templates</b><span>Every setting lives in the panel.</span></li>
+  <li><b>No YAML, no templates</b><span>Every setting lives in the panel, next to your page.</span></li>
   <li><b>Rooms build themselves</b><span>Straight from your Home Assistant areas.</span></li>
   <li><b>Free and open source</b><span>MIT licence, built in the open on GitHub.</span></li>
 </ul>
@@ -20,18 +20,18 @@ hide:
 <div class="hc-bento">
   <a class="hc-tile hc-tile--photo" href="photos/">
     <img src="assets/home/room.jpg" alt="" loading="lazy">
-    <span class="hc-tile__text"><b>A photo for every room</b>Upload your own, and the room's page is built around it.</span>
+    <span class="hc-tile__text"><b>Living photos</b>Add a lights-on photo and it fades in when a lamp turns on. Or pick a live landscape.</span>
   </a>
   <a class="hc-tile hc-tile--peach" href="extras/">
     <span class="hc-tile__text"><b>Every card has a popup</b>Dimmers, colours, history and settings.</span>
     <img src="assets/home/popup-light.jpg" alt="" loading="lazy">
   </a>
   <a class="hc-tile" href="pages/">
-    <span class="hc-tile__text"><b>Pages built in</b>Sensors, energy, automations, cameras, system.</span>
-    <img src="assets/home/sensors.jpg" alt="" loading="lazy">
+    <span class="hc-tile__text"><b>Pages built in</b>Library, music, photos, security, energy, sensors and more.</span>
+    <img src="assets/home/pages.jpg" alt="" loading="lazy">
   </a>
   <a class="hc-tile" href="settings/">
-    <span class="hc-tile__text"><b>Set up in the panel</b>Stored per user, no YAML to keep in sync.</span>
+    <span class="hc-tile__text"><b>Set up in the panel</b>You see every change as you make it. Everyone has their own dashboard.</span>
     <img src="assets/home/settings.jpg" alt="" loading="lazy">
   </a>
   <a class="hc-tile hc-tile--dark" href="best-experience/">
@@ -42,9 +42,9 @@ hide:
 
 <section id="demo" class="hc-demo" markdown>
 
-<h2 class="hc-display">See it in 40 seconds.</h2>
+<h2 class="hc-display">Take the two-minute tour.</h2>
 
-<video controls muted loop playsinline preload="metadata" poster="assets/screenshots/home.png">
+<video controls playsinline preload="metadata" poster="assets/demo/tour-poster.webp">
   <source src="assets/demo/hacasa-nova-demo.mp4" type="video/mp4">
 </video>
 
@@ -59,7 +59,7 @@ hide:
   <ol class="hc-steps__list">
     <li><span>01</span><div><b>Download from the Marketplace</b><p>Settings → Marketplace → search for HaCasa Nova → Download.</p></div></li>
     <li><span>02</span><div><b>Add it as a panel or a card</b><pre><code>type: custom:hacasa-nova-card</code></pre></div></li>
-    <li><span>03</span><div><b>Follow the four-step wizard</b><p>Rooms, photos, people and weather. Done.</p></div></li>
+    <li><span>03</span><div><b>Follow the short setup</b><p>Your look, rooms and background, and you see every choice right away.</p></div></li>
   </ol>
 </section>
 
@@ -95,9 +95,9 @@ The original **HaCasa** was a button-card dashboard that grew to almost 500 star
 
 <div class="hc-links-grid">
   <a href="installation/"><b>Installation</b><span>The Marketplace, then a sidebar panel or a dashboard card</span></a>
-  <a href="first-run/"><b>First run</b><span>The four-step setup</span></a>
+  <a href="first-run/"><b>First run</b><span>The setup, step by step</span></a>
   <a href="best-experience/"><b>Best experience</b><span>Start page, hidden sidebar, wall tablets</span></a>
   <a href="cards/"><b>Cards</b><span>What every card does and how to change it</span></a>
-  <a href="settings/"><b>Settings</b><span>A tour of the settings page</span></a>
+  <a href="settings/"><b>Settings</b><span>Next to your page, per person, with a way back</span></a>
   <a href="troubleshooting/"><b>Troubleshooting</b><span>When something does not look right</span></a>
 </div>

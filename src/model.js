@@ -1,7 +1,17 @@
 // Turns the Home Assistant registries + states into the panel's room/home model.
 // Rooms = areas. An entity belongs to an area directly or through its device.
-import { slug, domain, num, isOn, unavailable, isDown, daysUntil } from "./util.js";
+import { labFill, labRooms, labHome } from "./lab.js";
+import { slug, roomSlug, domain, num, isOn, unavailable, isDown, atHome } from "./util.js";
+import { attentionVisible, batteryNeedsAttention } from "./attention.js";
 import { t, locale } from "./i18n.js";
+import { isWashDataState, washDataParts } from "./integrations/washdata.js";
+import { headerReadings } from "./header-sensors.js";
+import { sortRoomsActive, activeCount } from "./active.js";
+import { dyn } from "./dynamic.js";
+import { wasteList } from "./waste.js";
+/** an area picture as HA stores it is its 512 px preview (/api/image/serve/<id>/512x512): stretched over a whole screen it is
+ *  blurred and blocky, so the background takes the uploaded original from the same place (#194, coasting24) */
+const fullPic = u => u ? u.replace(/^(\/api\/image\/serve\/[^/]+\/)\d+x\d+$/, "$1original") : u;
 
 const DOOR = ["door", "garage_door", "opening", "garage"];
 const WINDOW = ["window"];
@@ -23,19 +33,7 @@ export function entitiesByArea(hass) {
   return out;
 }
 
-/* pickup date of a waste sensor as YYYY-MM-DD. Afvalwijzer reports state "Tomorrow, 08-10-2026" with Sort_date 20261008;
-   others give an ISO date in the state or a date attribute */
-function wasteDate(s) {
-  const a = s.attributes || {}, sd = String(a.Sort_date ?? "");
-  if (/^\d{8}$/.test(sd)) return `${sd.slice(0, 4)}-${sd.slice(4, 6)}-${sd.slice(6, 8)}`;
-  for (const v of [a.Sorted_date, a.date, s.state]) {
-    if (!v) continue;
-    const m = String(v).match(/(\d{1,2})-(\d{1,2})-(\d{4})/); if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-    if (!isNaN(new Date(v))) return String(v).slice(0, 10);
-  }
-  return null;
-}
-const isOpState = e => e.reg.translation_key === "operation_state" || /_operation_state$/.test(e.id);
+const isOpState = e => e.reg.translation_key === "operation_state" || /_operation_state$/.test(e.id) || isWashDataState(e);   // WashData's state sensor stands in for one (integrations/washdata.js)
 
 function classify(list, config = {}, hass = {}) {
   const r = { lights: [], switches: [], strips: [], media: [], covers: [], climate: [], fans: [], locks: [], vacuums: [], humidifiers: [], scenes: [], cameras: [], appliances: [], power: [], opstate: [], doors: [], windows: [], motion: [], temp: [], hum: [], battery: [], air: [], other: [], values: [], all: list };
@@ -92,7 +90,8 @@ function classify(list, config = {}, hass = {}) {
     const own = list.filter(e => e.reg.device_id === dev), pick = (tk, re) => own.find(e => e.reg.translation_key === tk || re.test(e.id)) || null;
     const sws = r.switches.filter(s => s.reg.device_id === dev), sw = sws.find(s => s.reg.translation_key === "power" || /_power$/.test(s.id)) || null;
     if (config.cards?.[(sw || op).id]?.noAppliance) continue;
-    const more = { op, progress: pick("program_progress", /_program(me)?_progress$/), finish: pick("program_finish_time", /_program(me)?_finish_time$/), door: pick("door", /^sensor\..*_door$/),
+    const more = isWashDataState(op) ? washDataParts(op, own)
+      : { op, progress: pick("program_progress", /_program(me)?_progress$/), finish: pick("program_finish_time", /_program(me)?_finish_time$/), door: pick("door", /^sensor\..*_door$/),
       program: pick("active_program", /^select\..*_active_program(me)?$/), stop: pick("stop_program", /^button\..*_stop_program(me)?$/), extra: sws.filter(s => s !== sw),
       flags: r.other.filter(e => e.reg.device_id === dev) };              // e.g. "remote start": shown in the popup
     const prev = r.appliances.find(a => a.device === dev);
@@ -122,8 +121,8 @@ const latest = (list) => list.map(e => e.state).filter(Boolean).sort((a, b) => n
    A player added to the room by hand (`pinned`, pages[area].add) always keeps its own card: an Apple TV and the Music Assistant
    player on top of it can share a device name and are two players, not one TV. */
 const devKey = (hass, id) => { const d = hass.devices?.[hass.entities?.[id]?.device_id]; return (d?.name || "").toLowerCase().replace(/[^a-z0-9]/g, ""); };
-function linkMedia(hass, media, config, pinned) {
-  const all = Object.keys(hass.states).filter(id => id.startsWith("media_player.") && !hass.entities?.[id]?.hidden && !pinned.has(id)), out = [];
+function linkMedia(hass, media, config, pinned, players) {
+  const all = players.filter(id => !pinned.has(id)), out = [];
   for (const e of media) {
     const k = devKey(hass, e.id), same = k.length > 3 ? all.filter(id => id !== e.id && devKey(hass, id) === k && !(pinned.has(e.id) && media.some(m => m.id === id))) : [];
     const lead = out.find(x => x.linked.includes(e.id));
@@ -134,46 +133,66 @@ function linkMedia(hass, media, config, pinned) {
   return out;
 }
 
+/** the lights of a room that count: the ones the panel shows. Hidden on the room's page or everywhere (a clock's LED matrix, a
+ *  tablet's screen) is left out of every count, of "all off" and of the lights-on photo; a light that is only hidden because
+ *  it sits in a group card still counts */
+function shownLights(config, areaId, lights) {
+  const hid = new Set(config.pages?.[areaId]?.hidden || []), grouped = new Set((config.groups || []).flatMap(g => g.members || []));
+  return lights.filter(e => !config.cards?.[e.id]?.hidden && (!hid.has(e.id) || grouped.has(e.id)));
+}
+
 /** Rooms in navigation order. */
 export function buildRooms(hass, config) {
   const byArea = entitiesByArea(hass);
   const areas = Object.values(hass.areas || {});
+  const players = Object.keys(hass.states).filter(id => id.startsWith("media_player.") && !hass.entities?.[id]?.hidden);   // once, not per room
+  const taken = new Set();   // addresses in use: 卧室1 and 书房1 both come down to "1", so the second one goes by its area id (issue 264)
   let rooms = areas.map(a => {
     // entities added to this room in edit mode (pages[area].add) join the area's own, marked so the cards know
-    const own = byArea.get(a.area_id) || [];
-    const extra = (config.pages?.[a.area_id]?.add || []).filter(id => hass.states[id] && !own.some(e => e.id === id)).map(id => ({ id, reg: hass.entities?.[id] || {}, state: hass.states[id], added: true }));
+    // an entity of the area itself that was also added by hand is marked too: a sensor picked from "In this room" needs it for its value card (#283)
+    const add = new Set(config.pages?.[a.area_id]?.add || []);
+    const own = (byArea.get(a.area_id) || []).map(e => add.has(e.id) ? { ...e, added: true } : e);
+    const extra = [...add].filter(id => hass.states[id] && !own.some(e => e.id === id)).map(id => ({ id, reg: hass.entities?.[id] || {}, state: hass.states[id], added: true }));
     const ents = classify([...own, ...extra], config, hass);
-    ents.media = linkMedia(hass, ents.media, config, new Set(config.pages?.[a.area_id]?.add || []));
-    const s = slug(a.name), pg = config.pages?.[a.area_id] || {};
+    ents.media = linkMedia(hass, ents.media, config, new Set(config.pages?.[a.area_id]?.add || []), players);
+    const lights = shownLights(config, a.area_id, ents.lights);
+    const s = [roomSlug(a.name, a.area_id), slug(a.area_id)].find(x => x && !taken.has(x)) || a.area_id, pg = config.pages?.[a.area_id] || {}; taken.add(s);
+    const tempId = pg.temperature === "none" ? null : pg.temperature || null;
+    const humId = pg.humidity === "none" ? null : pg.humidity || null;
     return {
       id: a.area_id, name: pg.title || a.name, slug: s, floor: a.floor_id || null,
-      image: pg.image || a.picture || (config.roomImage || "").replace("{slug}", s),
-      // photo file named after the area name, or else after the area id (stays put when the area is renamed)
-      images: pg.image || a.picture || !config.roomImage ? null : [...new Set([s, slug(a.area_id)])].map(x => config.roomImage.replace("{slug}", x)),
+      pic: fullPic(a.picture) || "",   // the picture set on the area in Home Assistant; which background a page shows: pagebg.js
       ents,
-      temp: avg(ents.temp), hum: avg(ents.hum),
+      temp: tempId ? num(hass.states[tempId]?.state) : avg(ents.temp),   // Page settings → Temperature / Humidity
+      tempId, humId,
+      hum: humId ? num(hass.states[humId]?.state) : avg(ents.hum),
+      headerSensors: headerReadings(hass, pg.headerSensors),
       motion: latest(ents.motion),
       motionOn: ents.motion.filter(e => !config.home?.bannerSensors || config.home.bannerSensors.includes(e.id)).some(e => isOn(e.state)),
-      lightsOn: ents.lights.filter(e => isOn(e.state)).length,
+      lights, lightsOn: lights.filter(e => isOn(e.state)).length,
+      active: activeCount(hass, { ...ents, lights }),   // things on, for the dynamic order and the count in the top bar (active.js)
     };
   });
-  const cfg = config.rooms;
+  const cfg = config.rooms, list0 = rooms;
   if (Array.isArray(cfg)) {
     rooms = cfg.map(c => {
       const key = typeof c === "string" ? c : c.area;
       const r = rooms.find(x => x.id === key || x.slug === key || x.name === key);
-      if (r && typeof c === "object") { if (c.image) { r.image = c.image; r.images = null; } if (c.name) r.name = c.name; }
+      if (r && typeof c === "object") { if (c.image) r.pic = c.image; if (c.name) r.name = c.name; }
       return r;
     }).filter(Boolean);
   } else {
     const ex = new Set(config.excludeAreas || []);
-    // a room is listed when it has something to show by default (a reachable light, plug or motion sensor) or something the user put there
+    // a room is listed when it has something to show by default (a reachable light, plug or motion sensor) or something the user put there (or chose to keep its unavailable devices in sight)
     const own = r => { const e = r.ents, ok = x => !isDown(x); return e.lights.some(ok) || e.switches.some(ok) || e.motion.some(ok) || e.strips.some(st => st.switches.some(ok)) || e.appliances.some(a => a.power && !a.op && !isDown(a.power)); };
-    const made = r => r.ents.all.some(e => e.added) || (config.pages?.[r.id]?.add || []).length > 0 || (config.pages?.[r.id]?.keep || []).length > 0 || [...(config.groups || []), ...(config.graphs || []), ...(config.templates || [])].some(g => g.room === r.id || g.room === r.slug);
+    const made = r => r.ents.all.some(e => e.added) || (config.pages?.[r.id]?.add || []).length > 0 || (config.pages?.[r.id]?.keep || []).length > 0 || !!config.pages?.[r.id]?.showDown || [...(config.groups || []), ...(config.graphs || []), ...(config.templates || [])].some(g => g.room === r.id || g.room === r.slug);
     rooms = rooms.filter(r => !ex.has(r.id) && !ex.has(r.slug) && (own(r) || made(r)))
       .sort((a, b) => a.name.localeCompare(b.name, locale()));
     if (config.maxRooms) rooms = rooms.slice(0, config.maxRooms);
   }
+  rooms = labRooms(rooms, list0, hass);
+  // Settings → Top bar: rooms with the most things on first, the same number alphabetically (also over a fixed room list)
+  if (dyn({ config }, "activeRooms")) rooms = sortRoomsActive(rooms, locale());
   return rooms;
 }
 
@@ -186,17 +205,18 @@ const pick = (hass, id, fallbackDomain) => {
 /** Everything the home view needs, aggregated across the rooms. */
 export function buildHome(hass, config, rooms, notifications = []) {
   const h = config.home || {};
+  rooms = labHome(rooms, hass);
   const all = rooms.flatMap(r => r.ents.all.map(e => ({ ...e, room: r })));
-  const lights = all.filter(e => domain(e.id) === "light" && !e.reg.entity_category);
+  const lights = all.filter(e => domain(e.id) === "light" && !e.reg.entity_category && e.room.lights.some(x => x.id === e.id));
   const doors = rooms.flatMap(r => r.ents.doors.map(e => ({ ...e, room: r })));
   const windows = rooms.flatMap(r => r.ents.windows.map(e => ({ ...e, room: r })));
-  const persons = Object.values(hass.states).filter(s => domain(s.entity_id) === "person");
+  const everyone = Object.values(hass.states).filter(s => domain(s.entity_id) === "person");
+  const hidePeople = new Set(config.cards?.people?.hide || []), persons = everyone.filter(s => !hidePeople.has(s.entity_id));   // Household card → settings
 
-  const low = h.lowBattery ?? 20;
   const attention = [];
   for (const e of all) if (isDown(e) && !e.reg.entity_category && domain(e.id) !== "sensor" && domain(e.id) !== "binary_sensor")
     attention.push({ kind: "unavailable", id: e.id, name: e.state?.attributes?.friendly_name || e.reg.name || e.id, room: e.room, since: e.state?.last_changed, text: t("onbereikbaar"), icon: "mdi:lan-disconnect" });
-  for (const r of rooms) for (const e of r.ents.battery) { const v = num(e.state?.state); if (v != null && v <= low)
+  for (const r of rooms) for (const e of r.ents.battery) { const v = num(e.state?.state); if (batteryNeedsAttention(e.state?.state, h, e.id))
     attention.push({ kind: "battery", id: e.id, name: (e.state?.attributes?.friendly_name || e.id).replace(/ batter(y|ij)/i, ""), room: r, value: v, text: t("batterij {n}%", { n: v }), icon: "mdi:battery-20" }); }
   for (const n of notifications) attention.push({ kind: "notification", id: n.notification_id, name: n.title || t("Melding"), text: (n.message || "").replace(/\s+/g, " ").slice(0, 80), icon: "mdi:bell-outline", since: n.created_at });
   for (const s of Object.values(hass.states)) if (domain(s.entity_id) === "update" && s.state === "on" && !(s.attributes.skipped_version && s.attributes.skipped_version === s.attributes.latest_version))
@@ -204,30 +224,28 @@ export function buildHome(hass, config, rooms, notifications = []) {
   for (const s of Object.values(hass.states)) if (domain(s.entity_id) === "automation" && s.state === "unavailable")
     attention.push({ kind: "automation", id: s.entity_id, name: s.attributes.friendly_name || s.entity_id, text: t("automatisering mislukt"), icon: "mdi:robot-dead-outline", since: s.last_changed });
 
-  const waste = (h.waste || []).map(w => { const s = hass.states[w.entity]; if (!s) return null;
-    const date = wasteDate(s), d = date ? daysUntil(date) : (num(s.attributes?.Days_until) ?? null);
-    return { label: w.label || s.attributes.friendly_name, state: s.state, date, days: d, entity: w.entity }; })
-    .filter(Boolean).sort((a, b) => (a.days ?? 99) - (b.days ?? 99));
+  const waste = wasteList(hass, h);   // the chosen sensors, or the ones it finds (waste.js)
 
   const scenes = h.scenes ? h.scenes.map(id => hass.states[id]).filter(Boolean)
     : Object.values(hass.states).filter(s => domain(s.entity_id) === "scene").slice(0, 4);
 
   const temps = rooms.map(r => r.temp).filter(x => x != null), hums = rooms.map(r => r.hum).filter(x => x != null);
-  const en = h.energy || {};
+  const en = labFill(hass, "energy", h.energy);
   const calendars = h.calendars || Object.values(hass.states).filter(s => domain(s.entity_id) === "calendar").map(s => s.entity_id);
   return {
     calendars, appliances: (h.appliances || []).filter(a => a.power), sun: hass.states["sun.sun"] || null,
-    persons, home: persons.filter(p => p.state === "home").length,
+    persons, everyone, home: persons.filter(atHome).length,
     alarm: pick(hass, h.alarm, "alarm_control_panel"),
     climate: pick(hass, h.climate, "climate"),
     weather: pick(hass, h.weather, "weather"),
-    temp: h.temperature ? num(hass.states[h.temperature]?.state) : (temps.length ? temps.reduce((a, b) => a + b, 0) / temps.length : null),
-    hum: h.humidity ? num(hass.states[h.humidity]?.state) : (hums.length ? hums.reduce((a, b) => a + b, 0) / hums.length : null),
+    temp: h.temperature && h.temperature !== "none" ? num(hass.states[h.temperature]?.state) : (temps.length ? temps.reduce((a, b) => a + b, 0) / temps.length : null),
+    hum: h.humidity && h.humidity !== "none" ? num(hass.states[h.humidity]?.state) : (hums.length ? hums.reduce((a, b) => a + b, 0) / hums.length : null),
+    headerSensors: headerReadings(hass, h.headerSensors),
     lights, lightsOn: lights.filter(e => isOn(e.state)),
     doors, doorsOpen: doors.filter(e => isOn(e.state)),
     windows, windowsOpen: windows.filter(e => isOn(e.state)),
     motion: rooms.filter(r => r.motionOn),
-    attention, waste, scenes,
+    attention: attention.filter(item => attentionVisible(item, h)), waste, scenes,
     energy: { power: hass.states[en.power], today: hass.states[en.today], returned: hass.states[en.returned], gas: hass.states[en.gas] },
   };
 }

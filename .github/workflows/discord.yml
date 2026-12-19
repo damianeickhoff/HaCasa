@@ -1,0 +1,44 @@
+name: Discord
+
+# Every published release goes to Discord: a beta to the beta testing channel, a stable release to announcements with the
+# Release ping role. "published" happens once per release, so editing the notes later doesn't post again.
+# Did a post fail? Re-run the job, or start it here by hand with the version. A test goes to a channel of its own.
+#
+# Repository secrets: DISCORD_WEBHOOK_BETA, DISCORD_WEBHOOK_STABLE, DISCORD_WEBHOOK_TEST (the webhook links; the last is optional)
+# and DISCORD_RELEASE_ROLE (the id of the Release ping role, optional: only stable releases ping it)
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Version to post, such as v3.2.0"
+        required: true
+      channel:
+        description: "Where to"
+        type: choice
+        options: [test, "the channel of this release"]
+        default: test
+
+permissions:
+  contents: read
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node .github/scripts/discord-release.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          TEST: ${{ inputs.channel == 'test' && '1' || '' }}
+          WEBHOOK_BETA: ${{ secrets.DISCORD_WEBHOOK_BETA }}
+          WEBHOOK_STABLE: ${{ secrets.DISCORD_WEBHOOK_STABLE }}
+          WEBHOOK_TEST: ${{ secrets.DISCORD_WEBHOOK_TEST }}
+          ROLE: ${{ secrets.DISCORD_RELEASE_ROLE }}

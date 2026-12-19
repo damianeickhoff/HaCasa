@@ -1,11 +1,11 @@
 // Quick actions, doorbell/motion camera pop-up, pending updates and per-room light presets.
 import { t, locale } from "./i18n.js";
 import { html, nothing } from "lit";
-import { SUFFIX, VERSION, domain, isOn, unavailable } from "./util.js";
+import { SUFFIX, VERSION, domain, isOn, unavailable, can, MEDIA, quiet } from "./util.js";
 import { pressDir, anyIco } from "./cards.js";
 
 /* ---------- quick actions (home view) ---------- */
-export const QUICK_TYPES = { scene: t("Scène"), script: t("Script"), entity: t("Schakelen"), lights_off: t("Alle lampen uit"), media_off: t("Media uit") };
+export const QUICK_TYPES = () => ({ scene: t("Scène"), script: t("Script"), entity: t("Schakelen"), lights_off: t("Alle lampen uit"), media_off: t("Media uit") });
 const QUICK_ICON = { scene: "mdi:palette-outline", script: "mdi:script-text-outline", entity: "mdi:toggle-switch-outline", lights_off: "mdi:lightbulb-off-outline", media_off: "mdi:stop-circle-outline" };
 export const QUICK_DOMAINS = ["light", "switch", "input_boolean", "fan", "media_player", "cover", "lock", "automation"];
 
@@ -14,11 +14,19 @@ export function runQuick(p, q) {
     if (q.type === "scene") return p.call("scene", "turn_on", { entity_id: q.entity });
     if (q.type === "script") return p.call("script", "turn_on", { entity_id: q.entity });
     if (q.type === "entity") return p.call("homeassistant", "toggle", { entity_id: q.entity });
-    if (q.type === "lights_off") { const ids = p.home.lightsOn.map(e => e.id); return ids.length ? p.call("light", "turn_off", { entity_id: ids }) : p.showToast("Alle lampen zijn al uit"); }
-    if (q.type === "media_off") { const ids = Object.values(p.hass.states).filter(s => domain(s.entity_id) === "media_player" && !["off", "standby", "unavailable", "unknown"].includes(s.state)).map(s => s.entity_id); return ids.length ? p.call("media_player", "turn_off", { entity_id: ids }) : p.showToast("Er speelt niets"); }
+    if (q.type === "lights_off") { const ids = p.home.lightsOn.map(e => e.id); return ids.length ? p.call("light", "turn_off", { entity_id: ids }) : p.showToast(t("Alle lampen zijn al uit")); }
+    if (q.type === "media_off") { return mediaOff(p); }
   };
   if (q.confirm) p.openPopup({ type: "confirm", title: t("Snelle actie"), big: q.label, sub: t("Weet je het zeker?"), okLabel: t("Ja"), ok: go });
   else go();
+}
+/** switch every player off. Home Assistant refuses a call as a whole when one of its entities can't do it, so a player without
+ *  an off switch (Sonos, a cast speaker) is left out, and stopped when it plays */
+function mediaOff(p) {
+  const on = Object.values(p.hass.states).filter(s => domain(s.entity_id) === "media_player" && !["off", "standby", "unavailable", "unknown"].includes(s.state));
+  const off = on.filter(s => can(s, MEDIA.off)).map(s => s.entity_id), rest = on.filter(s => !can(s, MEDIA.off) && ["playing", "buffering"].includes(s.state));
+  if (!off.length && !rest.length) return p.showToast(t("Er speelt niets"));
+  return Promise.allSettled([...(off.length ? [p.call("media_player", "turn_off", { entity_id: off })] : []), ...rest.map(s => quiet(p, s))]);
 }
 const quickOn = (p, q) => q.type === "entity" ? isOn(p.hass.states[q.entity]) : q.type === "lights_off" ? false : q.type === "media_off" ? false : false;
 export function quickRow(p) {
@@ -33,9 +41,10 @@ export function watchTriggers(p) {
   if (!cfg?.triggers?.length || !cfg.camera) { p._trigPrev = null; return; }
   const prev = p._trigPrev, cur = {}; let fired = null;
   for (const id of cfg.triggers) {
-    const s = p.hass.states[id]; if (!s) continue;
+    const s = p.hass.states[id];
+    if (!s || s.state === "unavailable") { if (prev?.[id] !== undefined) cur[id] = prev[id]; continue; }   // offline: not a ring, and neither is coming back
     cur[id] = domain(id) === "event" ? s.state : isOn(s);           // event entities: the state is the time of the last event
-    if (prev && prev[id] !== undefined && cur[id] !== prev[id] && (domain(id) === "event" || cur[id] === true)) fired = s;
+    if (prev && prev[id] !== undefined && cur[id] !== prev[id] && (domain(id) === "event" ? s.state !== "unknown" : cur[id])) fired = s;
   }
   p._trigPrev = cur;
   if (!fired) return;
@@ -47,7 +56,7 @@ export function watchTriggers(p) {
 }
 /** candidates for the trigger chips: doorbell-like binary sensors and event entities */
 export const triggerCandidates = hass => Object.values(hass.states).filter(s => (domain(s.entity_id) === "binary_sensor" && ["occupancy", "motion", "sound", "vibration", "door", "opening", undefined].includes(s.attributes.device_class)) || domain(s.entity_id) === "event")
-  .sort((a, b) => (a.attributes.friendly_name || a.entity_id).localeCompare(b.attributes.friendly_name || b.entity_id, "nl"));
+  .sort((a, b) => (a.attributes.friendly_name || a.entity_id).localeCompare(b.attributes.friendly_name || b.entity_id, locale()));
 
 /* ---------- pending updates ---------- */
 export function pendingUpdates(hass) {
@@ -55,7 +64,7 @@ export function pendingUpdates(hass) {
     .filter(s => domain(s.entity_id) === "update" && s.state === "on" && !(s.attributes.skipped_version && s.attributes.skipped_version === s.attributes.latest_version))
     .map(s => ({ s, id: s.entity_id, title: s.attributes.title || (s.attributes.friendly_name || s.entity_id).replace(/ update$/i, ""), kind: s.attributes.device_class === "firmware" ? t("Firmware") : t("Software"),
       from: s.attributes.installed_version, to: s.attributes.latest_version, busy: !!s.attributes.in_progress, canInstall: (s.attributes.supported_features & 1) === 1, summary: s.attributes.release_summary }))
-    .sort((a, b) => a.title.localeCompare(b.title, "nl"));
+    .sort((a, b) => a.title.localeCompare(b.title, locale()));
 }
 export function installUpdate(p, u) {
   if (!u.canInstall || !p.hass.user?.is_admin) return p.moreInfo(u.id);   // update.install is refused for non-admins (#144): show HA's dialog instead
@@ -93,73 +102,72 @@ export function presetCard(p, r) {
 }
 
 export const featureStyles = `
-  .offline{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:8px;padding:10px 18px;border-radius:999px;background:rgba(242,122,92,.95);color:#fff;font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;box-shadow:0 10px 30px rgba(0,0,0,.35);animation:fadeIn .3s ease-out both}
+  .offline{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:8px;padding:10px 18px;border-radius:999px;background:color-mix(in srgb, var(--hc-alert) 95%, transparent);color:var(--hc-ink);font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;box-shadow:0 10px 30px rgba(var(--hc-shadow-rgb),calc(.35 * var(--hc-shadow-k)));animation:fadeIn .3s ease-out both}
   .offline ha-icon{--mdc-icon-size:18px}
   /* desktop only: the hero is centred with a transform there; on phones it is static, and :has() would out-rank the phone rule (#169) */
   @media (min-width:901px){
     .title:has(.quick){transform:translateY(-56%)}
     @media (max-height:620px){ .title:has(.quick){transform:translateY(-64%)} .quick{margin-top:10px} }
   }
-  .quick{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0 5px;max-width:640px}
-  .quick button{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 12px;border:0;border-radius:999px;background:rgba(255,255,255,.14);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:#fff;font:inherit;font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;cursor:pointer;-webkit-tap-highlight-color:transparent}
-  .quick button:active{background:rgba(255,255,255,.3)}
-  .quick button.on{background:rgba(255,255,255,.4)}
+  .quick{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0;max-width:640px}
+  .quick button{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 12px;border:0;border-radius:999px;background:var(--hc-fill-5);backdrop-filter:blur(var(--hc-blur));-webkit-backdrop-filter:blur(var(--hc-blur));color:var(--hc-ink);font:inherit;font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .quick button:active{background:var(--hc-fill-7)}
+  .quick button.on{background:var(--hc-fill-8)}
   .quick button ha-icon{--mdc-icon-size:18px}
-  .card.presets .s button.add{background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+  .card.presets .s button.add{background:var(--hc-fill-1);box-shadow:inset 0 0 0 1px var(--hc-fill-7)}
   .popup .fc.hours{display:flex;overflow-x:auto;scrollbar-width:none}
   .popup .fc.hours>div{flex:1 0 60px}
   .popup .fc div img.ico{width:24px;height:24px;margin:6px auto;display:block}
-  .popup .fc div.today{background:rgba(255,255,255,.22)}
+  .popup .fc div.today{background:var(--hc-fill-6)}
   .popup .confirm-text{white-space:pre-line}
-  .popup.wiz .wfoot{margin-top:22px}
-  .popup.wiz .dots{display:flex;gap:6px;justify-content:center;margin-bottom:14px}
-  .popup.wiz .dots i{width:8px;height:8px;border-radius:50%;background:#fff;opacity:.3}
-  .popup.wiz .dots i.on{opacity:1}
-  .popup.wiz .modes.n3{grid-template-columns:1fr 1fr 1fr}
-  .popup.wiz .chips{margin-top:14px}
   .popup li img.avatar{width:34px;height:34px;border-radius:50%;object-fit:cover;margin-left:-2px}
   .popup .form.lines .lrow{display:grid;grid-template-columns:150px 1fr max-content;gap:6px;margin-top:4px}
-  .popup .form.lines .lrow button,.popup .form.lines .addline{border:0;border-radius:var(--r-sm);background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:12px;font-weight:700;padding:9px 12px;cursor:pointer}
+  .popup .form.lines .lrow button,.popup .form.lines .addline{border:0;border-radius:var(--r-sm);background:var(--hc-fill-5);color:var(--hc-ink);font:inherit;font-size:12px;font-weight:700;padding:9px 12px;cursor:pointer}
   .popup .form.lines .addline{margin-top:6px}
   .popup .plist li{grid-template-columns:30px 1fr max-content;padding:10px 12px 10px 16px;font-size:14px}
   .popup .plist li.off{opacity:.45}
+  .popup .plist li.pempty{grid-template-columns:1fr;color:var(--fg-3)}   /* one line of text, not the grip column */
   .popup .plist li .btns{display:flex;gap:4px}
-  .popup .plist li .btns button{width:32px;height:32px;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font:inherit;font-weight:700;cursor:pointer;display:grid;place-items:center}
+  .popup .plist li .btns button{width:32px;height:32px;padding:0;border:0;border-radius:50%;background:var(--hc-fill-5);color:var(--hc-ink);font:inherit;font-weight:700;cursor:pointer;display:grid;place-items:center}
   .popup .plist li .btns button:disabled{opacity:.3;cursor:default}
   .popup .plist li .btns button ha-icon{--mdc-icon-size:18px}
   .popup .plist li .grip{display:grid;place-items:center;width:30px;height:34px;margin:-4px 0;cursor:grab;touch-action:none;color:var(--fg-3);user-select:none}
   .popup .plist li .grip ha-icon{--mdc-icon-size:22px}
-  .popup .plist li.drag{background:rgba(255,255,255,.22);border-color:var(--line-on);box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:1}
-  .popup .plist li.drag .grip{cursor:grabbing;color:#fff}
+  .popup .plist li.drag{background:var(--hc-fill-6);border-color:var(--line-on);box-shadow:0 8px 24px rgba(var(--hc-shadow-rgb),calc(.25 * var(--hc-shadow-k)));opacity:1}
+  .popup .plist li.drag .grip{cursor:grabbing;color:var(--hc-ink)}
   .popup .plist li .pt{display:flex;align-items:center;gap:12px;min-width:0;cursor:pointer}
   .popup .plist li .pt>div{min-width:0}
   .popup .plist li .pt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .popup .plist li .pt ha-icon{--mdc-icon-size:20px;flex:none}
-  .popup .plist li.open{border-color:var(--line-on);background:rgba(255,255,255,.14);border-bottom-left-radius:0;border-bottom-right-radius:0}
-  .popup .plist li.ped{display:block;margin-top:-4px;padding:6px 12px 14px;background:rgba(255,255,255,.09);border-color:var(--line-on);border-top:0;border-top-left-radius:0;border-top-right-radius:0;font-size:13px}
+  .popup .plist li.open{border-color:var(--line-on);background:var(--hc-fill-5);border-bottom-left-radius:0;border-bottom-right-radius:0}
+  .popup .plist li.ped{display:block;margin-top:-4px;padding:6px 12px 14px;background:var(--hc-fill-2);border-color:var(--line-on);border-top:0;border-top-left-radius:0;border-top-right-radius:0;font-size:13px}
   .popup .plist li.ped .f{grid-template-columns:130px 1fr}
   .popup .plist li.ped .sh{margin-bottom:2px}
-  .popup .pillpv{margin-top:8px;padding:12px 14px;border-radius:var(--r-sm);background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.08)}
+  .popup .plist li.ped .pick{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .popup .plist li.ped .pick .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .popup .plist li.ped .pick .chips button,.popup .plist li.ped .f>.chips button{height:30px;padding:0 11px;font-size:12px;text-transform:none;letter-spacing:.2px}
+  .popup .plist li.ped .f>.chips{display:flex;flex-wrap:wrap;gap:6px}
+  .popup .pillpv{margin-top:8px;padding:12px 14px;border-radius:var(--r-sm);background:rgba(var(--hc-shade-rgb),.18);border:1px solid var(--hc-line-soft)}
   .popup .pillpv .pills{margin:0}
   .popup .pillpv .pills button{cursor:default}
   .popup .pillpv .pills .none{font-size:12px;color:var(--fg-3)}
   .popup .plist + .addbtn{margin-top:4px}
   .popup .form .f small{display:block;font-size:11px;font-weight:500;opacity:.65}
-  .popup .form .f button{border:0;border-radius:var(--r-sm);background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:12px;font-weight:700;padding:9px 12px;cursor:pointer;justify-self:start}
+  .popup .form .f button{border:0;border-radius:var(--r-sm);background:var(--hc-fill-5);color:var(--hc-ink);font:inherit;font-size:12px;font-weight:700;padding:9px 12px;cursor:pointer;justify-self:start}
   .popup .chips{display:flex;flex-wrap:wrap;margin-top:10px}
   .settings input[type=file]{padding:7px 10px;font-size:12px}
-  .settings input[type=checkbox]{width:auto;justify-self:start;accent-color:#fff;transform:scale(1.2)}
+  .settings input[type=checkbox]{width:auto;justify-self:start;accent-color:var(--hc-ink);transform:scale(1.2)}
   .settings .row.quick{grid-template-columns:1.2fr 1fr 1fr 1.4fr max-content max-content;align-items:center}
   .settings .row.quick label{display:flex;align-items:center;gap:4px;font-size:11px;opacity:.8;white-space:nowrap}
   @media (max-width:900px){
-    .quick{margin:12px 0 0 2px}
+    .quick{margin:12px 0 0}
     .quick button{height:34px;font-size:11px;padding:0 12px 0 10px}
     .settings .row.quick{grid-template-columns:1fr 1fr}
   }
 `;
 
 /* ---------- a newer HaCasa Nova ---------- */
-const REPO = "damianeickhoff/HaCasa";
+export const REPO = "damianeickhoff/HaCasa";
 const parts = v => String(v || "").replace(/^v/, "").split(/[.-]/).slice(0, 3).map(n => parseInt(n, 10) || 0);
 /** true when version a is newer than b ("v3.0.5" > "3.0.4") */
 export const newer = (a, b) => { const x = parts(a), y = parts(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
@@ -170,11 +178,12 @@ export function selfUpdate(p) {
   if (!hass?.user?.is_admin || p.config.noUpdateCheck) return null;
   const ent = Object.values(hass.states).find(s => s.entity_id.startsWith("update.") && (s.entity_id === "update.hacasa_nova_update" || String(s.attributes.release_url || "").includes(REPO)));
   if (ent) return ent.state === "on" && ent.attributes.skipped_version !== ent.attributes.latest_version
-    ? { to: ent.attributes.latest_version, from: ent.attributes.installed_version, open: () => p.moreInfo(ent.entity_id) } : null;
+    ? { to: ent.attributes.latest_version, from: ent.attributes.installed_version, ent: ent.entity_id, url: ent.attributes.release_url, canInstall: (ent.attributes.supported_features & 1) === 1 && !ent.attributes.in_progress, open: () => p.openPopup({ type: "update" }) } : null;
   if (SUFFIX) return null;
   checkGithub(p);
   const g = p.ghLatest;
-  return g?.tag && newer(g.tag, VERSION) ? { to: g.tag, from: VERSION, open: () => window.open(g.url, "_blank", "noopener") } : null;
+  let skipped = null; try { skipped = JSON.parse(localStorage.getItem("hacasa-nova:update-skip") || "null"); } catch { /* private mode */ }
+  return g?.tag && newer(g.tag, VERSION) && skipped !== g.tag ? { to: g.tag, from: VERSION, url: g.url, open: () => p.openPopup({ type: "update" }) } : null;
 }
 let ghBusy = false;
 function checkGithub(p) {
