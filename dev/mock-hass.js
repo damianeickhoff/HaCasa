@@ -256,6 +256,7 @@ export function makeHass(onChange) {
       if (domain === "todo" && service === "update_item") { const it = todoItems.find(x => x.uid === data.item || x.summary === data.item); if (it) it.status = data.status; bumpTodo(); }
       if (domain === "todo" && service === "remove_completed_items") { for (let i = todoItems.length - 1; i >= 0; i--) if (todoItems[i].status === "completed") todoItems.splice(i, 1); bumpTodo(); }
       if (domain === "persistent_notification" && service === "dismiss") { const i = notifications.findIndex(n => n.notification_id === data.notification_id); if (i >= 0) { const [n] = notifications.splice(i, 1); notifSubs.forEach(cb => cb({ type: "removed", notifications: { [n.notification_id]: n } })); } }
+      if (domain === "mass_queue" && service.startsWith("move_queue_item_") && window.__maq) { const o = window.__maq, i = o.indexOf(+data.queue_item_id.slice(1)), to = service.endsWith("next") ? 3 : i + (service.endsWith("up") ? -1 : 1); if (i >= 0) o.splice(to, 0, o.splice(i, 1)[0]); }
       const ids = [].concat(data.entity_id || []);
       for (const id of ids) {
         const s = states[id]; if (!s) continue;
@@ -344,11 +345,18 @@ export function makeHass(onChange) {
         return Promise.resolve({ session: "mock" }); }
       if (msg.type === "config_entries/get" && msg.domain === "mass_queue") return Promise.resolve([{ entry_id: "mock_mq", domain: "mass_queue", state: "loaded" }]);
       if (msg.type === "call_service" && msg.domain === "mass_queue") {
+        // ?mq1 in the address: answers as mass_queue 1.0.0 gives them ("result", nothing for an empty answer, its own old queue order)
+        if (/[?&]mq1\b/.test(location.search) && !msg.mq1) { const no = message => Promise.reject({ code: "home_assistant_error", message });
+          if (msg.service === "remove_playlist_tracks") return no("Expected `str` for positions_to_remove, received <class 'list'>");
+          return this.callWS({ ...msg, mq1: true }).then(r => { if (msg.service !== "send_command") return r; const v = r?.response?.response;
+            return !v || (Array.isArray(v) && !v.length) ? no("Failed to process the returned action response data, expected a dictionary, but got <class 'NoneType'>") : { response: { result: v } }; }); }
         const d = msg.service_data, M = window.__mq = window.__mq || { 1: ["Opening", "Harbour Lights", "Static Bloom", "Long Drive"], 2: ["Deep Work", "Quiet Room", "Late Shift", "Glass Rain", "Night Bus", "Afterword", "Small Hours"], 3: ["Candlelight", "Second Course", "Slow Weather"] };
         if (msg.service === "get_playlist_tracks") { const n = +String(d.uri).split("/").pop();
           return Promise.resolve({ response: { tracks: (M[n] || []).map((x, k) => ({ media_title: x, media_artist: ["Mira Holt", "Lake Atlas", "June Okafor"][k % 3], media_album_name: "Mock Album", media_content_id: `library://track/${n * 100 + k}`, duration: 150 + (k * 37) % 140, position: k + 1, media_image: null, favorite: false })) } }); }
-        if (msg.service === "get_queue_items") { const q = [["360", "Charli xcx", "Brat"], ["Club classics", "Charli xcx", "Brat"], ["B2b", "Charli xcx", "Brat"], ["Apple", "Charli xcx", "Brat"], ["Guess", "Charli xcx", "Brat"], ["Espresso", "Sabrina Carpenter", "Short n' Sweet"], ["Good Luck, Babe!", "Chappell Roan", "Single"], ["Birds of a Feather", "Billie Eilish", "Hit Me Hard and Soft"]];
-          return Promise.resolve({ response: { [d.entity]: q.map(([t, a, al], k) => ({ queue_item_id: "q" + k, media_title: t, media_artist: a, media_album_name: al, media_content_id: `library://track/${900 + k}`, media_image: "", favorite: k === 2 })) } }); }
+        const q = [["360", "Charli xcx", "Brat"], ["Club classics", "Charli xcx", "Brat"], ["B2b", "Charli xcx", "Brat"], ["Apple", "Charli xcx", "Brat"], ["Guess", "Charli xcx", "Brat"], ["Espresso", "Sabrina Carpenter", "Short n' Sweet"], ["Good Luck, Babe!", "Chappell Roan", "Single"], ["Birds of a Feather", "Billie Eilish", "Hit Me Hard and Soft"]];   // window.__maq: the order of the queue in Music Assistant, changed by the move actions
+        const order = window.__maq = window.__maq || q.map((_, k) => k);
+        if (msg.service === "get_queue_items") {
+          return Promise.resolve({ response: { [d.entity]: (msg.mq1 ? q.map((_, k) => k) : order).map(k => [q[k], k]).map(([[t, a, al], k]) => ({ queue_item_id: "q" + k, media_title: t, media_artist: a, media_album_name: al, media_content_id: `library://track/${900 + k}`, media_image: "", favorite: k === 2 })) } }); }
         if (msg.service === "play_queue_item") return Promise.resolve({ response: {} });
         if (msg.service === "remove_playlist_tracks") { const l = M[+d.playlist_id]; d.positions_to_remove.slice().sort((a, b) => b - a).forEach(i => l?.splice(i - 1, 1)); return Promise.resolve({ response: {} }); }
         if (msg.service === "send_command") { const c = d.command, x = d.data || {};
@@ -361,7 +369,9 @@ export function makeHass(onChange) {
           if (c === "music/albums/album_tracks") { const n = +x.item_id || 1, songs = ["Opening", "Harbour Lights", "Static Bloom", "Long Drive", "Glass Rain", "Night Bus", "Afterword", "B2b", "Low Sun"];
             return Promise.resolve({ response: { response: songs.slice(0, 6 + n % 4).map((nm, k) => ({ uri: `library://track/${n * 10 + k}`, name: nm, track_number: k + 1, duration: 150 + (k * 47 + n * 13) % 160, artists: [{ name: k === 4 ? "Guest Artist" : "" }].filter(a => a.name), favorite: k === 1 })) } }); }
           if (c === "player_queues/get") return Promise.resolve({ response: { response: { queue_id: x.queue_id, current_index: 12 } } });
-          if (c === "player_queues/items") return Promise.resolve({ response: { response: Array.from({ length: x.limit }, (_, k) => ({ queue_item_id: "q" + (x.offset - 10 + k), image: { proxy_id: "px" + (x.offset - 10 + k) } })) } });
+          if (c === "player_queues/items") return Promise.resolve({ response: { response: Array.from({ length: x.limit }, (_, k) => { const n = x.offset - 10 + k, at = order[n] ?? n, [t, a, al] = q[at] || [];
+            return { queue_item_id: "q" + at, image: { proxy_id: "px" + at }, media_item: t ? { name: t, uri: `library://track/${900 + at}`, media_type: "track", artists: [{ name: a }], album: { name: al }, favorite: at === 2 } : null }; }) } });
+          if (c === "music/playlists/remove_playlist_tracks") { const l = M[+x.db_playlist_id]; x.positions_to_remove.slice().sort((a, b) => b - a).forEach(i => l?.splice(i - 1, 1)); return Promise.resolve({ response: { response: null } }); }
           if (c === "music/playlists/library_items") return Promise.resolve({ response: { response: [{ item_id: "1", uri: "library://playlist/1", name: "Sunday Morning", is_editable: false }, { item_id: "2", uri: "library://playlist/2", name: "Focus", is_editable: false }, { item_id: "3", uri: "library://playlist/3", name: "Dinner", is_editable: true }, ...Object.keys(M).filter(k => k > 3).map(k => ({ item_id: k, uri: `library://playlist/${k}`, name: M[k].name, is_editable: true }))] } });
           if (c === "music/playlists/create_playlist") { const id = String(Object.keys(M).length + 1); M[id] = []; M[id].name = x.name; return Promise.resolve({ response: { response: { item_id: id, uri: `library://playlist/${id}`, name: x.name } } }); }
           if (c === "music/playlists/add_playlist_tracks") { const l = M[x.db_playlist_id]; (x.uris || []).forEach(u => l?.push(u.includes("/album/") ? "Whole album " + u.split("/").pop() : "Track " + u.split("/").pop())); return Promise.resolve({ response: { response: null } }); }

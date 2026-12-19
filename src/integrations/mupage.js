@@ -7,7 +7,7 @@ import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { t } from "../i18n.js";
 import {
-  MA, GROUPING, ENTRY, entryId, muPlayers, target, leaderOf, groupOf, nowPlaying, heard, playsOn, pickPlayer, nowImg, seekBar, queueId, queueList, QU,
+  MA, GROUPING, ENTRY, entryId, muPlayers, target, leaderOf, groupOf, nowPlaying, heard, playsOn, pickPlayer, nowImg, seekBar, queueId, queueList, queueMoved, QU,
   isNow, view, search, children, play, st, set, openIt, goBack, cover, favBtn, itemActs, queueActs, modeBtn, mmss, hm, canOpen,
   thumb, KIND, VIEWS, LIB, BAD, hue,
 } from "./musiclib.js";
@@ -113,7 +113,7 @@ function hero(p, np) {
       ${seekBar(p, np)}
       <div class="mvctl">
         ${np.canShuffle ? modeBtn(p, np.shuffle ? "mdi:shuffle-variant" : "mdi:shuffle-disabled", np.shuffle ? t("Shuffle aan") : t("Shuffle uit"), !!np.shuffle,
-          () => p.call("media_player", "shuffle_set", { entity_id: id, shuffle: !np.shuffle }).then(() => { QU.at = 0; p.requestUpdate(); })) : nothing}
+          () => p.call("media_player", "shuffle_set", { entity_id: id, shuffle: !np.shuffle }).then(() => { queueMoved(np); p.requestUpdate(); })) : nothing}
         ${np.canPrev ? ctl(p, np, "media_previous_track", "mdi:skip-previous", t("Vorige")) : nothing}${playBtn(p, np)}${np.canNext ? ctl(p, np, "media_next_track", "mdi:skip-next", t("Volgende")) : nothing}
         ${np.canRepeat ? modeBtn(p, np.repeat === "one" ? "mdi:repeat-once" : np.repeat === "all" ? "mdi:repeat" : "mdi:repeat-off", np.repeat === "one" ? t("Herhaal één") : np.repeat === "all" ? t("Herhaal alles") : t("Herhalen uit"), np.repeat !== "off",
           () => p.call("media_player", "repeat_set", { entity_id: id, repeat: { off: "all", all: "one" }[np.repeat] || "off" })) : nothing}
