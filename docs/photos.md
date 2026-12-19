@@ -95,6 +95,7 @@ In the page settings (**hold the page title**) you choose under **Background** h
 - **Landscape:** a [live landscape](#a-live-landscape) instead of a photo.
 - **Day and night:** a second photo after sunset, or in dark mode.
 - **By time of day:** a different photo for each part of the day. Add a start time and a photo for each one, for example `07:00` a morning shot, `18:00` an evening shot and `22:00` a night shot. The panel shows the photo with the latest start time before now. Before the first one of the day, the last one of the evening stays on.
+- **With the weather:** a different photo for clear, cloudy, rain, snow and fog. Tap **+ weather**, pick the weather and a photo, and if you like the part of the day: morning, by day, evening or night. A photo for this part of the day goes before one for all day. Without one for the morning or evening, the photo for the day or the night shows, and in fog the cloudy one. When nothing fits, the page's own photo at the top stays. It follows the weather entity of the home page and Home Assistant's sun.
 - **Lights and effects:** a second photo of the same view with the lights on fades in while a light is on in that room (on the home view: anywhere at home). On top you can place small effects tied to an entity, such as a glow for a running washing machine, a flickering screen for the TV, sound waves for a speaker or a ring for a motion sensor. Tap **Choose spot** and then the place on the photo.
 
 ## Brightness, blur, crop and overlay

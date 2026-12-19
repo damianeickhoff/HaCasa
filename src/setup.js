@@ -51,7 +51,7 @@ export function setupPatch(u, d) {
 
 /** the kind of background the draft has: a photo per room, one photo, a live landscape, one of HaCasa's own, or (a setup
  *  that runs again) one that switches by itself, which this step leaves alone */
-const kindOf = d => ["daynight", "time"].includes(d.pageBg?.bgMode) ? "keep" : isLand(d.roomImage) ? "land" : isAbstract(d.roomImage) ? "abs" : d.roomImage && !d.roomImage.includes("{slug}") ? "one" : d.bgTab === "one" ? "one" : "rooms";
+const kindOf = d => ["daynight", "time", "weather"].includes(d.pageBg?.bgMode) ? "keep" : isLand(d.roomImage) ? "land" : isAbstract(d.roomImage) ? "abs" : d.roomImage && !d.roomImage.includes("{slug}") ? "one" : d.bgTab === "one" ? "one" : "rooms";
 /** a style as a small drawing: a page with three cards */
 const tile = (p, on, cls, name, sub, pic, pick) => html`<button class=${on ? "wzt on" : "wzt"} aria-pressed=${on ? "true" : "false"} @click=${pick}><i class=${cls} style=${`background-image:url("${pic}")`}><u></u><u></u><u></u></i><b>${name}</b><small>${sub}</small></button>`;
 
@@ -97,7 +97,7 @@ export function setupPopup(p, pop) {
 
   const background = () => {
     const kind = kindOf(d), conf = { ...p.config, pages: { ...(p.userConfig?.pages || {}), ...d.pages }, homeImage: d.homeImage };
-    const bare = () => { const { bgMode, imageNight, nightBy, times, ...rest } = d.pageBg || {}; return Object.keys(rest).length ? rest : undefined; };   // eslint-disable-line no-unused-vars
+    const bare = () => { const { bgMode, imageNight, nightBy, times, skies, ...rest } = d.pageBg || {}; return Object.keys(rest).length ? rest : undefined; };   // eslint-disable-line no-unused-vars
     const set = (image, tab) => upd({ roomImage: image, pageBg: bare(), bgTab: tab });
     const own = key => pageBg(conf, key).image, pick = (cur, fn) => { const back = { ...pop, draft: d }; p.openPopup({ type: "photopick", cur, back, pick: id => show({ ...back, draft: { ...d, ...fn(id) } }) }); };
     const setOwn = (key, image) => ({ ...(key === "home" && !image ? { homeImage: undefined } : {}), pages: { ...d.pages, [key]: { ...(conf.pages[key] || {}), bgMode: undefined, image } } });
