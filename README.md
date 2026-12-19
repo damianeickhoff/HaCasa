@@ -1,8 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/header.webp" alt="HaCasa Nova: a modern, room-first panel for your Home Assistant" width="100%">
-
-<a href="https://damianeickhoff.github.io/HaCasa/#demo"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/demo/hero.webp" alt="An evening living room lighting up as the lamps turn on, then on to the home page" width="100%"></a>
+<img alt="HaCasa Nova: a modern, room-first panel for your Home Assistant" src="https://github.com/user-attachments/assets/25208b8d-90ca-4c75-8258-ac835151cd2c" width="100%"/>
 
 **Your rooms, your photos, your look.** HaCasa Nova turns your Home Assistant areas into rooms, each with its own photo and the cards that belong there. Everything is set up in the panel itself: no YAML, no templates, nothing else to install.
 
@@ -17,6 +15,7 @@
 </div>
 
 ## Your rooms, your photos
+<a href="https://damianeickhoff.github.io/HaCasa/#demo"><img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/demo/hero.webp" alt="An evening living room lighting up as the lamps turn on, then on to the home page" width="100%"></a>
 
 <img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/screenshots/room.png" alt="The living room page: a photo of the room with its lights, blind and humidity as cards" width="100%">
 
