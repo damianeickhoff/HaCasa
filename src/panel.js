@@ -688,7 +688,10 @@ class HacasaNova extends LitElement {
       // waited for that background forever
       c.set(url, false); const im = new Image(), keep = this._bgImgs || (this._bgImgs = new Set());
       const done = () => { if (!keep.delete(im)) return; c.set(url, true); this.requestUpdate(); };
-      keep.add(im); im.onload = im.onerror = () => (im.decode ? im.decode() : Promise.resolve()).then(done, done);
+      keep.add(im); im.onload = () => (im.decode ? im.decode() : Promise.resolve()).then(done, done);
+      // a photo that isn't there never counts as ready: it took the old one's place for a moment, and the next name that does
+      // exist then faded in over the bare page
+      im.onerror = () => { keep.delete(im); c.delete(url); this._bgCache?.set(url, false); this.requestUpdate(); };
       im.src = url;
     }
     return false;
