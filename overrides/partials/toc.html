@@ -1,0 +1,27 @@
+{#-
+  HaCasa Nova: "On this page", with the way to the Discord under it.
+  Based on material/templates/partials/toc.html (mkdocs-material 9.x).
+-#}
+{% set title = lang.t("toc") %}
+{% if config.mdx_configs.toc and config.mdx_configs.toc.title %}
+  {% set title = config.mdx_configs.toc.title %}
+{% endif %}
+<nav class="md-nav md-nav--secondary" aria-label="{{ title | e }}">
+  {% set toc = page.toc %}
+  {% set first = toc | first %}
+  {% if first and first.level == 1 %}
+    {% set toc = first.children %}
+  {% endif %}
+  {% if toc %}
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      {% for toc_item in toc %}
+        {% include "partials/toc-item.html" %}
+      {% endfor %}
+    </ul>
+  {% endif %}
+</nav>
+<div class="hc-stuck"><b>Stuck?</b><span>Ask in the Discord, there is usually someone around.</span><a href="https://discord.gg/2Xgtqm8Xmw">Join the Discord</a></div>

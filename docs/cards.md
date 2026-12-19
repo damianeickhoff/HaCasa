@@ -9,12 +9,16 @@ Every entity in a room becomes a card. A card shows its icon top left, its state
 
 **Tap and hold.** By default lights and switches **toggle on tap** and open details on **hold**. Everything else opens details on tap. Media, covers and thermostats also have buttons right on the card. You can change all of this per card or per card type: see [Card settings](card-settings.md).
 
+The cards below work: tap them and drag their bars, then open **Details** for what a card shows and the options that change it. Everything is written out in full further down this page.
+
+<div class="hc-gal" data-hc-gallery data-liv-day="../assets/home/living-day.jpg" data-liv-eve="../assets/home/living-eve.jpg" data-house-day="../assets/home/house-day.jpg" data-house-eve="../assets/home/house-eve.jpg" data-art="../assets/home/abstract.jpg">
 <div class="hc-kinds" aria-label="Jump to a card type">
   <a href="#lights"><span class="hc-kinds__well"><img src="../assets/cards/light.webp" alt=""></span><b>Lights</b></a>
   <a href="#switches-and-smart-plugs"><span class="hc-kinds__well"><img src="../assets/cards/plug.webp" alt=""></span><b>Switches and plugs</b></a>
   <a href="#media"><span class="hc-kinds__well"><img src="../assets/cards/media.webp" alt=""></span><b>Media</b></a>
   <a href="#climate"><span class="hc-kinds__well"><img src="../assets/cards/climate.webp" alt=""></span><b>Climate</b></a>
   <a href="#appliances" class="hc-kinds__more"><span>Appliances<br>Covers and fans<br>Locks and vacuums<br>Sensors and cameras</span><b>All card types →</b></a>
+</div>
 </div>
 
 ## Lights
