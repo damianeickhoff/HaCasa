@@ -33,7 +33,7 @@ const LABELS = () => ({
   image: t("Achtergrond"), greeting: t("Begroeting"), lowBattery: t("Batterij bijna leeg"), weather: t("Weer"), situations: t("Situaties"), reflect: t("Reflectie"), cardRows: t("Kaartrijen"), sideMargin: t("Zijmarges"),
   templates: t("Templatekaarten"), idleMinutes: t("Schermbeveiliging"), saver: t("Schermbeveiliging"), after: t("Starten na"), wake: t("Wakker worden"), night: t("Nacht"), overlay: t("Over elke modus"), schedule: t("Schema"), hidden: t("Verborgen kaarten"), order: t("Volgorde"), dim: t("Helderheid"),
   bgPos: t("Uitsnede"), bgMove: t("Bewegende achtergrond"), wash: t("Overlay"), washColor: t("Kleur van de overlay"), washA: t("Dekking van de overlay"), lines: t("Eigen regels"), add: t("Toegevoegde kaarten"), keep: t("Toegevoegde kaarten"), ticker: t("Meldingenregel"),
-  widgets: t("Widget"), wxMobile: t("Widget op telefoon"), list: t("Op deze pagina"), auto: t("Vanzelf de juiste"), where: t("Vanzelf op"), phone: t("Ook op telefoons"),
+  widgets: t("Widget"), mediaViz: t("Muziek visualiseren"), idleMilk: t("Bij muziek: MilkDrop"), wxMobile: t("Widget op telefoon"), list: t("Op deze pagina"), auto: t("Vanzelf de juiste"), where: t("Vanzelf op"), phone: t("Ook op telefoons"),
   hideWarn: t("Weerwaarschuwing"), hideUv: t("UV-index"), hideAqi: t("Luchtkwaliteit buiten"),
   energy: t("Energie"), calendars: t("Agenda's"), waste: t("Afval"), quick: t("Snelle acties"), doorbell: t("Deurbel / camera-popup"),
 });

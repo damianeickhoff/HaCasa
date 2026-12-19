@@ -27,6 +27,7 @@ import { popup2Styles } from "./popups2.js";
 import { skyStyles } from "./sky.js";
 import { napStyles } from "./naps.js";
 import { saverStyles } from "./saver.js";
+import { eqStyles } from "./visualizer.js";
 import { mlibStyles } from "./integrations/medialib.js";
 import { muStyles } from "./integrations/musiclib.js";
 import { phoStyles } from "./integrations/photolib.js";
@@ -429,7 +430,7 @@ const nova = css`
   .card.art,.card.appart{--cb:var(--hc-fill-6);border-color:var(--cb)}
   .card.art{background-size:cover;background-position:center}
   .card.art::before,.card.appart::before{content:"";position:absolute;top:0;bottom:0;right:0;left:34%;background:rgba(var(--hc-pane-rgb),.32);backdrop-filter:blur(var(--hc-blur)) saturate(1.2);-webkit-backdrop-filter:blur(var(--hc-blur)) saturate(1.2);box-shadow:-6px 0 14px -2px rgba(var(--hc-shadow-rgb),calc(.4 * var(--hc-shadow-k)));pointer-events:none}
-  .card.art>*:not(.ctl):not(.ua):not(.appi):not(.c),.card.appart>*:not(.ctl):not(.ua):not(.appi):not(.c){position:relative}
+  .card.art>*:not(.ctl):not(.ua):not(.appi):not(.c):not(.mviz),.card.appart>*:not(.ctl):not(.ua):not(.appi):not(.c):not(.mviz){position:relative}
   .card.art .c,.card.appart .c{z-index:1}
   .card.art .ctl{z-index:1}
   .card.media .prog{grid-area:l;height:3px;border-radius:2px;background:var(--hc-fill-6);margin-top:10px;overflow:hidden;align-self:start}
@@ -1220,6 +1221,7 @@ const nova = css`
   ${unsafeCSS(napStyles)}
   ${unsafeCSS(skyStyles)}
   ${unsafeCSS(saverStyles)}
+  ${unsafeCSS(eqStyles)}
   ${unsafeCSS(motionStyles)}
   ${unsafeCSS(mlibStyles)}
   ${unsafeCSS(muStyles)}

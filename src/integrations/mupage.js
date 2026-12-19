@@ -9,7 +9,7 @@ import { t } from "../i18n.js";
 import {
   MA, GROUPING, ENTRY, entryId, muPlayers, target, leaderOf, groupOf, nowPlaying, heard, playsOn, pickPlayer, nowImg, seekBar, queueId, queueList, queueMoved, QU,
   isNow, view, search, children, play, st, set, openIt, goBack, cover, favBtn, itemActs, queueActs, modeBtn, mmss, hm, canOpen,
-  thumb, KIND, VIEWS, LIB, BAD, hue,
+  thumb, KIND, VIEWS, LIB, BAD, hue, milkBtn,
 } from "./musiclib.js";
 import { tabs, searchField, lvScroll, topFade } from "./stage.js";
 
@@ -116,7 +116,7 @@ function hero(p, np) {
           () => p.call("media_player", "shuffle_set", { entity_id: id, shuffle: !np.shuffle }).then(() => { queueMoved(np); p.requestUpdate(); })) : nothing}
         ${np.canPrev ? ctl(p, np, "media_previous_track", "mdi:skip-previous", t("Vorige")) : nothing}${playBtn(p, np)}${np.canNext ? ctl(p, np, "media_next_track", "mdi:skip-next", t("Volgende")) : nothing}
         ${np.canRepeat ? modeBtn(p, np.repeat === "one" ? "mdi:repeat-once" : np.repeat === "all" ? "mdi:repeat" : "mdi:repeat-off", np.repeat === "one" ? t("Herhaal één") : np.repeat === "all" ? t("Herhaal alles") : t("Herhalen uit"), np.repeat !== "off",
-          () => p.call("media_player", "repeat_set", { entity_id: id, repeat: { off: "all", all: "one" }[np.repeat] || "off" })) : nothing}
+          () => p.call("media_player", "repeat_set", { entity_id: id, repeat: { off: "all", all: "one" }[np.repeat] || "off" })) : nothing}${milkBtn(p, np)}
         ${vol ? html`<label class="mvvol"><ha-icon icon=${vol.v ? "mdi:volume-medium" : "mdi:volume-off"}></ha-icon>${slider(vol.v, x => setVol(p, vol.ids, x), t("Volume"))}<b>${vol.v}%</b></label>` : nothing}
       </div>
       ${others.length ? html`<div class="mvalso"><small>${t("Speelt ook")}</small>${others.slice(0, 4).map(e => html`<button title=${e.s.attributes.media_title} @click=${() => { if (e.speaker) pickPlayer(p, e.speaker); p._muNow = e.id; p.requestUpdate(); }}><ha-icon icon="mdi:volume-high"></ha-icon><b>${e.on}</b><span>${e.s.attributes.media_title}</span></button>`)}</div>` : nothing}

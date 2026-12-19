@@ -35,6 +35,7 @@ import { topPills, topDrop, sideRoom } from "./topbar.js";
 import { wasteOut } from "./waste-card.js";
 import { keepDraft, draftOffer, forgetDraft, diffList } from "./unsaved.js";
 import { renderPage, PAGES, PAGE_ALIAS, PAGE_URL, pageKey, LIB_PAGES, OVERVIEW_PAGES, pageMode } from "./pages.js";
+import { muMilk } from "./integrations/musiclib.js";
 import { slidesLayer } from "./integrations/photolib.js";
 import { nowPlaying } from "./nowplaying.js";
 import { subscribeNotifications, hourlyToday } from "./extras.js";
@@ -1132,10 +1133,10 @@ class HacasaNova extends LitElement {
   }
   /** a library page, laid out like a room: its title block, then its cards in the strip */
   renderLib(lp) {
-    const m = lp.room(this);
-    if (m.body) return m.body;   // a page that draws itself (the Mediatheek: libpage.js)
-    if (m.carousel) return html`${m.title}${m.carousel}`;   // the music page's own row (an album's tracks, the queue)
-    return html`${m.title}
+    const m = lp.room(this), milk = lp.key === "muziek" ? muMilk(this) : nothing;   // MilkDrop behind the music page
+    if (m.body) return html`${milk}${m.body}`;   // a page that draws itself (the Mediatheek: libpage.js)
+    if (m.carousel) return html`${milk}${m.title}${m.carousel}`;   // the music page's own row (an album's tracks, the queue)
+    return html`${milk}${m.title}
       <div class="strip" @pointerdown=${this._stripDown} @click=${this._stripTap} @wheel=${this._stripWheel} @scroll=${this._stripScroll}>${this.stripRows(m.cards)}${festRow(this)}</div>${this.stripFades()}`;
   }
   renderLinks(room, isPage) {
