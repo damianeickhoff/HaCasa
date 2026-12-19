@@ -1,4 +1,5 @@
 // Popup renderers. `pop` is the panel's open popup descriptor {type, ...}; `p` the panel.
+import { cameraEventSources, cameraEventFilterCounts } from "./camera-events.js";
 import { setupPopup } from "./setup.js";
 import { airflowControls } from "./climate-airflow.js";
 import { t, locale, timeOpts } from "./i18n.js";
@@ -48,6 +49,16 @@ import { inSide, placeRow, commitAdd, isLoose, resetCard } from "./addpanel.js";
 import { options, entityIds, numericIds, serviceNames } from "./lists.js";
 import { lightsPopup, weatherPopup, energyPopup, mediaPopup, agendaPopup } from "./popups2.js";
 import { securityPopup, todoPopup, airPopup, evPopup, timersPopup, gardenPopup, panelCardFields, personTravel, evReady, energyReady, gardenReady } from "./cards2.js";
+
+const cameraEventLabel = type => {
+  const labels = {
+  motion: t("Beweging"), person: t("Persoon"), animal: t("Dier"), vehicle: t("Voertuig"),
+  license_plate: t("Kenteken"), face: t("Gezicht"), package: t("Pakket"),
+  sound: t("Geluidsdetectie"), presence: t("Aanwezigheid"), doorbell: t("Deurbel"),
+  fingerprint: t("Vingerafdruk"), nfc: "NFC",
+  };
+  return Object.hasOwn(labels, type) ? labels[type] : type.replace(/_/g, " ");
+};
 
 const WHITE_SWATCH = "#fff";   // literal: the "white" swatch of a light is the colour white
 const hueSwatch = h => `background:hsl(${h} 90% 55%)`;   // literal: a hue swatch is that colour
@@ -594,15 +605,32 @@ export function renderPopup(p, pop) {
       // a camera that streams (HLS/WebRTC) plays in Home Assistant's own player, like its details dialog: some have no usable MJPEG stream (#189)
       const haPlayer = ((s.attributes.supported_features & 2) || pop.imgErr) && !unavailable(s) && haCamPlayer(p);
       const camRoom = p.rooms.find(r => r.ents.cameras.some(c => c.id === s.entity_id)), bell = p.config.home?.doorbell;
-      const evIds = [...new Set([...(camRoom?.ents.motion.map(e => e.id) || []), ...((bell?.camera === s.entity_id && bell.triggers) || []).filter(id => domain(id) === "binary_sensor")])];
-      if (evIds.length && pop.events === undefined && !pop.menu && !pop.form) p.loadCamEvents(pop, evIds);
+      const sources = cameraEventSources(hass, s.entity_id, camRoom, bell);
+      if (sources.length && pop.events === undefined && !pop.menu && !pop.form) p.loadCamEvents(pop, sources);
+      const filters = cameraEventFilterCounts(pop.events || []);
+      const selected = pop.cameraEventTypes;
+      const visible = (pop.events || []).filter(event => !selected || event.types.some(type => selected.includes(type)));
+      const limit = pop.cameraEventLimit || 50;
+      const toggleType = type => {
+        const next = selected?.includes(type) ? selected.filter(value => value !== type) : [...(selected || []), type];
+        p.openPopup({ ...p.popup, cameraEventTypes: next.length ? next : undefined, cameraEventLimit: 50 });
+      };
       const body = pop.menu ? html`<ul class="menu-list">
           ${li("mdi:tune", t("Kaart instellen"), "", { sub: t("naam, live beeld, verbergen"), onclick: () => p.openCardForm(pop) })}
           ${li("mdi:open-in-new", t("Openen in Home Assistant"), "", { sub: s.entity_id, onclick: () => { p.popup = null; p.moreInfo(s.entity_id); } })}</ul>`
         : pop.form ? cardForm(p, pop)
         : html`${haPlayer ? html`<ha-camera-stream class="stream" .hass=${hass} .stateObj=${s} controls muted></ha-camera-stream>` : src ? html`<img class="stream" src=${src} alt="" @error=${() => { if (!pop.imgErr && p.popup === pop) p.popup = { ...pop, imgErr: true }; }}>` : html`<div class="sub">${t("Geen beeld beschikbaar")}</div>`}
           <div class="sub" style="margin-top:10px">${s.state === "recording" ? t("Neemt op") : s.state === "streaming" ? t("Live") : t("Inactief")} · ${relTime(s.last_changed)}${pop.by ? " · " + t("geopend door {by}", { by: pop.by }) : ""}</div>
-          ${evIds.length ? html`<div class="prow" style="margin-top:18px"><span>${t("Beweging laatste 24 uur")}</span><b>${pop.events ? pop.events.length + "×" : "…"}</b></div>${pop.events ? timeline(pop.events, "motion") : nothing}` : nothing}`;
+          ${sources.length ? html`<div class="prow camera-event-heading" style="margin-top:18px"><span>${t("Detecties laatste 24 uur")}</span><div class="camera-event-actions">
+              ${filters.length ? html`<button class="camera-filter-toggle ${selected || pop.cameraFiltersOpen ? "on" : ""}" aria-expanded=${String(!!pop.cameraFiltersOpen)} @click=${() => p.openPopup({ ...p.popup, cameraFiltersOpen: !pop.cameraFiltersOpen })}><ha-icon icon="mdi:filter-variant"></ha-icon>${t("Filter")}${selected ? " (" + selected.length + ")" : ""}</button>` : nothing}
+              <b>${pop.cameraEventsLoaded ? pop.events ? visible.length + "×" : "—" : "…"}</b>
+            </div></div>
+            ${pop.cameraFiltersOpen && filters.length ? html`<div class="chips camera-event-filters" role="group" aria-label=${t("Detecties filteren")}>
+              <button class=${!selected ? "on" : ""} aria-pressed=${String(!selected)} @click=${() => p.openPopup({ ...p.popup, cameraEventTypes: undefined, cameraEventLimit: 50 })}>${t("Alles")}</button>
+              ${filters.map(([type, count]) => html`<button class=${selected?.includes(type) ? "on" : ""} aria-pressed=${String(!!selected?.includes(type))} @click=${() => toggleType(type)}>${cameraEventLabel(type)} <small>${count}</small></button>`)}
+            </div>` : nothing}
+            ${pop.cameraEventsLoaded ? timeline(pop.events ? visible.slice(0, limit).map(event => ({ ...event, label: cameraEventLabel(event.type) + (event.plate ? " · " + (event.type === "license_plate" ? "" : t("Kenteken") + " ") + event.plate : "") + (event.detail ? " · " + event.detail.replace(/_/g, " ") : "") })) : null, "motion", limit) : nothing}
+            ${visible.length > limit ? html`<button class="addbtn" @click=${() => p.openPopup({ ...p.popup, cameraEventLimit: limit + 50 })}>${t("Meer tonen")}</button>` : nothing}` : nothing}`;
       return html`<div class="popup wide"><h2>${label(p, { id: s.entity_id, state: s })} ${hbtns(p, pop)}</h2>${body}</div>`;
     }
     case "tpl": {

@@ -973,6 +973,13 @@ const nova = css`
   .popup .chips button,.popup .form .f .chips button,.settings .chips button,.settings .f .chips button{height:34px;padding:0 13px;border:1px solid var(--line);border-radius:999px;background:var(--hc-fill-2);color:var(--hc-ink);font:inherit;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:1;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
   .popup .chips button.on,.popup .form .f .chips button.on,.settings .chips button.on,.settings .f .chips button.on{background:var(--hc-accent);color:var(--hc-on-accent);border-color:transparent;opacity:1}
   .popup .chips,.settings .chips{gap:4px}
+  .popup .camera-event-actions{display:flex;align-items:center;gap:12px}
+  .popup .camera-filter-toggle{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg-2);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+  .popup .camera-filter-toggle.on{color:var(--hc-ink);background:var(--hc-fill-3)}
+  .popup .camera-filter-toggle ha-icon{--mdc-icon-size:16px}
+  .popup .camera-event-filters{display:flex;flex-wrap:wrap;margin-top:8px;gap:4px}
+  .popup .camera-event-filters button{height:28px;padding:0 10px;font-size:12px;letter-spacing:0;text-transform:none}
+  .popup .camera-event-filters button small{font-size:10px;opacity:.7}
 
   /* ===== tablet portrait & phone ===== */
   @media (max-width:900px){
