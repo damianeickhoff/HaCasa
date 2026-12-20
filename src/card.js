@@ -28,6 +28,23 @@ class HacasaNovaCard extends HTMLElement {
     for (let n = this; n && !masonry; n = n.parentElement || n.getRootNode()?.host) masonry = n.localName === "hui-masonry-view";
     this.toggleAttribute("masonry", masonry);
     this._syncHint();
+    this._watchTop();
+  }
+  disconnectedCallback() { this._ro?.forEach(o => o.disconnect()); this._ro = null; removeEventListener("resize", this._measure); }
+  /** how far down the page this card really starts. The header can be hidden by more than kiosk-mode (a theme, card-mod, a
+   *  kiosk app), which set no variable: the card then stayed 56px short, with a black bar at the bottom. The view around the
+   *  card makes room for the header with its padding, so its size changes when the header comes or goes */
+  _watchTop() {
+    this._ro?.forEach(o => o.disconnect()); removeEventListener("resize", this._measure);
+    let view = this; while (view && view.localName !== "hui-view-container" && view.id !== "view") view = view.parentElement || view.getRootNode()?.host;
+    this._measure = () => {
+      if (!this.isConnected || this._layout === "grid" || !this.getClientRects().length) return;
+      const top = Math.round((this.getBoundingClientRect().top + (document.scrollingElement?.scrollTop || 0)) * 10) / 10;
+      if (top >= 0 && top < innerHeight / 2) this.style.setProperty("--hc-top", top + "px"); else this.style.removeProperty("--hc-top");
+    };
+    if (!view) return;   // not in a dashboard view as we know it: the variables decide
+    // a header that goes leaves more room inside, one that comes back makes the view itself taller (the card still has the old height)
+    this._ro = ["content-box", "border-box"].map(box => { const o = new ResizeObserver(this._measure); o.observe(view, { box }); return o; }); addEventListener("resize", this._measure);
   }
   _ensure() {
     if (this._el) return;
@@ -35,7 +52,7 @@ class HacasaNovaCard extends HTMLElement {
     const style = document.createElement("style");
     // Panel view: the whole screen below HA's header. The view above this card is padded by HA's header height plus the
     // top safe area (hui-root #view); kiosk-mode hides the header and sets --kiosk-header-height: 0px on #view, so prefer
-    // that when it is there. Sections view: the grid cell HA sizes from getGridOptions().
+    // that when it is there; _watchTop() then puts the measured height in --hc-top. Sections view: the grid cell HA sizes from getGridOptions().
     style.textContent = `:host{display:block;position:relative;--hc-top:calc(var(--kiosk-header-height, var(--header-height, 56px)) + var(--safe-area-inset-top, 0px));height:calc(100vh - var(--hc-top));height:calc(100dvh - var(--hc-top));overflow:hidden}
       :host([layout="grid"]){height:100%;min-height:400px;border-radius:var(--ha-card-border-radius, 12px)}
       :host([masonry]){height:min(800px, calc(100dvh - var(--hc-top) - 16px));border-radius:var(--ha-card-border-radius, 12px)}
