@@ -1,6 +1,6 @@
 // Card renderers. Each returns a lit template. `p` is the panel (for hass, popups, services).
 import { ACTION_CARD_PREFIX, ACTION_CARD_ICON, actionCall } from "./action-card.js";
-import { t, locale, timeOpts } from "./i18n.js";
+import { t, locale, timeOpts, money } from "./i18n.js";
 import { html, nothing } from "lit";
 import { directive, Directive, PartType } from "lit/directive.js";
 import { classMap } from "lit/directives/class-map.js";
@@ -506,7 +506,7 @@ export const energyOf = (p, dev) => {
   const id = m.get(dev);
   return id ? p.hass.states[id] || null : null;   // always the current state, even if states was updated in place
 };
-const eur = v => "€ " + (Math.round(v * 100) / 100).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const cost = (hass, v) => money(hass) + " " + (Math.round(v * 100) / 100).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** plug with a power meter: watts as the hero; bottom = sparkline (default) / timer chips / cost / hourly bars */
 function plugCard(p, a, st, title, cfg, acts) {
   const W = st.power != null ? Math.round(st.power) : null, sw = a.switch, on = sw ? isOn(sw.state) : st.st === "running";
@@ -518,7 +518,7 @@ function plugCard(p, a, st, title, cfg, acts) {
   let bottom = nothing;
   const locked = measureOnly(p, a.id, sw?.id);
   if (mode === "timer" && !locked) bottom = html`<div class="lbl chips" @click=${ev => ev.stopPropagation()}>${[15, 30, 60].map(m => html`<button class=${classMap({ on: tmr?.min === m })} @click=${() => p.setPlugTimer(a, m)}>${m}</button>`)}</div>`;
-  else if (mode === "cost") bottom = price ? html`<div class="lbl cost"><span>${h?.today != null ? html`${t("Vandaag")} <b>${eur(h.today * price)}</b>` : ""}${!on && W > 0.5 ? html`${h?.today != null ? dot() : nothing}${t("Sluipverbruik")} <b>${eur(W * 24 * 30 / 1000 * price)}</b> / ${t("maand")}` : nothing}</span></div>` : html`<div class="lbl"><span>${t("Stel een kWh-prijs in bij Energie")}</span></div>`;
+  else if (mode === "cost") bottom = price ? html`<div class="lbl cost"><span>${h?.today != null ? html`${t("Vandaag")} <b>${cost(p.hass, h.today * price)}</b>` : ""}${!on && W > 0.5 ? html`${h?.today != null ? dot() : nothing}${t("Sluipverbruik")} <b>${cost(p.hass, W * 24 * 30 / 1000 * price)}</b> / ${t("maand")}` : nothing}</span></div>` : html`<div class="lbl"><span>${t("Stel een kWh-prijs in bij Energie")}</span></div>`;
   else if (mode === "bars") bottom = h?.rows ? html`<div class="lbl bars">${h.rows.map(r => html`<i class=${classMap({ on: r.v > 0.01 })} style="height:${Math.max(9, r.v / (h.maxH || 1) * 100)}%"></i>`)}</div>` : html`<div class="lbl"><span>…</span></div>`;
   else if (mode === "spark" && h?.peak) bottom = html`<div class="lbl"><span>${t("piek {w} W om {t}", { w: h.peak.v, t: new Date(h.peak.t).toLocaleTimeString(locale(), timeOpts()) })}</span></div>`;
   return html`<div class=${classMap({ card: true, plug: true, appl: acts.length > 0, hasspk: !gone && mode === "spark" && !!h?.spark?.length, on, unavailable: st.st === "unknown", ...infoCls(cfg) })}

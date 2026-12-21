@@ -3,7 +3,7 @@
 // `ui` carries the popup helpers from popups.js: wrap(title, big, sub, body, cls), li(...), modes(...), range(...).
 import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
-import { t, tn, locale, timeOpts, hourLabel } from "./i18n.js";
+import { t, tn, locale, timeOpts, hourLabel, money } from "./i18n.js";
 import { domain, num, isOn, unavailable, relTime, sinceText, icon } from "./util.js";
 import { name, deviceName } from "./model.js";
 import { label, mediaView, canPower, condText, condIcon, condSvg, ico, cardCfg, lightCaps, dot } from "./cards.js";
@@ -125,7 +125,7 @@ export function energyPopup(p, pop, ui) {
   const flow = f && f.solar != null ? html`<div class="flow">
       ${node(f.solar, t("Zon"))}${arrow(f.house != null ? `→ ${fmt(Math.max(0, Math.min(f.solar, f.house)), 0)} W` : "", f.grid != null && f.grid < 0 ? t("{w} W naar het net", { w: fmt(-f.grid, 0) }) : "")}${node(f.house, t("Huis"), "main")}
       ${f.soc != null || f.batt != null ? html`<div class="node bat"><b>${f.soc != null ? `${Math.round(f.soc)}%` : "–"}</b><small>${t("Accu")}${f.batt ? ` · ${f.batt > 0 ? t("laadt") : t("ontlaadt")} ${fmt(Math.abs(f.batt), 0)} W` : ""}</small></div>` : html`<div></div>`}
-      ${arrow(f.grid != null ? (f.grid >= 0 ? `← ${fmt(f.grid, 0)} W` : `→ ${fmt(-f.grid, 0)} W`) : "", price && f.grid > 0 ? `€ ${fmt(f.grid / 1000 * price, 2)} / ${t("uur")}` : "")}${node(f.grid, f.grid != null && f.grid < 0 ? t("Net (levert)") : t("Net"))}
+      ${arrow(f.grid != null ? (f.grid >= 0 ? `← ${fmt(f.grid, 0)} W` : `→ ${fmt(-f.grid, 0)} W`) : "", price && f.grid > 0 ? `${money(p.hass)} ${fmt(f.grid / 1000 * price, 2)} / ${t("uur")}` : "")}${node(f.grid, f.grid != null && f.grid < 0 ? t("Net (levert)") : t("Net"))}
     </div>` : nothing;
   const big = f?.house != null ? `${fmt(f.house, 0)} W` : r(en.power, "W");
   const sub = f && f.solar != null ? [f.own != null ? t("{n}% eigen stroom", { n: Math.round(f.own * 100) }) : null, f.batt ? (f.batt > 0 ? t("accu laadt") : t("accu ontlaadt")) : null, f.grid != null ? (f.grid >= 0 ? t("net {w} W", { w: fmt(f.grid, 0) }) : t("{w} W terug", { w: fmt(-f.grid, 0) })) : null].filter(Boolean).join(" · ") : t("Nu");
@@ -142,7 +142,7 @@ export function energyPopup(p, pop, ui) {
       const idle = rm?.motion && !rm.motionOn && Date.now() - new Date(rm.motion.last_changed) > 45 * 60000;
       return { ...x, rm, sw, nm: m ? (cardCfg(p, m.a.id).name || deviceName(hass, m.a.device)) : (x.s.attributes.friendly_name || x.s.entity_id).replace(/ (power|vermogen)$/i, ""), idle }; });
   return ui.wrap(t("Energie"), big, sub, html`${flow}
-    ${en.today || cfg.solarToday ? html`<div class="prow"><span>${t("Vandaag")}</span><b>${[today != null ? `${fmt(today)} kWh ${t("verbruikt")}` : null, solarToday != null ? `${fmt(solarToday)} kWh ${t("zon")}` : null, price && today != null ? `€ ${fmt(today * price, 2)}` : null].filter(Boolean).join(" · ")}</b></div>${bars}` : nothing}
+    ${en.today || cfg.solarToday ? html`<div class="prow"><span>${t("Vandaag")}</span><b>${[today != null ? `${fmt(today)} kWh ${t("verbruikt")}` : null, solarToday != null ? `${fmt(solarToday)} kWh ${t("zon")}` : null, price && today != null ? `${money(p.hass)} ${fmt(today * price, 2)}` : null].filter(Boolean).join(" · ")}</b></div>${bars}` : nothing}
     ${watts.length ? html`<div class="prow"><span>${t("Grootverbruikers nu")}</span><b>${t("tik = details, de knop schakelt")}</b></div>
       <ul style="margin-top:8px">${watts.map(x => html`<li class=${classMap({ on: x.sw ? isOn(x.sw.state) : false, tap: true })} @click=${() => p.moreInfo(x.s.entity_id)}>${ico(x.s.attributes.icon || "mdi:power-plug-outline", x.s.attributes.icon ? null : "plug")}<div>${x.nm}<small>${[x.rm?.name, x.idle ? html`<b class="hint">${t("niemand in de kamer")}</b>` : null].filter(Boolean).map((y, i) => html`${i ? " · " : ""}${y}`)}</small></div><span class="st">${fmt(x.w, 0)} W${x.sw ? html`<button class="sw" title=${isOn(x.sw.state) ? t("Uitzetten") : t("Aanzetten")} @click=${ev => { stop(ev); p.call("switch", "toggle", { entity_id: x.sw.id }); }}><ha-icon icon="mdi:power"></ha-icon></button>` : nothing}</span></li>`)}</ul>` : nothing}
     <ul>${en.returned ? ui.li("mdi:transmission-tower-export", t("Teruggeleverd"), r(en.returned, "kWh")) : nothing}${en.gas ? ui.li("mdi:fire", t("Gas"), r(en.gas, "m³")) : nothing}</ul>`);

@@ -662,7 +662,7 @@ export default {
   "{n} automatiseringen": "{n} 个自动化",
   "teruggeleverd": "回馈电量",
   "Kosten": "费用",
-  "vandaag · € {p} / kWh": "今天 · € {p} / kWh",
+  "vandaag · {c} {p} / kWh": "今天 · {c} {p} / kWh",
   "piek vandaag {w} W om {t}": "今日峰值 {w} W，{t}",
   "Per uur": "每小时",
   "verbruik": "用电",
