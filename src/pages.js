@@ -1,6 +1,6 @@
 // Full-page views opened from the t("Meer") menu. They use the same cards as the room pages,
 // laid out in a grid with small uppercase section titles. `ha` = the real HA page (button top-right).
-import { t, tn, locale, timeOpts } from "./i18n.js";
+import { t, tn, locale, timeOpts, money } from "./i18n.js";
 import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { domain, num, isOn, unavailable, isDown, relTime } from "./util.js";
@@ -113,7 +113,7 @@ function energy(p) {
     kpi({ icon: "mdi:home-import-outline", svg: "home", em: t("Verbruik"), v: fmt(val(en.today)), unit: "kWh", n: t("vandaag"), bar: eh.total ? Math.min(100, val(en.today) / Math.max(eh.total, 1) * 100) : null, tap: en.today ? () => p.moreInfo(en.today.entity_id) : null }),
     kpi({ icon: "mdi:solar-power-variant-outline", svg: "solar", em: t("Zon"), v: fmt(val(en.returned)), unit: "kWh", n: t("teruggeleverd"), tap: en.returned ? () => p.moreInfo(en.returned.entity_id) : null }),
     kpi({ icon: "mdi:fire", svg: "gas", em: t("Gas"), v: fmt(val(en.gas)), unit: "m³", n: t("vandaag"), tap: en.gas ? () => p.moreInfo(en.gas.entity_id) : null }),
-    price && val(en.today) != null ? kpi({ icon: "mdi:counter", svg: "counter", em: t("Kosten"), v: "€ " + fmt(val(en.today) * price, 2), n: t("vandaag · € {p} / kWh", { p: fmt(price, 2) }) }) : null,
+    price && val(en.today) != null ? kpi({ icon: "mdi:counter", svg: "counter", em: t("Kosten"), v: money(p.hass) + " " + fmt(val(en.today) * price, 2), n: t("vandaag · {c} {p} / kWh", { c: money(p.hass), p: fmt(price, 2) }) }) : null,
   ].filter(Boolean);
   const plugs = p.rooms.flatMap(r => r.ents.appliances.filter(a => a.power && !a.op)).map(a => { const h = p.plugHist?.[a.id]; if (!h) p.loadPlug(a.id, a.power.id, energyOf(p, a.device)?.entity_id); return { a, h }; }).filter(x => x.h?.today != null).sort((x, y) => y.h.today - x.h.today);
   return { sub: en.power ? t("{v} nu · {k} vandaag", { v: `${fmt(val(en.power), 0)} W`, k: `${fmt(val(en.today))} kWh` }) : t("Kies de energiesensoren bij HaCasa instellingen"),
