@@ -1,6 +1,22 @@
 // English. Keys are the Dutch text used in the source; see src/i18n.js for how to add a language.
 export const meta = { name: "English", locale: "en-GB" };
 export default {
+  "Handmatig": "Manual",
+  "Bewegingssensor handmatig toevoegen": "Add motion sensor manually",
+  "Toevoegen als beweging": "Add as motion",
+  "kies alleen een sensor die beweging of aanwezigheid detecteert": "choose only a sensor that detects motion or presence",
+  "Aanwezigheid": "Presence",
+  "Voertuigen": "Vehicles",
+  "{types} in {room}": "{types} in {room}",
+  "Afzonderlijke detectietypes": "Separate detection types",
+  "uit = de gewone bewegingsmelding": "off = the normal motion notification",
+  "Kies de detectietypes voor de balk en de bewegingsstatus. Een lege selectie verbergt alle types.": "Choose detection types for the banner and motion status. An empty selection hides all types.",
+  "Standaard detectietypes herstellen": "Restore default detection types",
+  "Detectietypes per sensor": "Detection types per sensor",
+  "Automatische herkenning gebruikt bewegings- en aanwezigheidssensoren en bekende cameradetecties. Kies zo nodig zelf een type.": "Automatic recognition uses motion and presence sensors and known camera detections. Choose a type manually if needed.",
+  "Automatisch": "Automatic",
+  "Geen detectietype": "No detection type",
+  "Detectietypes": "Detection types",
   "komt terug als het weer gebeurt": "comes back when it happens again",
   "Deze verbergen": "Hide this one",
   "Niet meer tonen: {what}": "Stop showing: {what}",
