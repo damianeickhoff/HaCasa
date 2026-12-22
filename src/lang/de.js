@@ -2,6 +2,19 @@
 // keepCase: room names inside a sentence keep their capital ("Bewegung in Küche"), as German nouns do.
 export const meta = { name: "Deutsch", locale: "de-DE", keepCase: true };
 export default {
+  "Vingerafdruk": "Fingerabdruck",
+  "Detecties laatste 24 uur": "Erkennungen der letzten 24 Stunden",
+  "Filter": "Filter",
+  "Detecties filteren": "Erkennungen filtern",
+  "Persoon": "Person",
+  "Dier": "Tier",
+  "Voertuig": "Fahrzeug",
+  "Kenteken": "Kennzeichen",
+  "Gezicht": "Gesicht",
+  "Pakket": "Paket",
+  "Geluidsdetectie": "Geräuscherkennung",
+  "Aanwezigheid": "Anwesenheit",
+  "Meer tonen": "Mehr anzeigen",
   "komt terug als het weer gebeurt": "kommt wieder, wenn es erneut passiert",
   "Deze verbergen": "Diese ausblenden",
   "Niet meer tonen: {what}": "Nicht mehr anzeigen: {what}",

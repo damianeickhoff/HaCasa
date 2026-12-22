@@ -1,6 +1,19 @@
 // English. Keys are the Dutch text used in the source; see src/i18n.js for how to add a language.
 export const meta = { name: "English", locale: "en-GB" };
 export default {
+  "Vingerafdruk": "Fingerprint",
+  "Detecties laatste 24 uur": "Detections in the last 24 hours",
+  "Filter": "Filter",
+  "Detecties filteren": "Filter detections",
+  "Persoon": "Person",
+  "Dier": "Animal",
+  "Voertuig": "Vehicle",
+  "Kenteken": "License plate",
+  "Gezicht": "Face",
+  "Pakket": "Package",
+  "Geluidsdetectie": "Sound detection",
+  "Aanwezigheid": "Presence",
+  "Meer tonen": "Show more",
   "komt terug als het weer gebeurt": "comes back when it happens again",
   "Deze verbergen": "Hide this one",
   "Niet meer tonen: {what}": "Stop showing: {what}",
