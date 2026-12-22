@@ -1,4 +1,5 @@
 // Agenda, appliances, history timeline and weather animation.
+import { noteError } from "./errlog.js";
 import { t, locale, timeOpts } from "./i18n.js";
 import { html, nothing } from "lit";
 import { num, relTime, isOn, unavailable } from "./util.js";
@@ -8,7 +9,7 @@ import { washDataState } from "./integrations/washdata.js";
 export async function fetchEvents(hass, calendars, days = 2, from = null) {
   if (!calendars?.length) return [];
   const start = from || new Date(); if (!from) start.setHours(0, 0, 0, 0);
-  const end = new Date(start.getTime() + days * 86400000);
+  const end = new Date(start); end.setDate(end.getDate() + days);
   try {
     const r = await hass.callWS({ type: "call_service", domain: "calendar", service: "get_events", service_data: { start_date_time: start.toISOString(), end_date_time: end.toISOString() }, target: { entity_id: calendars }, return_response: true });
     const out = [];
@@ -16,8 +17,10 @@ export async function fetchEvents(hass, calendars, days = 2, from = null) {
     const parse = v => v.includes("T") ? new Date(v) : new Date(+v.slice(0, 4), +v.slice(5, 7) - 1, +v.slice(8, 10));
     for (const [cal, v] of Object.entries(r?.response || {})) for (const ev of v.events || []) out.push({ ...ev, cal, start: parse(ev.start), end: parse(ev.end), allDay: !ev.start.includes("T") });
     return out.sort((a, b) => a.start - b.start);
-  } catch (e) { console.warn("[hacasa-nova] calendar.get_events failed", e); return []; }
+  } catch (e) { console.warn("[hacasa-nova] calendar.get_events failed", e); noteError("reading calendars", e); return []; }
 }
+export const birthdayDays = value => value == null ? 30 : Math.max(0, Math.min(365, Math.trunc(Number(value)) || 0));
+
 /** calendar days from today to the event: 0 today, 1 tomorrow. An event that started earlier and is still running counts as today.
     Counted in calendar days (not 24 h steps), so a DST change doesn't shift it. */
 export const eventDay = ev => {
@@ -34,10 +37,31 @@ export const eventTime = ev => {
   const endsToday = ev.end < new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
   return t("tot {t}", { t: endsToday ? ev.end.toLocaleTimeString(locale(), timeOpts()) : ev.end.toLocaleDateString(locale(), { weekday: "short" }).replace(".", "") });
 };
-export const eventWhen = ev => {
-  const k = eventDay(ev), day = k === 0 ? t("Vandaag") : k === 1 ? t("Morgen") : ev.start.toLocaleDateString(locale(), { weekday: "long" });
-  return `${day} · ${eventTime(ev)}`;
+export const eventWhen = (ev, compact = false) => {
+  const days = eventDay(ev);
+  const time = eventTime(ev);
+  if (compact && days <= 0) return time;
+  const day = days === 0 ? t("Vandaag") : days === 1 ? t("Morgen")
+    : days < 7 ? ev.start.toLocaleDateString(locale(), { weekday: compact ? "short" : "long" })
+    : ev.start.toLocaleDateString(locale(), { day: "numeric", month: "short" });
+  return compact ? `${day.replace(/\.$/, "")} ${time}` : `${day} · ${time}`;
 };
+export const eventDate = (ev, compact = false) => {
+  const days = eventDay(ev);
+  if (days === 0) return t("Vandaag");
+  if (days === 1) return t("Morgen");
+  return ev.start.toLocaleDateString(locale(), days < 7
+    ? { weekday: compact ? "short" : "long" }
+    : { day: "numeric", month: "short" }).replace(/\.$/, "");
+};
+/** a waste pickup calendar (Waste Collection Schedule, Afvalwijzer …, or named like one): its pickups have their own line
+    in the notifications ("Afval"), so the agenda line leaves them out unless chosen */
+export const WASTE_PLATFORMS = new Set(["waste_collection_schedule", "garbage_collection", "twentemilieu", "recollect_waste", "ridwell", "omrin", "afvalinfo", "afvalwijzer", "afvalbeheer", "mijnafvalwijzer", "abfallplus", "abfall_io", "rova", "recycleapp"]);
+export const isWasteCalendar = (hass, id) => WASTE_PLATFORMS.has(hass.entities?.[id]?.platform)
+  || /abfall|afval|waste|m(ü|ue)ll|garbage|recycl|refuse|poubelle|odpady|bin ?(collection|day)/i.test(`${id} ${hass.states[id]?.attributes?.friendly_name || ""}`);
+/** the calendars whose events may show in the notification line: the chosen ones (home.tickerCalendars), else every
+    agenda calendar but the waste ones */
+export const tickerCalendars = (hass, home, cals) => home?.tickerCalendars ? cals.filter(c => home.tickerCalendars.includes(c)) : cals.filter(c => !isWasteCalendar(hass, c));
 export const nextEvent = events => events.find(ev => ev.end > new Date()) || null;
 
 /* ---------- appliances ----------
@@ -93,7 +117,7 @@ export async function fetchHistory(hass, entityId, hours = 24) {
   try {
     const r = await hass.callWS({ type: "history/history_during_period", start_time: start.toISOString(), entity_ids: [entityId], minimal_response: true, no_attributes: true });
     return (r?.[entityId] || []).map(x => ({ s: x.s, t: new Date((x.lu || x.lc) * 1000) })).reverse();
-  } catch (e) { console.warn("[hacasa-nova] history failed", e); return null; }
+  } catch (e) { console.warn("[hacasa-nova] history failed", e); noteError("reading history", e); return null; }
 }
 export const timeline = (rows, kind) => {
   if (rows == null) return html`<div class="sub">${t("Geen geschiedenis beschikbaar")}</div>`;
@@ -104,8 +128,8 @@ export const timeline = (rows, kind) => {
 };
 
 export const extra2Styles = `
-  .tl{list-style:none;margin-top:16px;display:flex;flex-direction:column;gap:3px;max-height:40vh;overflow:auto;scrollbar-width:none}
-  .tl li{display:grid;grid-template-columns:52px 1fr max-content;gap:10px;align-items:center;padding:9px 12px;border-radius:var(--r-sm);background:rgba(255,255,255,.07);font-size:13px}
-  .tl li span{font-weight:700}
-  .tl li small{opacity:.6;font-size:11px}
+  ul.tl{list-style:none;margin-top:16px;display:flex;flex-direction:column;gap:3px;max-height:40vh;overflow:auto;scrollbar-width:none}
+  ul.tl li{display:grid;grid-template-columns:52px 1fr max-content;gap:10px;align-items:center;padding:9px 12px;border-radius:var(--r-sm);background:var(--hc-fill-1);font-size:13px}
+  ul.tl li span{font-weight:700}
+  ul.tl li small{opacity:.6;font-size:11px}
 `;

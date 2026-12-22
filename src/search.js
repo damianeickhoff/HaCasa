@@ -3,7 +3,7 @@ import { html, nothing } from "lit";
 import { anyIco } from "./cards.js";
 import { t, locale } from "./i18n.js";
 import { domain, num, isOn, unavailable, icon } from "./util.js";
-import { PAGES } from "./pages.js";
+import { PAGES, pageMode } from "./pages.js";
 
 const DOM_ICON = { light: "mdi:lightbulb-outline", switch: "mdi:power-socket-eu", media_player: "mdi:speaker", cover: "mdi:window-shutter", climate: "mdi:thermostat", fan: "mdi:fan", lock: "mdi:lock-outline", vacuum: "mdi:robot-vacuum", humidifier: "mdi:air-humidifier", camera: "mdi:cctv", binary_sensor: "mdi:radiobox-marked", sensor: "mdi:gauge", scene: "mdi:palette-outline", script: "mdi:script-text-outline", automation: "mdi:robot-outline", person: "mdi:account-outline", input_boolean: "mdi:toggle-switch-outline", update: "mdi:update", weather: "mdi:weather-partly-cloudy", calendar: "mdi:calendar-blank-outline" };
 const QUIET = new Set(["zone", "sun", "event", "tts", "stt", "conversation", "device_tracker", "number", "select", "button", "input_number", "input_select", "input_text", "input_datetime", "image", "todo", "siren", "text", "time", "date", "datetime"]);
@@ -33,7 +33,7 @@ export function searchResults(p, q) {
   const hit = s => (s || "").toLowerCase().includes(q), starts = s => (s || "").toLowerCase().startsWith(q);
   const hits = [];
   for (const r of p.rooms) if (hit(r.name)) hits.push({ label: r.name, sub: t("Kamer"), icon: "mdi:floor-plan", rank: starts(r.name) ? 0 : 1, go: () => { p.search = ""; p.go(r); } });
-  for (const [k, v] of Object.entries(PAGES)) if (hit(t(v.label))) hits.push({ label: t(v.label), sub: t("Pagina"), icon: v.icon, rank: starts(t(v.label)) ? 0 : 1, go: () => { p.search = ""; p.goPath("__" + k + "__"); } });
+  for (const [k, v] of Object.entries(PAGES)) if (pageMode(p, k) !== "off" && hit(t(v.label))) hits.push({ label: t(v.label), sub: t("Pagina"), icon: v.icon, rank: starts(t(v.label)) ? 0 : 1, go: () => { p.search = ""; p.goPath("__" + k + "__"); } });
   const inRoom = new Map(); for (const r of p.rooms) for (const e of r.ents.all) inRoom.set(e.id, { e, r });
   for (const s of Object.values(p.hass.states)) {
     const d = domain(s.entity_id); if (QUIET.has(d)) continue;
@@ -62,14 +62,14 @@ export const searchStyles = `
   .nav .searchbar{position:absolute;top:0;left:50%;transform:translateX(-50%);height:auto;display:block;width:min(520px,100%);z-index:6;animation:downT .15s var(--ease) both}
   .sinput{display:flex;align-items:center;gap:8px;height:46px;padding:0 8px 0 16px}
   .sinput ha-icon{--mdc-icon-size:18px;opacity:.7;flex:none}
-  .sinput input{flex:1;border:0;background:transparent;color:#fff;font:inherit;font-size:14px;outline:none;min-width:0}
-  .sinput input::placeholder{color:rgba(255,255,255,.55)}
-  .sinput button{width:28px;height:28px;border:0;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;cursor:pointer;flex:none}
+  .sinput input{flex:1;border:0;background:transparent;color:var(--hc-ink);font:inherit;font-size:14px;outline:none;min-width:0}
+  .sinput input::placeholder{color:var(--hc-ink-3)}
+  .sinput button{width:28px;height:28px;border:0;border-radius:50%;background:var(--hc-fill-5);display:grid;place-items:center;cursor:pointer;flex:none}
   .sinput button img{width:13px}
-  .sres{list-style:none;margin-top:8px;border-radius:var(--r);background:var(--card);backdrop-filter:blur(24px) saturate(1.3);-webkit-backdrop-filter:blur(24px) saturate(1.3);border:1px solid var(--line);max-height:min(60vh,520px);overflow-y:auto;scrollbar-width:none}
-  .sres li{display:grid;grid-template-columns:28px 1fr max-content;gap:14px;align-items:center;padding:12px 16px;cursor:pointer;font-size:15px;font-weight:600;border-top:1px solid rgba(255,255,255,.08)}
+  .sres{list-style:none;margin-top:8px;border-radius:var(--r);background:var(--card);backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.3);-webkit-backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.3);border:1px solid var(--line);max-height:min(60vh,520px);overflow-y:auto;scrollbar-width:none}
+  .sres li{display:grid;grid-template-columns:28px 1fr max-content;gap:14px;align-items:center;padding:12px 16px;cursor:pointer;font-size:15px;font-weight:600;border-top:1px solid var(--hc-line-soft)}
   .sres li:first-child{border-top:0}
-  .sres li:hover{background:rgba(255,255,255,.1)}
+  .sres li:hover{background:var(--hc-fill-3)}
   .sres li ha-icon{--mdc-icon-size:22px}
   .sres li small{display:block;font-size:12px;font-weight:500;opacity:.7}
   .sres li .st{font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:.8;white-space:nowrap}

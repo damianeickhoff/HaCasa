@@ -1,6 +1,6 @@
 {
   "name": "hacasa-nova",
-  "version": "3.2.0-beta.5",
+  "version": "3.2.0",
   "private": true,
   "type": "module",
   "description": "HaCasa Nova: the HaCasa reboot, a room-first Home Assistant panel built on the Homio design.",
@@ -14,8 +14,8 @@
     "watch": "node build.mjs --watch",
     "icons": "node dev/make-icons.mjs",
     "i18n:check": "node dev/i18n-check.mjs",
-    "test": "node --test tests/*.test.js",
-    "test:browser": "npm run build:dev && playwright test"
+    "tokens:check": "node dev/token-audit.mjs --check",
+    "tokens:update": "node dev/token-audit.mjs --update"
   },
   "dependencies": {
     "lit": "^3.2.1"
@@ -23,7 +23,6 @@
   "devDependencies": {
     "@fontsource-variable/hanken-grotesk": "^5.3.0",
     "@mdi/svg": "^7.4.47",
-    "esbuild": "^0.28.1",
-    "@playwright/test": "1.65.1"
+    "esbuild": "^0.28.1"
   }
 }

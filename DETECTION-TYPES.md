@@ -1,25 +1,23 @@
 # Detection types
 
-The home banner and each room's banner and rotating motion status support motion, presence, people, vehicles and animals. These are configurable presentation categories, not a camera integration or a new object-recognition service.
+The home banner, room banner and room notification line can show motion, presence, people, vehicles and animals.
 
 ## Settings
 
-- Settings → Notifications → Detection types: choose global categories and correct individual binary-sensor types when needed.
-- Hold a room title → Detection types: override categories for that room. Empty means show none; Restore defaults returns to the global choice.
-- The existing banner-sensor selection remains an additional filter. Individual ticker exclusions apply only to the status line, not the banner. Disabling the motion ticker still disables all its detection-type entries.
+- Settings → Notifications → Detection types: enable separate detection types, choose categories and optionally override the detected type of an individual motion sensor. Unclassified binary sensors only appear in the separate manual-add picker.
+- Room settings → Notification line: override the global selection. Restore defaults inherits the global preference. An empty selection hides all detection categories; turning the option off restores the original motion presentation.
+- The existing banner-sensor selection controls which sensors trigger the banner. Sensors excluded from the banner can still contribute their most recent change to the notification line. The line's own sensor exclusions and motion toggle remain available.
 
-Existing installations default to all categories. Simultaneous types remain visible; multiple sensors reporting the same type do not duplicate that type. Unavailable, unknown and missing states never announce a detection. An inactive ticker's time is the last binary-state change, not reconstructed camera event history. Only `binary_sensor` on/off signals are consumed, not numeric counts, camera streams, images or events.
+The feature is off by default. Existing configurations retain their original motion banners, cards and Follow motion behavior. Multiple sensors reporting the same type are grouped together. Unavailable and unknown states do not produce detections.
 
-## Recognition and UniFi Protect
+## Recognition
 
-Generic recognition uses static metadata and bounded words in sensor names. Manual assignment remains available for other naming conventions. Existing explicit door/window/card-kind assignments retain priority. Diagnostic/configuration sensors are excluded.
+Automatic classification is limited to motion, occupancy and presence sensors and known UniFi Protect detection metadata. Names can refine the type of an existing motion/presence sensor. Users can manually assign a detection type to other eligible binary sensors. Diagnostic, configuration, hidden and disabled entities are excluded.
 
-UniFi Protect uses registry platform `unifiprotect` and the actual `person_detected`, `vehicle_detected`, `animal_detected` and `object_detected` translation keys. Renamed sensors are therefore supported. The `detections_person`/`detections_vehicle`/`detections_animal` feature-enabled indicators are not detection events and must never trigger the banner. Unsupported Protect audio/configuration signals are not guessed from their names.
+The UniFi Protect keys `person_detected`, `vehicle_detected`, `animal_detected` and `object_detected` support renamed entities. Capability and enabled-state indicators are not detection signals.
 
-The camera/integration must expose enabled detection binary sensors, and the camera device or sensor must be assigned to the correct Home Assistant area. Only capabilities exposed by that particular camera and HA integration are available; HaCasa does not enable AI capabilities or manufacture missing detections. No brand-specific API, credentials or hardcoded camera IDs are introduced.
+The integration must expose detection binary sensors, and those sensors or their devices must be assigned to the appropriate Home Assistant area. The new presentation categories do not add motion cards or change Follow motion.
 
-Schema reference: [Home Assistant UniFi Protect binary sensors](https://github.com/home-assistant/core/blob/dev/homeassistant/components/unifiprotect/binary_sensor.py).
+Configuration: `home.detectionTypes`, `home.detectionKinds` (entity ID to category), and `pages.<area_id>.detectionTypes`. A detectionTypes array opts in; false restores the legacy behavior; an unset room preference inherits the global selection.
 
-Configuration: `home.detectionTypes`, `home.detectionKinds` (entity ID → category), and `pages.<area_id>.detectionTypes`. Settings persist and export through the existing configuration mechanism. This implementation is designed for an independent original-HaCasa PR.
-
-Run `npm test`, `npm run i18n:check`, and `npm run test:browser`. Tests use synthetic registry/state fixtures, not a live UniFi Protect installation or a real G5 Turret.
+Run `node --test dev/detections.test.mjs`, `npm run i18n:check`, `npm run tokens:check` and `npm run build` to validate changes.

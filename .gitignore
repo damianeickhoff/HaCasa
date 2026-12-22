@@ -14,6 +14,3 @@ REDDIT_POST.md
 dev/build/
 dist-dev/
 deploy.local.json
-
-playwright-report/
-test-results/
