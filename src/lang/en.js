@@ -3,6 +3,7 @@ export const meta = { name: "English", locale: "en-GB" };
 export default {
   "Vingerafdruk": "Fingerprint",
   "Detecties laatste 24 uur": "Detections in the last 24 hours",
+  "Filter": "Filter",
   "Detecties filteren": "Filter detections",
   "Persoon": "Person",
   "Dier": "Animal",

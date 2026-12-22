@@ -5,7 +5,7 @@ site_author: Damian Eickhoff
 repo_url: https://github.com/damianeickhoff/HaCasa
 repo_name: damianeickhoff/HaCasa
 edit_uri: edit/main/docs/
-copyright: HaCasa Nova · MIT · design based on <a href="https://github.com/iamtherufus/Homio">Homio</a> by iamtherufus
+copyright: HaCasa Nova · MIT · design based on <a href="https://github.com/iamtherufus/Homio">Homio</a> by iamtherufus<br>HaCasa Nova is an independent community project. It is not affiliated with or endorsed by Nabu Casa, Home Assistant or the Open Home Foundation.
 
 theme:
   name: material
@@ -21,15 +21,15 @@ theme:
       primary: custom
       accent: custom
       toggle:
-        icon: material/weather-sunny
-        name: Light mode
+        icon: hacasa/sun
+        name: Switch to light mode
     - media: "(prefers-color-scheme: light)"
       scheme: default
       primary: custom
       accent: custom
       toggle:
-        icon: material/weather-night
-        name: Dark mode
+        icon: hacasa/moon
+        name: Switch to dark mode
   features:
     - navigation.instant
     - navigation.sections
@@ -41,6 +41,9 @@ theme:
 
 extra_css:
   - assets/extra.css
+
+extra_javascript:
+  - assets/hacasa-docs.js
 
 nav:
   - Home: index.md
@@ -82,18 +85,19 @@ markdown_extensions:
       emoji_generator: !!python/name:material.extensions.emoji.to_svg
 
 extra:
+  # the version the docs are written for: shown in the menu bar, the footer and on the home page
+  hc_version: "3.2"
   install_url: installation/
   header_links:
-    - title: Get started
+    - title: Guide
       url: installation/
+      section: [installation/, first-run/, photos/, best-experience/, rooms/, pages/, extras/, settings/, card-settings/, theme/, troubleshooting/, development/, changelog/, legacy/]
     - title: Cards
       url: cards/
-    - title: Settings
-      url: settings/
+    - title: Themes
+      url: themes/
     - title: Roadmap
       url: roadmap/
-    - title: Changelog
-      url: changelog/
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/damianeickhoff/HaCasa

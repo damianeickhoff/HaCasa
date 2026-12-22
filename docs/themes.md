@@ -4,6 +4,14 @@ A HaCasa theme restyles the panel: the accent colour, lit cards, the glass, corn
 
 **Settings → Appearance → Theme** has *Nova*, *Classic* and *Community*. *Community* opens the [gallery](#gallery) with themes other people made. To make your own, open **Custom theme** right below it. The editor sits next to the scaled preview of your dashboard, so every change shows right away, on computer, tablet or phone. **Done** saves it. **Cancel** puts everything back.
 
+## Try one here
+
+Start from one of the four looks and change it: the preview and the file follow. The editor in the panel does the same on your own dashboard, with a lot more to change.
+
+<div class="hc-thm" data-hc-themes data-liv-day="../assets/home/living-day.jpg" data-liv-eve="../assets/home/living-eve.jpg" data-art="../assets/home/abstract.jpg">
+<noscript>This preview needs JavaScript.</noscript>
+</div>
+
 ## The editor
 
 - **Style**

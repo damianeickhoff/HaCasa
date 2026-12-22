@@ -974,7 +974,7 @@ const nova = css`
   .popup .chips button.on,.popup .form .f .chips button.on,.settings .chips button.on,.settings .f .chips button.on{background:var(--hc-accent);color:var(--hc-on-accent);border-color:transparent;opacity:1}
   .popup .chips,.settings .chips{gap:4px}
   .popup .camera-event-actions{display:flex;align-items:center;gap:12px}
-  .popup .camera-filter-toggle{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg-2);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+  .popup .camera-filter-toggle{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border:1px solid var(--line);border-radius:var(--hc-radius);background:transparent;color:var(--fg-2);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
   .popup .camera-filter-toggle.on{color:var(--hc-ink);background:var(--hc-fill-3)}
   .popup .camera-filter-toggle ha-icon{--mdc-icon-size:16px}
   .popup .camera-event-filters{display:flex;flex-wrap:wrap;margin-top:8px;gap:4px}

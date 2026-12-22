@@ -42,26 +42,42 @@ function knownType(value) {
   return null;
 }
 
+// A registry key describes the entity itself; strip only the detection suffix.
+function detectionKey(value, suffix = false) {
+  const key = normalized(value).replace(/_(?:detected|detection)$/, "");
+  for (const words of Object.values(soundTypes)) {
+    if (words.some(word => key === word || suffix && key.endsWith("_" + word))) return "sound";
+  }
+  for (const [type, words] of Object.entries(aliases)) {
+    if (words.some(word => key === word || suffix && key.endsWith("_" + word))) return type;
+  }
+  return null;
+}
+
 function sourceFor(id, state, reg, doorbell = false) {
   const attributes = state.attributes || {};
   const name = reg.translation_key || id.split(".")[1];
   const key = normalized(name);
+  const declaredType = detectionKey(attributes.detection_type || attributes.object_type);
+  const registryType = detectionKey(reg.translation_key);
+  const detectionName = /_(?:detected|detection)$/.test(key);
+  const namedType = detectionName ? detectionKey(key, true) : null;
   const detail = soundSubtype(attributes.detection_type || attributes.object_type) || soundSubtype(key);
   if (id.startsWith("binary_sensor.")) {
     if (!doorbell && /(?:_enabled|_supported|_available)$/.test(key)) return null;
-    const named = reg.translation_key ? knownType(reg.translation_key) : knownType(key.replace(/_detected$|_detection$/, ""));
-    const type = doorbell ? "doorbell" : knownType(attributes.detection_type || attributes.object_type)
-      || named || knownType(attributes.device_class)
-      || (/(?:^|_)(?:detected|detection)(?:_|$)/.test(key) ? key.replace(/_detected$|_detection$/g, "") : null);
+    const deviceClass = attributes.device_class;
+    const motionClass = ["motion", "occupancy", "presence", "sound"].includes(deviceClass);
+    const type = doorbell ? "doorbell" : declaredType || registryType
+      || (motionClass ? knownType(key) || detectionKey(deviceClass) : !deviceClass ? namedType : null);
     return type ? { id, event: false, type, types: [type], detail: type === "sound" ? detail : "" } : null;
   }
   if (!id.startsWith("event.")) return null;
   const declared = Array.isArray(attributes.event_types) ? attributes.event_types : [];
-  const sound = /(?:^|_)(?:sound|audio)(?:_|$)/.test(key) || attributes.device_class === "sound";
+  const sound = registryType === "sound" || namedType === "sound" || attributes.device_class === "sound";
   const smart = /(?:^|_)smart_detect(?:ion)?(?:_|$)/.test(key);
-  const primary = doorbell ? "doorbell" : sound ? "sound" : knownType(name);
-  const detection = doorbell || smart || primary || declared.some(value => knownType(value))
-    || /(?:^|_)(?:detected|detection)(?:_|$)/.test(key);
+  const primary = doorbell ? "doorbell" : sound ? "sound" : declaredType || registryType || namedType;
+  const detection = doorbell || smart || primary || declared.some(value => detectionKey(value))
+    || detectionName;
   if (!detection) return null;
   const type = primary || (smart || declared.length ? null : key.replace(/_detected$|_detection$/g, ""));
   const source = { id, event: true, type, sound, smart, detail };

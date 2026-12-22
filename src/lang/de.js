@@ -4,6 +4,7 @@ export const meta = { name: "Deutsch", locale: "de-DE", keepCase: true };
 export default {
   "Vingerafdruk": "Fingerabdruck",
   "Detecties laatste 24 uur": "Erkennungen der letzten 24 Stunden",
+  "Filter": "Filter",
   "Detecties filteren": "Erkennungen filtern",
   "Persoon": "Person",
   "Dier": "Tier",

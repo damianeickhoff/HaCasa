@@ -111,3 +111,20 @@ test("filters include only recorded types and combine overlapping speaking detec
   assert.deepEqual(cameraEventFilterCounts(rows), [["sound", 2], ["motion", 1]]);
   assert.deepEqual(cameraEventFilterCounts([]), []);
 });
+
+
+test("unrelated device entities named after a car, pet or doorbell do not become detections", () => {
+  const hass = fixture();
+  for (const [id, device_class] of [
+    ["binary_sensor.car_camera_online", "connectivity"],
+    ["binary_sensor.cat_camera_charging", "battery_charging"],
+    ["binary_sensor.car_charging_detected", "battery_charging"],
+    ["binary_sensor.doorbell_tamper", "tamper"],
+    ["event.car_camera_restarted", undefined],
+  ]) {
+    hass.entities[id] = { device_id: "front" };
+    hass.states[id] = { state: "on", attributes: { device_class } };
+  }
+  const sources = cameraEventSources(hass, camera);
+  assert.deepEqual(sources.map(source => source.id), [motion, person, animal, smart, sound, vehicle]);
+});
