@@ -40,6 +40,7 @@ async function newSession(hass) {
   document.cookie = `ingress_session=${session};path=/api/hassio_ingress/;SameSite=Strict${location.protocol === "https:" ? ";Secure" : ""}`;
   clearInterval(keep);
   keep = setInterval(async () => {   // HA lets an ingress session lapse after a few minutes without this
+    if (Date.now() - ING.used > IDLE) { letGo(); return; }   // nothing uses the music: no Supervisor call every minute forever
     try { await hass.callWS({ type: "supervisor/api", endpoint: "/ingress/validate_session", method: "post", data: { session } }); }
     catch { try { await newSession(hass); } catch { /* the next picture tries again */ } }
   }, 60000);
@@ -175,7 +176,7 @@ function queueCovers(p, np) {
   const L = QU.items || []; L.forEach(y => { if (!y.img && COV.get(y.qid)) y.img = COV.get(y.qid); });
   const miss = L.map((y, i) => y.img || COV.has(y.qid) ? -1 : i).filter(i => i >= 0); if (!ING.base || !np.queue || !miss.length) return;
   const before = Math.max(0, L.findIndex(y => isNow(np, y))), lo = miss[0], hi = Math.min(miss[miss.length - 1], lo + 59);
-  const url = id => `${ING.base}imageproxy/${id}?size=256`;
+  ING.used = Date.now(); const url = id => `${ING.base}imageproxy/${id}?size=256`;
   return cmd(p, "player_queues/get", { queue_id: np.queue }).then(q => cmd(p, "player_queues/items", { queue_id: np.queue, limit: hi - lo + 1, offset: Math.max(0, (+q?.current_index || 0) - before + lo) }))
     .then(r => {   // nearest to the one playing first, four at a time, and one page update per batch instead of one per cover
       const jobs = (r || []).map(k => { const m = k.media_item || {}, al = m.album || {};
@@ -247,8 +248,13 @@ export function muPlaylists(p, x) {
  *  Home Assistant may not load; when Music Assistant runs as an app in Home Assistant, the same proxy is reached through the
  *  app's ingress under Home Assistant's own address, like Music Assistant's panel in the sidebar does (an ingress session,
  *  admins only). Without it an http picture loads only when the panel is on http */
-const ING = { base: "", tried: false };   // sizes Music Assistant's proxy takes: 0 (original), 80, 160, 256, 512, 1024
+const ING = { base: "", tried: false, used: 0 };
+/** the session is kept alive while the music is in use (the music page, its search, pictures through the proxy); after IDLE
+ *  without use it is let go, and the next use opens a new one */
+const IDLE = 15 * 60000;
+function letGo() { clearInterval(keep); keep = null; ingressP = null; ING.base = ""; ING.tried = false; LIB.clear(); SRCH.clear(); OPEN.clear(); }   // sizes Music Assistant's proxy takes: 0 (original), 80, 160, 256, 512, 1024
 function ingress(p) {
+  ING.used = Date.now();
   if (ING.tried || !p.hass.user?.is_admin) return;
   ING.tried = true;
   ingressBase(p.hass).then(b => { ING.base = b || ""; QU.at = 0; LIB.clear(); SRCH.clear(); OPEN.clear(); p.requestUpdate(); }).catch(() => { setTimeout(() => { ING.tried = false; p.requestUpdate(); }, 30000); });   // try again later (the add-on restarting)
@@ -256,7 +262,7 @@ function ingress(p) {
 export const okImg = u => {
   if (typeof u !== "string" || !u) return "";
   if (/^https:\/\//.test(u) || /^(data:|\/)/.test(u)) return u;
-  if (ING.base && /^http:\/\/[^/]+\/imageproxy\b/.test(u)) return ING.base + u.replace(/^http:\/\/[^/]+\//, "").replace(/([?&]size=)0\b/, "$1512");
+  if (ING.base && /^http:\/\/[^/]+\/imageproxy\b/.test(u)) return (ING.used = Date.now(), ING.base) + u.replace(/^http:\/\/[^/]+\//, "").replace(/([?&]size=)0\b/, "$1512");
   return /^http:\/\//.test(u) && location.protocol === "http:" ? u : "";
 };
 /* pictures that failed to load (Music Assistant keeps a reference to an image that is gone: its proxy answers 404). A card
