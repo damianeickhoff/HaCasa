@@ -539,6 +539,7 @@ export const pageStyles = `
   .cgrid .card.cam::before{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(20,20,20,.75),rgba(20,20,20,0) 60%);pointer-events:none}
   .cgrid .card.cam .n,.cgrid .card.cam .s,.cgrid .card.cam .i{position:relative}
   .popup .stream{display:block;width:100%;max-width:100%;border-radius:var(--r);margin-top:14px;background:rgba(var(--hc-shade-rgb),.3);min-height:200px}
+  .popup .camlive{position:relative;overflow:hidden;aspect-ratio:16/9;min-height:0}
   @media (max-width:900px){
     /* the page scrolls in its own area starting just under the top bar, so nothing slides under its buttons */
     .page{position:static;flex:1;min-height:0;overflow:auto;margin-top:calc(76px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 18px);mask-image:linear-gradient(to bottom,transparent 0,#000 18px);padding:48px var(--pad) calc(60px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))}
@@ -701,6 +702,7 @@ export const pageStyles = `
   .cgrid .card.cam::before{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(20,20,20,.75),rgba(20,20,20,0) 60%);pointer-events:none}
   .cgrid .card.cam .n,.cgrid .card.cam .s,.cgrid .card.cam .i{position:relative}
   .popup .stream{display:block;width:100%;max-width:100%;border-radius:var(--r);margin-top:14px;background:rgba(var(--hc-shade-rgb),.3);min-height:200px}
+  .popup .camlive{position:relative;overflow:hidden;aspect-ratio:16/9;min-height:0}
   @media (max-width:900px){
     /* the page scrolls in its own area starting just under the top bar, so nothing slides under its buttons */
     .page{position:static;flex:1;min-height:0;overflow:auto;margin-top:calc(76px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 18px);mask-image:linear-gradient(to bottom,transparent 0,#000 18px);padding:48px var(--pad) calc(60px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))}

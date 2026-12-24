@@ -10,8 +10,12 @@
 // renewed every LIVE_RENEW ms on a second, hidden <img>, swapped in on its first frame so there is no blank
 // moment; and, like the snapshots, it is closed while the tab is hidden or the card is out of view.
 // `paused` (the panel's screensaver covering the card) stops both, as an IntersectionObserver cannot see that.
+// Each stream is an <hcn-mjpeg> (src/mjpeg.js): taking it out of the page ends its connection, in WebKit too, so a
+// stream is closed simply by no longer rendering it. Events: `hcn-frame` (detail {w, h}) on each stream's first frame,
+// `hcn-stream-error` when the stream that should be shown fails (it is tried again every few seconds meanwhile).
 import { LitElement, html, css, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
+import "./mjpeg.js";
 
 const INTERVAL = 10000;
 const LIVE_RENEW = 60000;
@@ -23,7 +27,8 @@ export class CamSnap extends LitElement {
     :host{display:block;position:absolute;inset:0;overflow:hidden;background:rgba(var(--hc-shade-rgb),.25)}
     img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
     img.old{animation:out .5s ease-out both}
-    img.next{opacity:0}
+    hcn-mjpeg{position:absolute;inset:0;display:block}
+    hcn-mjpeg.next{opacity:0}
     @keyframes out{to{opacity:0}}
   `;
   constructor() { super(); this.interval = INTERVAL; this.live = false; this.paused = false; this._cur = null; this._prev = null; this._liveSrc = null; this._nextSrc = null; this._gen = 0; this._inView = true; this._onVis = () => { if (document.hidden) this._stop(); else if (this._inView) this._start(true); }; }
@@ -42,12 +47,15 @@ export class CamSnap extends LitElement {
   // the stream URL with a fresh cache-buster; `stream` carries the newest token (tokens rotate)
   _liveUrl() { return this.stream ? `${this.stream}${this.stream.includes("?") ? "&" : "?"}r=${Date.now()}` : null; }
   // open a new connection next to the shown one; it takes over on its first frame (_liveIn)
-  _renew() { clearTimeout(this._rt); if (!this.live || this.paused || !this.isConnected || document.hidden || !this._inView) return; const url = this._liveUrl(); if (!url) return; if (this._liveSrc) { this._close(this._nextSrc); this._nextSrc = url; } else this._liveSrc = url; /* a next stream that has not sent a frame yet is replaced, not left open */ this._rt = setTimeout(() => this._renew(), LIVE_RENEW); }
-  _liveIn(url) { if (url !== this._nextSrc) return; this._close(this._liveSrc); this._liveSrc = url; this._nextSrc = null; }
-  // taking an <img> out of the page does not end its MJPEG download in Chromium; dropping its src does
-  _close(url) { if (!url) return; for (const i of this.renderRoot?.querySelectorAll?.("img") || []) if (i.getAttribute("src") === url) i.removeAttribute("src"); }
+  // (a next stream that has not sent a frame yet is replaced, and so closed, not left open)
+  _renew() { clearTimeout(this._rt); if (!this.live || this.paused || !this.isConnected || document.hidden || !this._inView) return; const url = this._liveUrl(); if (!url) return; if (this._liveSrc) this._nextSrc = url; else this._liveSrc = url; this._rt = setTimeout(() => this._renew(), LIVE_RENEW); }
+  _liveIn(url, el) {
+    this.dispatchEvent(new CustomEvent("hcn-frame", { detail: { w: el.naturalWidth, h: el.naturalHeight } }));
+    if (url === this._nextSrc) { this._liveSrc = url; this._nextSrc = null; }   // the old stream is no longer rendered: closed
+  }
   _liveErr(url) {
-    if (url === this._nextSrc) { this._close(url); this._nextSrc = null; } // the old stream keeps playing; try again shortly
+    if (url === this._nextSrc) this._nextSrc = null;   // the old stream keeps playing; try again shortly
+    else if (url === this._liveSrc) { this._liveSrc = null; this.dispatchEvent(new CustomEvent("hcn-stream-error")); }
     clearTimeout(this._rt); this._rt = setTimeout(() => this._renew(), LIVE_RETRY);
   }
 
@@ -56,8 +64,8 @@ export class CamSnap extends LitElement {
     if (this.live) { this._renew(); return; }
     if (now) this._load(); this._t = setInterval(() => this._load(), this.interval);
   }
-  // also closes a live stream: an <img> without a src drops its connection
-  _stop() { clearInterval(this._t); this._t = null; clearTimeout(this._rt); this._rt = null; this._close(this._liveSrc); this._close(this._nextSrc); this._liveSrc = null; this._nextSrc = null; }
+  // also closes the live streams: they are no longer rendered (and a card taken out of the page takes them out with it)
+  _stop() { clearInterval(this._t); this._t = null; clearTimeout(this._rt); this._rt = null; this._liveSrc = null; this._nextSrc = null; }
 
   async _load() {
     if (!this.src || this.paused || document.hidden || !this._inView) return;
@@ -77,7 +85,7 @@ export class CamSnap extends LitElement {
     if (this.live) {
       // keyed by URL, so the shown stream keeps its element (and connection) while the next one loads
       const imgs = [this._liveSrc, this._nextSrc].filter(Boolean);
-      return repeat(imgs, u => u, u => html`<img class=${u === this._nextSrc ? "next" : ""} src=${u} alt="" @load=${() => this._liveIn(u)} @error=${() => this._liveErr(u)}>`);
+      return repeat(imgs, u => u, u => html`<hcn-mjpeg class=${u === this._nextSrc ? "next" : ""} src=${u} @load=${e => this._liveIn(u, e.currentTarget)} @error=${() => this._liveErr(u)}></hcn-mjpeg>`);
     }
     return html`${this._cur ? html`<img src=${this._cur} alt="">` : nothing}
       ${this._prev ? html`<img class="old" src=${this._prev} alt="">` : nothing}`;
