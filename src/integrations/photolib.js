@@ -240,7 +240,7 @@ class Slides extends LitElement {
   static properties = { hass: { attribute: false }, items: { attribute: false }, caption: { attribute: false }, start: { type: Number }, interval: { type: Number }, shuffle: { type: Boolean }, passive: { type: Boolean }, still: { type: Boolean }, paused: { type: Boolean }, _a: { state: true }, _b: { state: true }, _top: { state: true }, _paused: { state: true } };
   constructor() { super(); this._top = "a"; this._urls = new Map(); this._key = e => this.onKey(e); }
   connectedCallback() { super.connectedCallback(); window.addEventListener("keydown", this._key); this._i = -1; this._order = null; this._paused = !!this.paused; this.go(0); }
-  disconnectedCallback() { super.disconnectedCallback(); window.removeEventListener("keydown", this._key); clearTimeout(this._t); }
+  disconnectedCallback() { super.disconnectedCallback(); window.removeEventListener("keydown", this._key); clearTimeout(this._t); this._seq = (this._seq || 0) + 1; }   // a photo still loading must not schedule the next one
   order() { if (!this._order || this._order.length !== this.items.length) { const n = this.items.length, o = [...Array(n).keys()];
       if (this.shuffle) for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
       const s = o.indexOf((this.start || 0) % Math.max(1, n)); this._order = [...o.slice(s), ...o.slice(0, s)]; }
@@ -268,7 +268,7 @@ class Slides extends LitElement {
     }
     this.schedule();
   }
-  schedule() { clearTimeout(this._t); if (!this._paused) this._t = setTimeout(() => this.go(1), Math.max(3, this.interval || 8) * 1000); }
+  schedule() { clearTimeout(this._t); if (this.isConnected && !this._paused) this._t = setTimeout(() => this.go(1), Math.max(3, this.interval || 8) * 1000); }
   onKey(e) { if (this.passive) return;
     if (e.key === "ArrowRight") this.go(1); else if (e.key === "ArrowLeft") this.go(-1); else if (e.key === "Escape") this.close();
     else if (e.key === " ") { e.preventDefault(); this._paused = !this._paused; this.schedule(); } }
