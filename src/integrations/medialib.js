@@ -103,7 +103,7 @@ function jellyGroups(p) {
    "Recently added" hub (newest first) and the whole library (A–Z). Pictures come through HA's Plex image proxy, signed for the
    browser (auth/sign_path), so they load on an https HA too. Plex has no backdrops in the browser: the poster stands in.
    The newest titles feed the tile, the whole library the page; both are fetched again after 15 minutes */
-const PX = { at: 0, busy: false, groups: [], fullAt: 0, fullBusy: false, full: null, sig: new Map() };
+const PX = { at: 0, busy: false, groups: [], fullAt: 0, fullBusy: false, full: null, sig: new Map(), sigAt: new Map() };
 /** the player to browse Plex on: { ent, cast }. The Plex integration makes a player only for a Plex app it has seen playing,
  *  so without one a Chromecast stands in: its media browser has Plex in it (type "plex"), with the same libraries and hubs.
  *  Players that are on come first; null without the Plex integration or a player that can browse */
@@ -126,8 +126,9 @@ async function plexLibraries(p, r) {
 async function plexItems(p, children) {
   const list = (children || []).filter(c => c.can_play && /^plex:\/\//.test(c.media_content_id));
   const paths = list.map(c => { const m = c.media_content_id.match(/^plex:\/\/([^/]+)\/(\d+)/); return m ? `/api/plex_image_proxy/${m[1]}/${m[2]}` : null; });
-  const need = [...new Set(paths.filter(x => x && !PX.sig.has(x)))];
-  await Promise.all(need.map(path => p.hass.callWS({ type: "auth/sign_path", path, expires: 86400 }).then(r => PX.sig.set(path, r.path)).catch(() => {})));
+  // signed for 24 h: signed again after 12, so a tablet that is never reloaded keeps its posters
+  const need = [...new Set(paths.filter(x => x && (!PX.sig.has(x) || Date.now() - (PX.sigAt.get(x) || 0) > 12 * 3600e3)))];
+  await Promise.all(need.map(path => p.hass.callWS({ type: "auth/sign_path", path, expires: 86400 }).then(r => { PX.sig.set(path, r.path); PX.sigAt.set(path, Date.now()); }).catch(() => {})));
   return list.map((c, i) => ({ ...plexTitle(c.title), pid: c.media_content_id, ptype: c.media_content_type, kind: PX_KIND[c.media_content_type] || c.media_content_type,
     poster: (paths[i] && PX.sig.get(paths[i])) || "", ...(/[?&]resume=1/.test(c.media_content_id) ? { resume: true } : {}) }));
 }
