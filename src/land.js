@@ -9,6 +9,7 @@
 // What it costs: the land is baked once per size (in steps, kept for the next time), lit again when the light changes (about
 // once a minute), and a frame only puts those pictures together, 30 times a second and not while the tab is hidden. A screen
 // that can't keep up gets fewer drops and frames by itself.
+import { quiet, onRest } from "./rest.js";
 import { sunAt, moonAt } from "./astro.js";
 import { H, MID, clamp, smooth, lerp, mix, rnd, canvas, noise, fogShape, tintFog, freezing } from "./land-kit.js";
 import { ART, artCloud, artLayer } from "./land-art.js";
@@ -345,9 +346,9 @@ class Land extends HTMLElement {
   connectedCallback() {
     if (!this.shadowRoot) this.attachShadow({ mode: "open" }).innerHTML = "<style>:host{position:absolute;inset:0;display:block;overflow:hidden;pointer-events:none}canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .9s}canvas.on{opacity:1}canvas.now{transition:none}</style><canvas></canvas>";
     this.k = this.shadowRoot.querySelector("canvas"); this.g = this.k.getContext("2d", { alpha: false });
-    this.ro = new ResizeObserver(() => this.size()); this.ro.observe(this); this.vis = () => { if (!document.hidden) this.go(); }; document.addEventListener("visibilitychange", this.vis); ALL.add(this); this.size();
+    this.ro = new ResizeObserver(() => this.size()); this.ro.observe(this); this.vis = () => { if (!quiet()) this.go(); }; document.addEventListener("visibilitychange", this.vis); this.offRest = onRest(r => { if (!r && !document.hidden) this.go(); }); ALL.add(this); this.size();
   }
-  disconnectedCallback() { ALL.delete(this); cancelAnimationFrame(this.raf); clearTimeout(this.tm); clearTimeout(this.wd); this.raf = 0; this.ro?.disconnect(); document.removeEventListener("visibilitychange", this.vis); this.p = null; }
+  disconnectedCallback() { ALL.delete(this); cancelAnimationFrame(this.raf); clearTimeout(this.tm); clearTimeout(this.wd); this.raf = 0; this.ro?.disconnect(); document.removeEventListener("visibilitychange", this.vis); this.offRest?.(); this.p = null; }
   attributeChangedCallback() { if (this.k) this.set(); }
   get o() { const v = this.getAttribute("cfg") || "{}"; if (!PARSE.has(v)) { if (PARSE.size > 40) PARSE.clear(); const o = JSON.parse(v); PARSE.set(v, { ...o, scene: ART[o.scene] ? o.scene : "mountains", loc: o.loc || [52.1, 5.2] }); } return PARSE.get(v); }
   size() {
@@ -367,7 +368,7 @@ class Land extends HTMLElement {
   next() {
     cancelAnimationFrame(this.raf); clearTimeout(this.wd);
     this.raf = requestAnimationFrame(x => { clearTimeout(this.wd); this.tick(x); });
-    this.wd = setTimeout(() => { if (document.hidden || !this.isConnected) return; cancelAnimationFrame(this.raf); this.byTimer = true; this.tick(performance.now()); }, WAIT);
+    this.wd = setTimeout(() => { if (quiet() || !this.isConnected) return; cancelAnimationFrame(this.raf); this.byTimer = true; this.tick(performance.now()); }, WAIT);
   }
   tick(now) {
     const p = this.p; if (!p || !this.isConnected) return; const o = p.o, still = !!o.still;
@@ -380,7 +381,7 @@ class Land extends HTMLElement {
     const ms = performance.now() - t0; p.ms = p.ms ? p.ms * .95 + ms * .05 : ms;
     if (!o.small) { STATS.frames++; if (timer) STATS.timer++; STATS.ms = STATS.ms ? STATS.ms * .95 + ms * .05 : ms; STATS.gap = Math.max(STATS.gap, gap); }
     if (this.over && !timer) { if (this.late(gap, ms)) return ease(); } else if (!p.slow && p.ms > 20 && (p.n = (p.n || 0) + 1) > 90) { p.slow = true; p.q = .5; }   // can't keep up: fewer drops, 20 frames
-    if (document.hidden) return; this.next();
+    if (quiet()) return; this.next();
   }
   /** too sharp for this device? The time between the frames tells (a slow graphics chip doesn't show in ms): most of them late, for a second and a half, three times in a row.
    *  A wait longer than the timer allows is the browser holding frames back, not a slow device: that doesn't count */

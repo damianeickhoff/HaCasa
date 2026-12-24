@@ -6,6 +6,7 @@ import { wantedCalendars, isAgenda } from "./agenda-card.js";
 import { labHass, labConfig, labUpdate, labShowAll, labLayout, labLayoutDone } from "./lab.js";
 import { blurredBg, holdHass, takeHass } from "./perf.js";
 import { applyParts } from "./parts.js";
+import { REST_AFTER, setRest } from "./rest.js";
 import { applyTheme, themeTokens } from "./themes.js";
 import { t, locale, setLang, setTimeFormat, pickLang, inText, hourLabel } from "./i18n.js";
 import { setPlugTimer } from "./plugtimer.js";
@@ -124,13 +125,13 @@ class HacasaNova extends LitElement {
     // inside a Lovelace card the dashboard owns the URL path, so rooms are routed through the hash
     if (this.hashMode) { this._onHash = () => { this.route = { path: location.hash.replace(/^#/, "") || "/", prefix: "" }; }; addEventListener("hashchange", this._onHash); this._onHash(); }
     // idle screen: any input resets the timer
-    this._activity = () => { this._lastActivity = Date.now(); if (this.idle) this.wake(); };
+    this._activity = () => { this._lastActivity = Date.now(); if (this.idle) this.wake(); if (this._rest) this.rest(false); };
     for (const ev of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"]) addEventListener(ev, this._activity, { passive: true });
     this._lastActivity = Date.now();
     this._onResize = () => { clearTimeout(this._rsT); this._rsT = setTimeout(() => this.requestUpdate(), 150); }; addEventListener("resize", this._onResize);
     this._mq = matchMedia("(max-width:900px)"); this._mq.addEventListener("change", this._onResize);   // phone ⇄ desktop layout is decided in render()
     this._ro = new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w !== this._hostW) { this._hostW = w; this.requestUpdate(); } }); this._ro.observe(this);   // the HA sidebar opening changes the panel's width, not the window's
-    this._idleT = setInterval(() => { saverTick(this); if (!this.preview) followTick(this); }, 5000);   // the screensaver (saver.js)
+    this._idleT = setInterval(() => { saverTick(this); if (!this.preview) followTick(this); this.rest(!this.idle && Date.now() - this._lastActivity > (this.restAfter ?? REST_AFTER)); }, 5000);   // the screensaver (saver.js), rest (rest.js)
     // swipe between rooms (touch only, outside the card strip)
     this._swipeDown = e => { if (e.pointerType !== "touch" || e.composedPath().some(el => el.classList && (el.classList.contains("strip") || el.classList.contains("wdv") || el.classList.contains("overlay") || el.classList.contains("page") || el.classList.contains("settings") || el.classList.contains("nav")))) { this._sw = null; return; } this._sw = { x: e.clientX, y: e.clientY, t: Date.now() }; };
     this._swipeUp = e => { if (!this._sw) return; const dx = e.clientX - this._sw.x, dy = e.clientY - this._sw.y, dt = Date.now() - this._sw.t; this._sw = null; if (dt < 600 && Math.abs(dx) > 70 && Math.abs(dy) < 50) this.swipe(dx < 0 ? 1 : -1); };
@@ -139,8 +140,10 @@ class HacasaNova extends LitElement {
     this.addEventListener("pointerdown", e => { if (this.navFloor != null && !this.drawer && !e.composedPath().some(el => el.classList?.contains("fl"))) this.navFloor = null; });
     this.addEventListener("pointerdown", e => { if (this.drawer && !e.composedPath().some(el => el.classList?.contains("links") || el.classList?.contains("rtab") || (el.tagName === "BUTTON" && el.classList.contains("menu")))) this.drawer = false; });   // the menu and rooms buttons toggle it themselves
   }
-  disconnectedCallback() { super.disconnectedCallback(); document.fonts?.removeEventListener("loadingdone", this._onFonts); this._ro?.disconnect(); this._barEl = undefined; clearTimeout(this._userRetry); if (this.userConfig === undefined) this._userLoaded = false; clearInterval(this._clock); clearInterval(this._ticker); clearInterval(this._idleT); removeEventListener("keydown", this._onKey); removeEventListener("resize", this._onResize); this._mq?.removeEventListener("change", this._onResize); if (this._onHash) removeEventListener("hashchange", this._onHash); for (const ev of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"]) removeEventListener(ev, this._activity); this._unsubNotif?.(); this._unsubNotif = null; this._unwatch?.(); this._unwatch = null; }
+  disconnectedCallback() { super.disconnectedCallback(); this.rest(false); document.fonts?.removeEventListener("loadingdone", this._onFonts); this._ro?.disconnect(); this._barEl = undefined; clearTimeout(this._userRetry); if (this.userConfig === undefined) this._userLoaded = false; clearInterval(this._clock); clearInterval(this._ticker); clearInterval(this._idleT); removeEventListener("keydown", this._onKey); removeEventListener("resize", this._onResize); this._mq?.removeEventListener("change", this._onResize); if (this._onHash) removeEventListener("hashchange", this._onHash); for (const ev of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"]) removeEventListener(ev, this._activity); this._unsubNotif?.(); this._unsubNotif = null; this._unwatch?.(); this._unwatch = null; }
   /** wake from the screensaver: by touch (nothing), or by "motion" (with its room), "arrive" or "alert" (saver.js) */
+  /** at rest: the decorative motion stops (rest.js); the screensaver, when on, keeps its own */
+  rest(v) { v = !!v; if (v === !!this._rest) return; this._rest = v; this.classList.toggle("rest", v); setRest(v); }
   wake(by, room) { const was = this.idle; this.idle = false; this._lastActivity = Date.now(); if (was) saverWoke(this, by, room); }
   /** go to the previous/next room in nav order (home is before the first room) */
   swipe(dir) { const order = [null, ...this.rooms]; const i = order.findIndex(r => (r?.id || null) === (this.room?.id || null)); const n = order[i + dir]; if (n !== undefined) this.go(n); }

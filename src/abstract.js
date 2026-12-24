@@ -6,6 +6,7 @@
 // switch for it (bgMove: "off").
 // The live landscapes of the screensaver are backgrounds from HaCasa too ("hacasa:art-lake"): they are
 // drawn by <hcn-land> (saver-land.js), moving or not, and count as a photo for everything that looks at the tone.
+import { quiet, resting, onRest } from "./rest.js";
 import { html, nothing } from "lit";
 import { t } from "./i18n.js";
 import { isLand, landName, landPic, landUrl, landLayer } from "./saver-land.js";
@@ -164,11 +165,12 @@ class Moving extends HTMLElement {
     const img = c.createImageData(k.width, k.height), paint = () => { frame(img.data, k.width, k.height, a, Date.now() / 1000 % 1e6); c.putImageData(img, 0, 0); };
     let last = 0;
     // the next frame from the screen, or from a timer when the screen holds frames back (seen on iPhones while nobody touches it; land.js does the same)
-    const next = () => { cancelAnimationFrame(this._raf); clearTimeout(this._wd); this._raf = requestAnimationFrame(tick); this._wd = setTimeout(() => { if (!document.hidden && this.isConnected) tick(performance.now()); }, 160); };
-    const tick = now => { next(); if (now - last < 31) return; last = now; paint(); };
+    const next = () => { cancelAnimationFrame(this._raf); clearTimeout(this._wd); this._raf = requestAnimationFrame(tick); this._wd = setTimeout(() => { if (!quiet() && this.isConnected) tick(performance.now()); }, 160); };
+    const tick = now => { if (resting()) return; next(); if (now - last < 31) return; last = now; paint(); };
+    this._offRest?.(); this._offRest = onRest(r => { if (!r && this.isConnected) next(); });
     paint(); next();
   }
-  disconnectedCallback() { cancelAnimationFrame(this._raf); clearTimeout(this._wd); }
+  disconnectedCallback() { cancelAnimationFrame(this._raf); clearTimeout(this._wd); this._offRest?.(); this._offRest = null; }
 }
 if (!customElements.get("hcn-abs")) customElements.define("hcn-abs", Moving);
 /** does this background move? Not with the page's switch off, the Animations switch off, reduced motion or performance mode */

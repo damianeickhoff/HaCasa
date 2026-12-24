@@ -169,4 +169,8 @@ export const motionStyles = `
   /* reduced motion: the OS setting or the Animations switch in Appearance */
   :host(.still) *,:host(.still) *::before,:host(.still) *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   :host(.still) .bg{animation:none}
+  /* at rest (rest.js): the decoration stops where it is; information (blinks, fans, loading) keeps going */
+  :host(.rest) :is(.sky,.wxi,.nap,.pwx,.hglow,.lwave,.lring,.lglow,.lscreen,.bg),:host(.rest) :is(.sky,.wxi,.nap,.pwx) :is(*,*::before,*::after),:host(.rest) .sky::before,:host(.rest) .sky::after{animation-play-state:paused!important}
+  /* the weather card's clouds drift across its text: stopped they could stay on the temperature, so at rest they fade out (the card as it is between two clouds) */
+  :host(.rest) .card .sky :is(.sk-cl,.sk-sb){opacity:0!important;transition:opacity 1s}
 `;
