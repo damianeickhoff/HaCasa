@@ -40,7 +40,7 @@ export class CamSnap extends LitElement {
   // the stream URL with a fresh cache-buster; `stream` carries the newest token (tokens rotate)
   _liveUrl() { return this.stream ? `${this.stream}${this.stream.includes("?") ? "&" : "?"}r=${Date.now()}` : null; }
   // open a new connection next to the shown one; it takes over on its first frame (_liveIn)
-  _renew() { clearTimeout(this._rt); if (!this.live || this.paused || !this.isConnected || document.hidden || !this._inView) return; const url = this._liveUrl(); if (!url) return; if (this._liveSrc) this._nextSrc = url; else this._liveSrc = url; this._rt = setTimeout(() => this._renew(), LIVE_RENEW); }
+  _renew() { clearTimeout(this._rt); if (!this.live || this.paused || !this.isConnected || document.hidden || !this._inView) return; const url = this._liveUrl(); if (!url) return; if (this._liveSrc) { this._close(this._nextSrc); this._nextSrc = url; } else this._liveSrc = url; /* a next stream that has not sent a frame yet is replaced, not left open */ this._rt = setTimeout(() => this._renew(), LIVE_RENEW); }
   _liveIn(url) { if (url !== this._nextSrc) return; this._close(this._liveSrc); this._liveSrc = url; this._nextSrc = null; }
   // taking an <img> out of the page does not end its MJPEG download in Chromium; dropping its src does
   _close(url) { if (!url) return; for (const i of this.renderRoot?.querySelectorAll?.("img") || []) if (i.getAttribute("src") === url) i.removeAttribute("src"); }
