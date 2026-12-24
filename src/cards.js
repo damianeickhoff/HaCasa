@@ -597,7 +597,7 @@ export function roomCameraCard(p, e) {
   const s = e.state, un = unavailable(s), pic = s?.attributes?.entity_picture || null;
   return html`<div class=${classMap({ card: true, cam: !un, unavailable: un })}
       ${pressDir(p, { tap: () => p.openPopup({ type: "camera", s }), hold: () => p.moreInfo(e.id) })}>
-    ${pic && !un ? html`<hcn-cam-snap .src=${pic} .stream=${camStream(s)} .live=${!!cardCfg(p, e.id).live}></hcn-cam-snap>` : nothing}
+    ${pic && !un ? html`<hcn-cam-snap .src=${pic} .stream=${camStream(s)} .live=${!!cardCfg(p, e.id).live} .paused=${!!p.idle}></hcn-cam-snap>` : nothing}
     ${un ? ua("camera") : nothing}
     <div class="n">${label(p, e)}</div>
     <div class="s">${un ? napLine(e.id, "camera") : s.state === "recording" ? t("Neemt op") : s.state === "streaming" ? t("Live") : t("Camera")}</div>
