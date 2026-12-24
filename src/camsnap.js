@@ -41,9 +41,11 @@ export class CamSnap extends LitElement {
   _liveUrl() { return this.stream ? `${this.stream}${this.stream.includes("?") ? "&" : "?"}r=${Date.now()}` : null; }
   // open a new connection next to the shown one; it takes over on its first frame (_liveIn)
   _renew() { clearTimeout(this._rt); if (!this.live || this.paused || !this.isConnected || document.hidden || !this._inView) return; const url = this._liveUrl(); if (!url) return; if (this._liveSrc) this._nextSrc = url; else this._liveSrc = url; this._rt = setTimeout(() => this._renew(), LIVE_RENEW); }
-  _liveIn(url) { if (url !== this._nextSrc) return; this._liveSrc = url; this._nextSrc = null; }
+  _liveIn(url) { if (url !== this._nextSrc) return; this._close(this._liveSrc); this._liveSrc = url; this._nextSrc = null; }
+  // taking an <img> out of the page does not end its MJPEG download in Chromium; dropping its src does
+  _close(url) { if (!url) return; for (const i of this.renderRoot?.querySelectorAll?.("img") || []) if (i.getAttribute("src") === url) i.removeAttribute("src"); }
   _liveErr(url) {
-    if (url === this._nextSrc) { this._nextSrc = null; } // the old stream keeps playing; try again shortly
+    if (url === this._nextSrc) { this._close(url); this._nextSrc = null; } // the old stream keeps playing; try again shortly
     clearTimeout(this._rt); this._rt = setTimeout(() => this._renew(), LIVE_RETRY);
   }
 
@@ -53,7 +55,7 @@ export class CamSnap extends LitElement {
     if (now) this._load(); this._t = setInterval(() => this._load(), this.interval);
   }
   // also closes a live stream: an <img> without a src drops its connection
-  _stop() { clearInterval(this._t); this._t = null; clearTimeout(this._rt); this._rt = null; this._liveSrc = null; this._nextSrc = null; }
+  _stop() { clearInterval(this._t); this._t = null; clearTimeout(this._rt); this._rt = null; this._close(this._liveSrc); this._close(this._nextSrc); this._liveSrc = null; this._nextSrc = null; }
 
   async _load() {
     if (!this.src || this.paused || document.hidden || !this._inView) return;
