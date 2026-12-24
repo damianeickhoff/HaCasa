@@ -388,7 +388,7 @@ function security(p) {
     const roomName = inRoom(s.entity_id)?.name || "";
     return html`<div class=${classMap({ card: true, cam: true, unavailable: unavailable(s), secoff: off(s.entity_id) })}
         ${pressDir(p, { tap: tap(s.entity_id, () => p.openPopup({ type: "camera", s })), hold: pick ? null : () => p.moreInfo(s.entity_id) })}>
-      ${pic ? html`<hcn-cam-snap .src=${pic} .stream=${camStream(s)} .live=${!!cardCfg(p, s.entity_id).live}></hcn-cam-snap>` : nothing}
+      ${pic ? html`<hcn-cam-snap .src=${pic} .stream=${camStream(s)} .live=${!!cardCfg(p, s.entity_id).live} .paused=${!!p.idle}></hcn-cam-snap>` : nothing}
       <div class="n">${s.attributes.friendly_name || s.entity_id}</div>
       <div class="s">${unavailable(s) ? t("Onbereikbaar") : s.state === "recording" ? t("Neemt op") : s.state === "streaming" ? t("Live") : roomName || t("Inactief")}</div>
       ${!pic ? html`<div class="i">${ico("mdi:cctv")}</div>` : nothing}

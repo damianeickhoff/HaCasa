@@ -9,6 +9,7 @@
 // camera) after 5 minutes, so on its own a live card froze after at most 5 minutes. The stream is therefore
 // renewed every LIVE_RENEW ms on a second, hidden <img>, swapped in on its first frame so there is no blank
 // moment; and, like the snapshots, it is closed while the tab is hidden or the card is out of view.
+// `paused` (the panel's screensaver covering the card) stops both, as an IntersectionObserver cannot see that.
 import { LitElement, html, css, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 
@@ -17,7 +18,7 @@ const LIVE_RENEW = 60000;
 const LIVE_RETRY = 3000;
 
 export class CamSnap extends LitElement {
-  static properties = { src: { type: String }, stream: { type: String }, live: { type: Boolean }, interval: { type: Number }, _cur: { state: true }, _prev: { state: true }, _liveSrc: { state: true }, _nextSrc: { state: true } };
+  static properties = { src: { type: String }, stream: { type: String }, live: { type: Boolean }, paused: { type: Boolean }, interval: { type: Number }, _cur: { state: true }, _prev: { state: true }, _liveSrc: { state: true }, _nextSrc: { state: true } };
   static styles = css`
     :host{display:block;position:absolute;inset:0;overflow:hidden;background:rgba(var(--hc-shade-rgb),.25)}
     img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
@@ -25,13 +26,13 @@ export class CamSnap extends LitElement {
     img.next{opacity:0}
     @keyframes out{to{opacity:0}}
   `;
-  constructor() { super(); this.interval = INTERVAL; this.live = false; this._cur = null; this._prev = null; this._liveSrc = null; this._nextSrc = null; this._gen = 0; this._inView = true; this._onVis = () => { if (document.hidden) this._stop(); else if (this._inView) this._start(true); }; }
+  constructor() { super(); this.interval = INTERVAL; this.live = false; this.paused = false; this._cur = null; this._prev = null; this._liveSrc = null; this._nextSrc = null; this._gen = 0; this._inView = true; this._onVis = () => { if (document.hidden) this._stop(); else if (this._inView) this._start(true); }; }
   connectedCallback() { super.connectedCallback(); document.addEventListener("visibilitychange", this._onVis); this._start(true);
     // no downloads while scrolled out of view (or on a page that is not shown)
     if (window.IntersectionObserver) { this._io = new IntersectionObserver(es => { const v = es[es.length - 1].isIntersecting; if (v === this._inView) return; this._inView = v; if (!v) this._stop(); else if (!document.hidden) this._start(true); }); this._io.observe(this); } }
   disconnectedCallback() { super.disconnectedCallback(); document.removeEventListener("visibilitychange", this._onVis); this._io?.disconnect(); this._io = null; this._inView = true; this._stop(); clearTimeout(this._pt); this._gen++; }
   updated(ch) {
-    if (ch.has("live") && ch.get("live") !== undefined) this._start(true); // the first value was taken in connectedCallback
+    if ((ch.has("live") && ch.get("live") !== undefined) || (ch.has("paused") && ch.get("paused") !== undefined)) this._start(true); // the first values were taken in connectedCallback
     else if (this.live && ch.has("stream") && !this._liveSrc && !this._nextSrc) this._start(true);
     else if (!this.live && ch.has("src") && ch.get("src") !== undefined && !this._cur) this._load();
   }
@@ -39,7 +40,7 @@ export class CamSnap extends LitElement {
   // the stream URL with a fresh cache-buster; `stream` carries the newest token (tokens rotate)
   _liveUrl() { return this.stream ? `${this.stream}${this.stream.includes("?") ? "&" : "?"}r=${Date.now()}` : null; }
   // open a new connection next to the shown one; it takes over on its first frame (_liveIn)
-  _renew() { clearTimeout(this._rt); if (!this.live || !this.isConnected || document.hidden || !this._inView) return; const url = this._liveUrl(); if (!url) return; if (this._liveSrc) this._nextSrc = url; else this._liveSrc = url; this._rt = setTimeout(() => this._renew(), LIVE_RENEW); }
+  _renew() { clearTimeout(this._rt); if (!this.live || this.paused || !this.isConnected || document.hidden || !this._inView) return; const url = this._liveUrl(); if (!url) return; if (this._liveSrc) this._nextSrc = url; else this._liveSrc = url; this._rt = setTimeout(() => this._renew(), LIVE_RENEW); }
   _liveIn(url) { if (url !== this._nextSrc) return; this._liveSrc = url; this._nextSrc = null; }
   _liveErr(url) {
     if (url === this._nextSrc) { this._nextSrc = null; } // the old stream keeps playing; try again shortly
@@ -47,7 +48,7 @@ export class CamSnap extends LitElement {
   }
 
   _start(now) {
-    this._stop(); if (!this._inView || document.hidden) return;
+    this._stop(); if (this.paused || !this._inView || document.hidden) return;
     if (this.live) { this._renew(); return; }
     if (now) this._load(); this._t = setInterval(() => this._load(), this.interval);
   }
@@ -55,7 +56,7 @@ export class CamSnap extends LitElement {
   _stop() { clearInterval(this._t); this._t = null; clearTimeout(this._rt); this._rt = null; this._liveSrc = null; this._nextSrc = null; }
 
   async _load() {
-    if (!this.src || document.hidden || !this._inView) return;
+    if (!this.src || this.paused || document.hidden || !this._inView) return;
     const gen = ++this._gen;
     const url = `${this.src}${this.src.includes("?") ? "&" : "?"}t=${Date.now()}`;
     const img = new Image();
