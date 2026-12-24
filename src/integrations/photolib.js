@@ -27,6 +27,9 @@ const isFolder = c => c.can_expand && !isPhoto(c);
 /** "_A644286.jpg" → "_A644286", "summer_2024-beach.jpeg" → "summer 2024-beach" */
 export const photoName = v => String(v || "").replace(/\.(jpe?g|png|webp|gif|heic|avif|bmp|tiff?)$/i, "").replace(/_+/g, " ").trim() || String(v || "");
 const stale = k => Date.now() - (PH.signed.get(k) || 0) > RESIGN;
+/** a signing that failed (Home Assistant restarting, offline) is tried again after RETRY, not after RESIGN */
+const RETRY = 60e3;
+const failed = k => PH.signed.set(k, Date.now() - RESIGN + RETRY);
 const later = p => { if (PH.redraw) return; PH.redraw = setTimeout(() => { PH.redraw = null; p._phCache = null; p.requestUpdate(); }, 60); };
 const browse = (p, id) => p.hass.callWS({ type: "media_source/browse_media", media_content_id: id });
 /** a photo at the top of the media folder comes back as …/local/./photo.png, and Home Assistant signs that path with the
@@ -81,7 +84,7 @@ export function photoUrl(p, id) {
   const old = PH.url.get(id);   // while it is signed again, the old address (still valid for hours) stays
   if (PH.url.has(id) && !stale("u" + id)) return old;
   if (!PH.urlBusy.has(id)) { PH.urlBusy.add(id);
-    resolve(p, id).then(r => { PH.url.set(id, r?.url || old || ""); PH.signed.set("u" + id, Date.now()); }).catch(() => { if (!old) PH.url.set(id, ""); PH.signed.set("u" + id, Date.now()); })
+    resolve(p, id).then(r => { PH.url.set(id, r?.url || old || ""); if (r?.url) PH.signed.set("u" + id, Date.now()); else failed("u" + id); }).catch(() => { if (!old) PH.url.set(id, ""); failed("u" + id); })
       .finally(() => { PH.urlBusy.delete(id); later(p); }); }
   return old || "";
 }
@@ -93,7 +96,7 @@ export function thumbUrl(p, x) {
   const old = PH.sig.get(th);
   if (PH.sig.has(th) && !stale("s" + th)) return old;
   PH.sig.set(th, old || ""); PH.signed.set("s" + th, Date.now());   // one request at a time: the time is set at once
-  p.hass.callWS({ type: "auth/sign_path", path: th, expires: 86400 }).then(r => PH.sig.set(th, r?.path || old || "")).catch(() => {}).finally(() => later(p));
+  p.hass.callWS({ type: "auth/sign_path", path: th, expires: 86400 }).then(r => { PH.sig.set(th, r?.path || old || ""); if (!r?.path) failed("s" + th); }).catch(() => failed("s" + th)).finally(() => later(p));
   return old || "";
 }
 /** every photo in a folder and its subfolders (breadth first, at most `max`), for the slideshow and the tile; fills in while
