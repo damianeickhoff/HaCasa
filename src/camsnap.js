@@ -27,8 +27,10 @@ export class CamSnap extends LitElement {
     @keyframes out{to{opacity:0}}
   `;
   constructor() { super(); this.interval = INTERVAL; this.live = false; this.paused = false; this._cur = null; this._prev = null; this._liveSrc = null; this._nextSrc = null; this._gen = 0; this._inView = true; this._onVis = () => { if (document.hidden) this._stop(); else if (this._inView) this._start(true); }; }
-  connectedCallback() { super.connectedCallback(); document.addEventListener("visibilitychange", this._onVis); this._start(true);
-    // no downloads while scrolled out of view (or on a page that is not shown)
+  connectedCallback() { super.connectedCallback(); document.addEventListener("visibilitychange", this._onVis);
+    // no downloads while scrolled out of view (or on a page that is not shown); with an observer, nothing starts until it has
+    // seen the card, so a card below the fold does not open a stream only to close it again
+    this._inView = !window.IntersectionObserver; this._start(true);
     if (window.IntersectionObserver) { this._io = new IntersectionObserver(es => { const v = es[es.length - 1].isIntersecting; if (v === this._inView) return; this._inView = v; if (!v) this._stop(); else if (!document.hidden) this._start(true); }); this._io.observe(this); } }
   disconnectedCallback() { super.disconnectedCallback(); document.removeEventListener("visibilitychange", this._onVis); this._io?.disconnect(); this._io = null; this._inView = true; this._stop(); clearTimeout(this._pt); this._gen++; }
   updated(ch) {
