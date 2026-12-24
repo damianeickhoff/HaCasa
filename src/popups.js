@@ -590,7 +590,9 @@ export function renderPopup(p, pop) {
     case "energy": return energyPopup(p, pop, UI());
     case "camera": {
       const s = hass.states[pop.s.entity_id] || pop.s;
-      const src = camStream(s);
+      // Home Assistant ends a proxied MJPEG stream after 5 minutes and the <img> just keeps its last frame: ask again every minute
+      // (the panel redraws at least once a minute for its clock). A new src keeps the old frame until the new one arrives.
+      const live = camStream(s), src = live && `${live}${live.includes("?") ? "&" : "?"}r=${Math.floor(Date.now() / 60e3)}`;
       // a camera that streams (HLS/WebRTC) plays in Home Assistant's own player, like its details dialog: some have no usable MJPEG stream (#189)
       const haPlayer = ((s.attributes.supported_features & 2) || pop.imgErr) && !unavailable(s) && haCamPlayer(p);
       const camRoom = p.rooms.find(r => r.ents.cameras.some(c => c.id === s.entity_id)), bell = p.config.home?.doorbell;
