@@ -2,6 +2,7 @@
 // fest-land.js (and fest-things.js). The live landscapes get what festOf() says as part of their settings (saver-land.js), any
 // other background gets a layer on top (festLayer), and the home page a garland, a sticker and a greeting.
 // config.fest: { seasons: true, days: true, day: { king: false, … } (only what differs from the default), land, bg, cards, corners, bar, home: false }
+import { quiet, onRest } from "./rest.js";
 import { html, nothing } from "lit";
 import { t } from "./i18n.js";
 import { homeAt } from "./astro.js";
@@ -74,9 +75,9 @@ class Fest extends HTMLElement {
     if (!this.shadowRoot) this.attachShadow({ mode: "open" }).innerHTML = "<style>:host{display:block;pointer-events:none}canvas{width:100%;height:100%;display:block}</style><canvas></canvas>";
     this.k = this.shadowRoot.querySelector("canvas"); this.g = this.k.getContext("2d"); this.kind = this.getAttribute("kind"); this.read();
     this.ro = new ResizeObserver(() => this.go()); this.ro.observe(this);
-    this.vis = () => { if (!document.hidden) this.go(); }; document.addEventListener("visibilitychange", this.vis); this.go();
+    this.vis = () => { if (!quiet()) this.go(); }; document.addEventListener("visibilitychange", this.vis); this.offRest = onRest(r => { if (!r && !document.hidden) this.go(); }); this.go();
   }
-  disconnectedCallback() { cancelAnimationFrame(this.raf); this.ro?.disconnect(); document.removeEventListener("visibilitychange", this.vis); }
+  disconnectedCallback() { cancelAnimationFrame(this.raf); this.ro?.disconnect(); document.removeEventListener("visibilitychange", this.vis); this.offRest?.(); }
   attributeChangedCallback() { if (this.k) { this.read(); this.go(); } }
   read() { this.o = JSON.parse(this.getAttribute("cfg") || "{}"); this.m = null; }
   /** the light and the weather outside, worked out again twice a minute */
@@ -90,7 +91,7 @@ class Fest extends HTMLElement {
       const t0 = performance.now(), what = o.day || o.season; if (kind === "hat") g.setTransform(q, 0, 0, q, 34 * q, 42 * q); if (kind === "bg") { g.setTransform(Hh / 900, 0, 0, Hh / 900, 0, 0); festLoose(g, T, w / h * 900, o, this.moment(w / h * 900)); } else { if (kind !== "hat") g.setTransform(q, 0, 0, q, 0, 0); if (kind === "top") festCorners(g, T, w, o, clamp(w / 1280, .56, 1.3), w < 600); else if (kind === "hat") hat(g, o.day, T, this.parentNode.clientWidth || 46, innerWidth < 600); else if (kind === "garland") garland(g, what, w, T); else sticker(g, what, w / 2, h / 2, w * .4, 0, 0, 0); }
       const ms = performance.now() - t0; this.ms = this.ms ? this.ms * .95 + ms * .05 : ms; if (this.ms > 14 && (this.n = (this.n || 0) + 1) > 90) this.slow = true;   // can't keep up: 20 frames
     }
-    if (!still && !document.hidden) this.raf = requestAnimationFrame(x => this.tick(x));
+    if (!still && !quiet()) this.raf = requestAnimationFrame(x => this.tick(x));
   }
 }
 if (!customElements.get("hcn-fest")) customElements.define("hcn-fest", Fest);
