@@ -174,4 +174,4 @@ if (!customElements.get("hcn-abs")) customElements.define("hcn-abs", Moving);
 /** does this background move? Not with the page's switch off, the Animations switch off, reduced motion or performance mode */
 export const abstractMoves = (p, look) => look?.bgMove !== "off" && !p.classList.contains("still") && !p.classList.contains("calm");
 /** what goes inside the page's .bg: the moving version of a built-in background */
-export const abstractLayer = (p, v, look) => isLand(v) ? landLayer(p, v, abstractMoves(p, look)) : find(v) && abstractMoves(p, look) ? html`<hcn-abs bg=${v}></hcn-abs>` : nothing;
+export const abstractLayer = (p, v, look) => isLand(v) ? landLayer(p, v, abstractMoves(p, look)) : find(v) && abstractMoves(p, look) && !p.idle ? html`<hcn-abs bg=${v}></hcn-abs>` : nothing;   // not behind the screensaver: it covers the page
