@@ -18,12 +18,15 @@ import { phoRoom, phoBg, phpStyles } from "./phpage.js";
 /** sources that hold pictures (the domain in media-source://<domain>); cameras, TTS, radio and video libraries are left out */
 const SOURCES = ["media_source", "immich", "synology_dsm", "google_photos"];
 const CAP = 120, TTL = 15 * 60000;
-const PH = { roots: null, rootsAt: 0, rootsBusy: false, nodes: new Map(), busy: new Set(), url: new Map(), urlBusy: new Set(), sig: new Map(), all: new Map(), redraw: null };
+/** addresses are signed for 24 h (resolve, sign_path): sign again after half of that, so a tablet that is never reloaded keeps its pictures */
+const RESIGN = 12 * 3600e3;
+const PH = { roots: null, rootsAt: 0, rootsBusy: false, nodes: new Map(), busy: new Set(), url: new Map(), urlBusy: new Set(), sig: new Map(), signed: new Map(), all: new Map(), redraw: null };
 
 const isPhoto = c => c.media_class === "image" || /^image\//.test(c.media_content_type || "");
 const isFolder = c => c.can_expand && !isPhoto(c);
 /** "_A644286.jpg" → "_A644286", "summer_2024-beach.jpeg" → "summer 2024-beach" */
 export const photoName = v => String(v || "").replace(/\.(jpe?g|png|webp|gif|heic|avif|bmp|tiff?)$/i, "").replace(/_+/g, " ").trim() || String(v || "");
+const stale = k => Date.now() - (PH.signed.get(k) || 0) > RESIGN;
 const later = p => { if (PH.redraw) return; PH.redraw = setTimeout(() => { PH.redraw = null; p._phCache = null; p.requestUpdate(); }, 60); };
 const browse = (p, id) => p.hass.callWS({ type: "media_source/browse_media", media_content_id: id });
 /** a photo at the top of the media folder comes back as …/local/./photo.png, and Home Assistant signs that path with the
@@ -75,20 +78,23 @@ export const phoReady = p => p.config.photos?.off !== true && !!p.hass && (roots
 
 /** the address of a picture to show: signed by Home Assistant; "" until it is known */
 export function photoUrl(p, id) {
-  if (PH.url.has(id)) return PH.url.get(id);
+  const old = PH.url.get(id);   // while it is signed again, the old address (still valid for hours) stays
+  if (PH.url.has(id) && !stale("u" + id)) return old;
   if (!PH.urlBusy.has(id)) { PH.urlBusy.add(id);
-    resolve(p, id).then(r => PH.url.set(id, r?.url || "")).catch(() => PH.url.set(id, ""))
+    resolve(p, id).then(r => { PH.url.set(id, r?.url || old || ""); PH.signed.set("u" + id, Date.now()); }).catch(() => { if (!old) PH.url.set(id, ""); PH.signed.set("u" + id, Date.now()); })
       .finally(() => { PH.urlBusy.delete(id); later(p); }); }
-  return "";
+  return old || "";
 }
 /** a card's picture: the source's thumbnail (signed when it is a Home Assistant path), else the photo itself */
 export function thumbUrl(p, x) {
   const th = x.thumb;
   if (!th) return photoUrl(p, x.id);
   if (!th.startsWith("/") || /authSig=/.test(th)) return th;
-  if (PH.sig.has(th)) return PH.sig.get(th);
-  PH.sig.set(th, ""); p.hass.callWS({ type: "auth/sign_path", path: th, expires: 86400 }).then(r => PH.sig.set(th, r?.path || "")).catch(() => {}).finally(() => later(p));
-  return "";
+  const old = PH.sig.get(th);
+  if (PH.sig.has(th) && !stale("s" + th)) return old;
+  PH.sig.set(th, old || ""); PH.signed.set("s" + th, Date.now());   // one request at a time: the time is set at once
+  p.hass.callWS({ type: "auth/sign_path", path: th, expires: 86400 }).then(r => PH.sig.set(th, r?.path || old || "")).catch(() => {}).finally(() => later(p));
+  return old || "";
 }
 /** every photo in a folder and its subfolders (breadth first, at most `max`), for the slideshow and the tile; fills in while
  *  the folders arrive. id null = all sources */
@@ -138,8 +144,8 @@ export const metaOn = p => p.config.photos?.meta !== false;
 function saveMeta() { clearTimeout(MQ.saveT); MQ.saveT = setTimeout(() => { while (META.size > MMAX) META.delete(META.keys().next().value);
   try { localStorage.setItem(MKEY, JSON.stringify(Object.fromEntries(META))); } catch { } }, 2000); }
 async function readMeta(p, id) {
-  let u = PH.url.get(id);
-  if (!u) { u = (await resolve(p, id).catch(() => null))?.url || ""; if (u) PH.url.set(id, u); }
+  let u = stale("u" + id) ? "" : PH.url.get(id);
+  if (!u) { u = (await resolve(p, id).catch(() => null))?.url || ""; if (u) { PH.url.set(id, u); PH.signed.set("u" + id, Date.now()); } }
   if (!u || (u.startsWith("data:") && !u.startsWith("data:image/jpeg"))) return {};
   const r = await fetch(u, { headers: { Range: "bytes=0-131071" } });
   if (!r.ok) return {};
@@ -246,9 +252,9 @@ class Slides extends LitElement {
       const s = o.indexOf((this.start || 0) % Math.max(1, n)); this._order = [...o.slice(s), ...o.slice(0, s)]; }
     return this._order; }
   async url(x) {
-    if (this._urls.has(x.id)) return this._urls.get(x.id);
+    const c = this._urls.get(x.id); if (c && Date.now() - c.at < RESIGN) return c.u;   // signed for 24 h: a slideshow left running signs again
     const u = (await resolve(this, x.id).catch(() => null))?.url || "";
-    this._urls.set(x.id, u); return u;
+    this._urls.set(x.id, { u, at: Date.now() }); return u;
   }
   /** show the photo `step` places on (0 = the first), skipping ones that do not load */
   async go(step) {
