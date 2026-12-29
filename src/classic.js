@@ -174,7 +174,7 @@ export const classicStyles = `
   :host(.classic) .card.wxsky>.sky:not(.drawn,.simple){inset:-4px}   /* its blur fades the edge */
   :host(.classic:not(.wxdc)) .card.wxsky .snt .pp:not(.dry){color:var(--k-rain)}
   :host(.classic.wxdc) .popup.wxsky{border-width:0}   /* the same light rim, around the sky of the popup */
-  :host(.classic) .popup :is(.fc.hours.h8,.wkpi.kc>div){background:rgba(var(--k-rgb),.045)}
+  :host(.classic) .popup .fc.hours.h8{background:rgba(var(--k-rgb),.045)}
   :host(.classic) .popup :is(.fc.hours.h8 div em,.wd em){color:var(--k-rain)}
   :host(.classic) .popup .wd .range{background:rgba(var(--k-rgb),.1)}
   :host(.classic) .popup .rain i{background:var(--k-blue);opacity:1}
