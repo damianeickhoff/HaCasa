@@ -270,7 +270,18 @@ The card knows three styles, chosen in its settings:
 </figure>
 </div>
 
-During the week it shows which bin is next, and when. From **16:00 on the day before**, it asks you to put the bin out. Tap **It's out** and it stops asking. When an administrator taps it, that counts for every screen in the house. From anyone else it counts on the screens where they are logged in. Tapped too soon? The card's popup has **Not out yet**.
+The card shows each pickup for today and tomorrow. Open the popup to mark a bin as put out. On pickup day, you can mark it as brought in. The completed pickup leaves the card and stays in the popup for the rest of the day, where you can undo it. From 16:00 the evening before, the card reminds you which bins still need to go out.
+
+By default, changes made by an administrator count for the household when shared profiles are available. Other changes count on the screens signed in as that user. In **Settings → Connections → Waste**, an administrator can use **Generate status helpers** to create and link a text helper for each unlinked waste type with its own pickup sensor. Save the settings to keep those links. If a previously generated helper still exists, generating again can reuse it. Under **Status helpers**, you can link, replace or unlink a helper per waste type. Use a separate helper per type, with a maximum length of at least 64 characters. This lets users with write access to the helper share the status, and lets Home Assistant automations read it. A sensor that lists several waste types in one schedule supports separate confirmations in HaCasa. Linking helpers requires an individual pickup sensor per type.
+
+The helper stores a JSON object keyed by pickup date. New entries are arrays with the status (`pending`, `out` or `in`), time in Unix seconds and the Home Assistant user ID when available. Notification actions use a device ID if Home Assistant does not provide a user ID. Older helpers can contain a plain status for a date. An automation can read both formats:
+
+```jinja
+{% set entry = (states('input_text.gft_status') | from_json({})).get(now().date().isoformat(), 'pending') %}
+{{ (entry if entry is string else entry[0]) == 'out' }}
+```
+
+With a status helper linked, an administrator can enable **Waste reminders** and choose Companion App devices and participating waste types. On Save, HaCasa creates missing Home Assistant automations. You can enable the two reminders independently and change their times (both default to 18:00 in Home Assistant). Press and hold a notification to mark its pickup, repeat it in an hour, or repeat a put-out reminder at 07:00 on pickup day. A snoozed reminder goes to the requesting device and runs while Home Assistant stays online. HaCasa labels the managed helpers and automations **HaCasa**. Text helpers used for reminders need a maximum length of 255 characters; HaCasa can update helpers created in Home Assistant's UI.
 
 **Finding the pickups.** HaCasa finds the sensors and calendars of most waste integrations by itself, such as Afvalbeheer, Afvalwijzer, Waste Collection Schedule, Garbage Collection, Twente Milieu, ReCollect Waste, Ridwell and Abfall+. Sensors that hold a date and are named after waste work too. Found the wrong ones, or none? Choose them yourself, one sensor per kind of waste, in the card's settings or under **Settings → Connections → Waste**. Each kind has a name and a colour, and you can change both.
 

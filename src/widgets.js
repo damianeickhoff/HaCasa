@@ -23,7 +23,7 @@ import { loadGraph, fmtVal } from "./graph.js";
 import { onDevice } from "./dynamic.js";
 import { HOLIDAYS, holidayName, holidayNext, holidayOn } from "./fest.js";
 import { pollenSources, pollenCards } from "./pollen.js";
-import { wasteOut } from "./waste-card.js";
+import { pickupNear, WASTE_EVENING, wasteEntries, wasteStatus } from "./waste-status.js";
 
 const MIN = 60000, DAY = 864e5, HOLD = 10 * MIN, CALM = MIN;
 const clock = d => d.toLocaleTimeString(locale(), timeOpts());
@@ -66,8 +66,8 @@ const todayCals = (p, c) => c.cals?.length ? c.cals.filter(id => p.hass.states[i
 const eventsOf = (p, c) => { const on = new Set(todayCals(p, c)); return (p.cardEvents?.length ? p.cardEvents : p.events || []).filter(ev => on.has(ev.cal)); };
 /** "Bio vanavond buiten": the next pickup when it is today or tomorrow */
 function wasteLine(p, now) {
-  const w = (p.home.waste || []).find(x => x.days === 0 || x.days === 1); if (!w) return "";
-  return w.days === 0 ? t("{n} wordt vandaag opgehaald", { n: w.label }) : wasteOut(w) ? t("{n} staat buiten", { n: w.label }) : now.getHours() >= 16 ? t("{n} moet naar buiten", { n: w.label }) : t("{n} vanavond buiten", { n: w.label });
+  const w = wasteEntries(p, p.home.waste || []).find(x => pickupNear(x) && wasteStatus(p, x) !== "in"); if (!w) return "";
+  return w.days === 0 ? t("{n} wordt vandaag opgehaald", { n: w.label }) : wasteStatus(p, w) === "out" ? t("{n} staat buiten", { n: w.label }) : now.getHours() >= WASTE_EVENING ? t("{n} moet naar buiten", { n: w.label }) : t("{n} vanavond buiten", { n: w.label });
 }
 const WAYS = () => [["bike", t("Fietsen"), "bike", "mdi:bike"], ["walk", t("Lopen"), null, "mdi:walk"], ["car", t("Rijden"), "car", "mdi:car"], ["bus", t("OV"), null, "mdi:bus"]];
 export const leaveWays = WAYS;

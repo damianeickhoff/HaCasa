@@ -60,9 +60,12 @@ export function globalCardFields(p, key, draft, upd, row) {
   }
   const house = houseEditable();   // the sensors are the whole home's: only an admin can change them
   if (key === "energy") return house ? energyFields(p, cur("home", "energy") || {}, (k, v) => put("home", "energy", { ...(cur("home", "energy") || {}), [k]: v }), row, key) : nothing;
-  if (key === "waste") return html`
+  if (key === "waste") {
+    const popup = p.popup;
+    return html`
     ${row(t("Stijl"), html`<div class="seg">${[[undefined, t("Aan de stoep")], ["bin", t("Eén grote bak")], ["plain", t("Alleen tekst")]].map(([v, l]) => html`<button class=${(["bin", "plain"].includes(draft.show) ? draft.show : undefined) === v ? "on" : ""} @click=${() => upd({ show: v })}>${l}</button>`)}</div>`, t("de avond ervoor, vanaf 16:00, vraagt de kaart om de bak buiten te zetten"))}
-    ${house ? row(t("Ophaaldagen"), wasteFields(p, cur("home", "waste"), v => put("home", "waste", v)), t("een sensor per soort afval; geldt voor het hele paneel")) : nothing}`;
+    ${house ? row(t("Ophaaldagen"), wasteFields(p, cur("home", "waste"), v => put("home", "waste", v), () => p.popup === popup), t("een sensor per soort afval; geldt voor het hele paneel")) : nothing}`;
+  }
   if (key === "climate") return row(t("Thermostaat op de startpagina"), select(hass, "climate", cur("home", "climate"), v => put("home", "climate", v || undefined)), t("automatisch = de eerste thermostaat"));
   if (key === "security") return row(t("Alarm"), select(hass, "alarm_control_panel", cur("home", "alarm"), v => put("home", "alarm", v || undefined)), t("het alarmpaneel op de beveiligingskaart"));
   if (key === "scenes") {

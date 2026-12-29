@@ -39,7 +39,8 @@ import { washDataButtons, washDataRows } from "./integrations/washdata.js";
 import { actionCardEditor, addPopup, hiddenPopup, canEdit, isBuiltin, TPL_ASK, groupCandidates, hoursLabel, addKey } from "./edit.js";
 import { wasteList } from "./waste.js";
 import { binColor } from "./waste-art.js";
-import { wasteOutItems } from "./waste-card.js";
+import { wastePickupControls } from "./waste-card.js";
+import { pickupNear, wasteEntries } from "./waste-status.js";
 import { homeCards, templateOf, pressDir, lightState, addedCard, climateCard, climateModeLabel, coverText } from "./cards.js";
 import { GRAPH_HOURS, graphCard } from "./graph.js";
 import { topbarPopup } from "./topbar.js";
@@ -207,7 +208,7 @@ function cardForm(p, pop) {
     if (addWhy || p.notLoaded()) return;
     if (side) return commitAdd(p, { id, draft, gd, adding });
     const a = acts.filter(x => x && x.label && x.service), { _g, ...rest } = draft, cfg = { ...rest, actions: a.length ? a : undefined }, has = Object.values(cfg).some(v => v !== undefined);
-    if (_g) await p.saveGlobal(_g);
+    if (_g && await p.saveGlobal(_g) === false) return;
     if (adding.unhide) { await p.setHidden(adding.page, id, false); if (has) await p.saveCardSettings(id, cfg); }
     else if (made) { await p.saveUser({ [made]: [...(p.userConfig?.[made] || p.config[made] || []), { ...gd, room: adding.page }] }); if (has) await p.saveCardSettings(id, cfg); }
     else await addKey(p, adding.page, id, { cardCfg: has ? cfg : null, haArea: adding.place === "ha" && adding.page !== "home", hideIn: adding.hideOther && adding.place !== "ha" ? adding.other : null, configure: false });
@@ -320,7 +321,7 @@ function cardForm(p, pop) {
   </div>
   ${side ? nothing : html`<div class="foot"><div class="modes n2">
     ${adding ? html`<button class="on" ?disabled=${!!addWhy} @click=${addNow}>${t("Toevoegen")}</button><button @click=${() => p.openPopup(adding.back)}>${t("Terug")}</button>` : html`
-    <button class="on" @click=${async () => { const a = acts.filter(x => x && x.label && x.service), { _g, ...rest } = draft; await saveMade(); if (_g) await p.saveGlobal(_g); p.saveCardSettings(id, { ...rest, actions: a.length ? a : undefined }); }}>${p._studioLive ? t("Klaar") : t("Opslaan")}</button>
+    <button class="on" @click=${async () => { const a = acts.filter(x => x && x.label && x.service), { _g, ...rest } = draft; await saveMade(); if (_g && await p.saveGlobal(_g) === false) return; p.saveCardSettings(id, { ...rest, actions: a.length ? a : undefined }); }}>${p._studioLive ? t("Klaar") : t("Opslaan")}</button>
     <button @click=${() => { if (confirm(t("Weet je het zeker?"))) p.saveCardSettings(id, null); }}>${t("Herstel")}</button>`}
   </div>${addWhy ? html`<div class="fnote">${addWhy}</div>` : nothing}</div>`}`;
 }
@@ -508,10 +509,13 @@ export function renderPopup(p, pop) {
         <ul>${m.map(s => li(s.attributes.icon || "mdi:" + ({ light: "lightbulb-outline", switch: "toggle-switch-outline", cover: "window-shutter", media_player: "speaker", binary_sensor: "radiobox-marked", lock: "lock-outline", climate: "thermostat", fan: "fan" }[s.entity_id.split(".")[0]] || "circle-outline"),
           s.attributes.friendly_name || s.entity_id, String(hass.formatEntityState?.(s) ?? s.state), { on: isOn(s), sub: areaOf(s.entity_id), onclick: () => open(s) }))}</ul>`);
     }
-    case "waste":
-      return wrap(t("Afval"), home.waste[0] ? `${home.waste[0].label} ${wasteWhen(home.waste[0])}` : t("Geen data"), t("Ophaaldagen"), html`
-        ${wasteOutItems(p, home.waste) ? modes(wasteOutItems(p, home.waste), "n2") : nothing}
-        <ul>${home.waste.map((w, i) => li("mdi:trash-can-outline", html`<i class="dot" style="background:${binColor(w)}"></i>${w.label}`, wasteWhen(w), { on: i === 0, sub: w.days > 7 && w.date ? localDate(w.date).toLocaleDateString(locale(), { weekday: "long" }) : "" }))}</ul>`);
+    case "waste": {
+      const entries = wasteEntries(p, home.waste), later = entries.filter(w => !pickupNear(w));
+      return wrap(t("Afval"), t("Ophaaldagen"), "", html`
+        ${wastePickupControls(p, entries)}
+        ${later.length ? html`<ul>${later.map(w => li("mdi:trash-can-outline", html`<i class="dot" style="background:${binColor(w)}"></i>${w.label}`, wasteWhen(w), { sub: w.days > 7 && w.date ? localDate(w.date).toLocaleDateString(locale(), { weekday: "long" }) : "" }))}</ul>` : nothing}
+        ${!entries.length ? t("Geen data") : nothing}`);
+    }
     case "people":
       return wrap(t("Wie is thuis"), t("{n} van {m}", { n: home.home, m: home.persons.length }), home.persons.filter(atHome).map(s => s.attributes.friendly_name).join(", ") || t("Niemand thuis"), html`
         <ul>${home.persons.map(s => li("mdi:account-outline", s.attributes.friendly_name, atHome(s) ? t("Thuis") : s.state === "not_home" ? t("Weg") : s.state, { on: atHome(s), sub: personTravel(p, s) || relTime(s.last_changed), img: s.attributes.entity_picture || null }))}</ul>`);

@@ -11,7 +11,7 @@ import { t } from "./i18n.js";
 const HOUSE = new Set(["title", "setupDone", "importedAt", "templates", "modes", "situations", "situationEntity", "nightDim", "leavingArm", "leavingDoor", "leavingHide",
   "media", "music", "photos", "outUv", "outAqi"]);
 /** inside "home": the connections and the doorbell are the house's, the rest of the start page is personal */
-const HOUSE_HOME = new Set(["energy", "calendars", "waste", "doorbell", "birthdays", "planes"]);
+const HOUSE_HOME = new Set(["energy", "calendars", "waste", "wasteReminders", "doorbell", "birthdays", "planes"]);
 /** groups of the settings page that only an admin sees (the whole Connections section too) */
 export const HOUSE_GROUPS = new Set(["Situatie", "Modi", "Deurbel / camera-popup", "Templatekaarten", "Instellingenbestand", "Opnieuw beginnen"]);
 export const HOUSE_TABS = new Set(["conn"]);
