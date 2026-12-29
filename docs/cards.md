@@ -318,6 +318,8 @@ Security and Household appear by themselves when the entities exist. The others 
 | **Actions** | [your own buttons](#actions-card) | nothing |
 | **Garden** | watering zones as buttons, the next run and today's rain | switches or valves per zone (card settings) |
 
+Under **Settings → Connections → Alarm**, Home Assistant admins can choose the alarm used across HaCasa and enable **Show status only in HaCasa** for that alarm. The page, home card and top bar still show the live status. HaCasa hides the alarm mode controls and PIN keypad, and **I'm leaving** skips arming that panel. The setting is shared across HaCasa profiles on Home Assistant versions with system settings storage.
+
 ### Actions card
 
 A card with your own buttons. Each button has a name, an icon, an entity and an action. Leave the action empty for what makes sense: toggle a light or switch, start a script, run an automation. You see the card while you set it up.

@@ -4,6 +4,7 @@ import { wasteFields } from "./waste-fields.js";
 import { dynSettings } from "./dyn-settings.js";
 import { saverSettings, saverSettingsStyles } from "./saver-settings.js";
 import { festSettings } from "./fest-settings.js";
+import { alarmReadOnly, configuredAlarmId, hacasaAlarm } from "./alarm.js";
 import { situationOf, SITUATION_LABEL } from "./situation.js";
 // Settings page: edits a draft of the config and stores it per user with Home Assistant's
 // frontend user-data storage (frontend/set_user_data). config.json stays the base; user data overrides it.
@@ -195,13 +196,13 @@ export const ofDomains = (hass, doms) => {
 const _stripped = new WeakMap();
 /** how many settings differ between two configs, counted per value (a list counts as one) */
 const stripped = o => { if (!o || typeof o !== "object") return JSON.stringify(o); let v = _stripped.get(o); if (v === undefined) { v = JSON.stringify(o, (k, x) => x === undefined ? undefined : x); _stripped.set(o, v); } return v; };
-export const select = (hass, dom, v, on, { empty = t("automatisch"), filter = null, none = false, resetOnChange = false } = {}) => {
+export const select = (hass, dom, v, on, { empty = t("automatisch"), filter = null, none = false, resetOnChange = false, keepMissing = false } = {}) => {
   const all = ofDomains(hass, dom), opts = filter ? all.filter(filter) : all;
   return html`<select @change=${e => {
     const value = e.currentTarget.value || null;
     if (resetOnChange) e.currentTarget.value = "";
     on(value);
-  }}><option value="" ?selected=${!v}>${empty}</option>${none ? html`<option value="none" ?selected=${v === "none"}>${t("Geen")}</option>` : nothing}${opts.map(s => html`<option value=${s.entity_id} ?selected=${s.entity_id === v}>${s.attributes.friendly_name || s.entity_id}</option>`)}</select>`;
+  }}><option value="" ?selected=${!v}>${empty}</option>${none ? html`<option value="none" ?selected=${v === "none"}>${t("Geen")}</option>` : nothing}${keepMissing && v && !opts.some(s => s.entity_id === v) ? html`<option value=${v} selected>${v}</option>` : nothing}${opts.map(s => html`<option value=${s.entity_id} ?selected=${s.entity_id === v}>${s.attributes.friendly_name || s.entity_id}</option>`)}</select>`;
 };
 export const selectDoms = (hass, doms, v, on, empty = t("kies")) => {
   const opts = ofDomains(hass, doms);
@@ -389,7 +390,7 @@ export function renderSettings(p) {
         <button class="add" @click=${() => set("more", [...more, { label: "", icon: "mdi:link", path: "/" }])}>${t("+ pagina")}</button>`, { foot: t("eigen links naast de ingebouwde pagina's") })}`,
 
     home: () => html`
-      <div class="sbanner"><ha-icon icon="mdi:arrow-decision-outline"></ha-icon><div><b>${t("Kaartinstellingen staan nu op de kaart.")}</b> ${t("Weer, thermostaat, alarm, scènes, verjaardagen en foto's stel je in op de kaart zelf; de kop van de startpagina in de pagina-instellingen.")}</div><button @click=${() => { p.stab = "cards"; }}>${t("Naar de kaarten")}</button></div>
+      <div class="sbanner"><ha-icon icon="mdi:arrow-decision-outline"></ha-icon><div><b>${t("Kaartinstellingen staan nu op de kaart.")}</b> ${t("Weer, thermostaat, scènes, verjaardagen en foto's stel je in op de kaart zelf. Het alarm stel je in bij Verbindingen.")}</div><button @click=${() => { p.stab = "cards"; }}>${t("Naar de kaarten")}</button></div>
       ${grp(t("Regel onder de begroeting"), () => html`
         ${calendars.length ? (() => { const sel = calendars.filter(c => !d.home?.calendars || d.home.calendars.includes(c.entity_id)), ids = sel.map(c => c.entity_id);
           return field(t("Agenda's"), html`${chips(sel, tickerCalendars(hass, d.home, ids), ids, l => setHome("tickerCalendars", l))}${d.home?.tickerCalendars ? html`<button class="add" @click=${() => setHome("tickerCalendars", undefined)}>${t("standaard")}</button>` : nothing}`, t("standaard alle behalve afvalkalenders, want ophaaldagen hebben hun eigen regel")); })() : nothing}
@@ -401,7 +402,7 @@ export function renderSettings(p) {
         ${field(t("Startpagina volgt de situatie"), html`<div class="two">${check(!!d.situations, v => set("situations", v || undefined))}${d.situations ? html`<small>${t("nu: {s}", { s: SITUATION_LABEL()[situationOf({ config: d, hass, home: p.home })] })}</small>` : nothing}</div>`, t("ochtend: weer, agenda en afval eerst; avond: scènes, klimaat en ‘Alles dicht?’; nacht: ‘Alles dicht?’ en beveiliging; niemand thuis: beveiliging en energie; de rest houdt zijn volgorde"))}
         ${d.situations ? field(t("Nachts dimmen"), check(d.nightDim !== false, v => set("nightDim", v ? undefined : false)), t("’s nachts een gedimde foto en alleen ‘Alles dicht?’, beveiliging, klimaat en camera's; andere kaarten via ‘’s Nachts’ in hun kaartinstellingen; bij beweging of een deur die opengaat licht de beveiliging op")) : nothing}
         ${d.situations ? field(t("Voordeur"), select(hass, "binary_sensor", d.leavingDoor, v => set("leavingDoor", v || undefined), { empty: t("elke deur"), filter: s => ["door", "garage_door", "opening"].includes(s.attributes.device_class) }), t("gaat die open terwijl er nog iets aan is, dan komt ‘Alles dicht?’ voor een paar minuten vooraan, met de knop ‘Ik ga weg’")) : nothing}
-        ${d.situations && p.home?.alarm ? field(t("‘Ik ga weg’ zet het alarm aan"), check(!!d.leavingArm, v => set("leavingArm", v || undefined)), t("schakelt ook het alarm in op afwezig; vraagt het alarm een code, dan via de beveiliging")) : nothing}
+        ${d.situations && p.home?.alarm && !alarmReadOnly(d, hacasaAlarm(hass, d)?.entity_id) ? field(t("‘Ik ga weg’ zet het alarm aan"), check(!!d.leavingArm, v => set("leavingArm", v || undefined)), t("schakelt ook het alarm in op afwezig; vraagt het alarm een code, dan via de beveiliging")) : nothing}
         ${d.situations ? field(t("Situatie uit helper"), select(hass, "input_select", d.situationEntity, v => set("situationEntity", v || undefined), { empty: t("automatisch (klok en aanwezigheid)") }), t("een input_select met de opties morning, day, evening, night, away; leeg = automatisch")) : nothing}`)}
       ${grp(t("Snelle acties"), () => html`
         ${quick.map((q, i) => html`<div class="row quick">${text(q.label, v => setQuick(i, "label", v), "label")}${iconInput(p, q.icon, v => setQuick(i, "icon", v), "mdi:flash-outline")}
@@ -439,6 +440,17 @@ export function renderSettings(p) {
       ${grp(t("Energie"), () => html`
         ${energyFields(p, d.home?.energy || {}, setEnergy, field)}`, { foot: t("de energiekaart verschijnt zodra Vermogen nu of Zonvermogen nu is gekozen") })}
       ${grp(t("Agenda's"), () => calendars.length ? chips(calendars, d.home?.calendars || null, calendars.map(c => c.entity_id), l => setHome("calendars", l)) : html`<div class="hint">${t("Geen agenda's gevonden")}</div>`, { foot: t("wat standaard aan staat op elke agendakaart en in de regel onder de begroeting; per kaart kun je hiervan afwijken, bij de instellingen van die kaart") })}
+      ${hass.user?.is_admin ? grp(t("Alarm"), () => {
+        const alarm = hacasaAlarm(hass, d), alarmId = configuredAlarmId(d);
+        const readOnly = alarmReadOnly(d, alarmId || alarm?.entity_id);
+        const updateAlarm = (id, on) => set("home", { ...(d.home || {}), alarmPanel: id || null, alarmReadOnly: on });
+        return html`
+          ${field(t("Alarm voor HaCasa"), select(hass, "alarm_control_panel", alarmId, id => updateAlarm(id, readOnly), { keepMissing: true }),
+            t("wordt gebruikt op de beveiligingspagina, de kaart en in de bovenbalk"))}
+          ${field(t("Alleen status tonen in HaCasa"), check(readOnly, on => updateAlarm(alarmId, on), !alarm),
+            alarm ? alarm.attributes.friendly_name || alarm.entity_id : t("Geen alarm gevonden"))}
+        `;
+      }) : nothing}
       ${grp(t("Afval"), () => wasteFields(p, d.home?.waste, v => setHome("waste", v)), { foot: t("een sensor per soort afval; zonder keuze zoekt HaCasa ze zelf") })}
       ${(() => { const cands = mediaCandidates(p).map(g => ({ entity_id: g.id, attributes: { friendly_name: g.name } })), md = d.media || {}, setMd = (k, v) => set("media", { ...md, [k]: v });
         return grp(t("Mediatheek"), () => html`
@@ -469,7 +481,6 @@ export function renderSettings(p) {
       ${grp(t("Kaarten van het paneel"), () => html`<ul class="rooms">${[
           ["weather", t("Weer"), [ename(p.home?.weather?.entity_id) || t("automatisch"), `${t("Weerachtergrond")}: ${{ plain: t("effen"), real: t("realistisch"), simple: t("eenvoudig"), drawn: t("getekend") }[wxStyleOf(d).back]}`, d.outWarn && t("eigen waarschuwingsbron")]],
           ["climate", t("Thermostaat"), [ename(d.home?.climate) || ename(p.home?.climate?.entity_id) || t("automatisch")]],
-          ["security", t("Beveiliging"), [ename(d.home?.alarm) || ename(p.home?.alarm?.entity_id) || t("automatisch")]],
           ["scenes", t("Scènes"), [d.home?.scenes ? t("{n} gekozen", { n: d.home.scenes.length }) : t("de eerste vier")]],
           ["birthdays", t("Verjaardagen"), [t("{n} agenda's", { n: (d.home?.birthdays?.calendars || []).length }), t("{n} dagen vooruit", { n: birthdayDays(d.home?.birthdays?.days) })]],
           ...(phOn ? [["photolib", t("Foto's"), [t("elke {n} s", { n: d.photos?.interval || 8 }), d.photos?.stars && "★".repeat(d.photos.stars), d.photos?.keyword]]] : []),

@@ -9,6 +9,7 @@ import { headerReadings } from "./header-sensors.js";
 import { sortRoomsActive, activeCount } from "./active.js";
 import { dyn } from "./dynamic.js";
 import { wasteList } from "./waste.js";
+import { hacasaAlarm } from "./alarm.js";
 /** an area picture as HA stores it is its 512 px preview (/api/image/serve/<id>/512x512): stretched over a whole screen it is
  *  blurred and blocky, so the background takes the uploaded original from the same place (#194, coasting24) */
 const fullPic = u => u ? u.replace(/^(\/api\/image\/serve\/[^/]+\/)\d+x\d+$/, "$1original") : u;
@@ -235,7 +236,7 @@ export function buildHome(hass, config, rooms, notifications = []) {
   return {
     calendars, appliances: (h.appliances || []).filter(a => a.power), sun: hass.states["sun.sun"] || null,
     persons, everyone, home: persons.filter(atHome).length,
-    alarm: pick(hass, h.alarm, "alarm_control_panel"),
+    alarm: hacasaAlarm(hass, config),
     climate: pick(hass, h.climate, "climate"),
     weather: pick(hass, h.weather, "weather"),
     temp: h.temperature && h.temperature !== "none" ? num(hass.states[h.temperature]?.state) : (temps.length ? temps.reduce((a, b) => a + b, 0) / temps.length : null),

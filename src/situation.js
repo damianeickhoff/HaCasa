@@ -8,6 +8,7 @@
 import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { t } from "./i18n.js";
+import { alarmStatusOnly } from "./alarm.js";
 import { isOn, unavailable, can, COVER, quiet } from "./util.js";
 import { name, deviceName } from "./model.js";
 import { applianceState } from "./extras2.js";
@@ -76,14 +77,15 @@ const count = s => s.lights.length + s.open.length + s.covers.length + s.media.l
 export function allOff(p, s = stillOn(p), going = false) {
   const lights = s.lights.map(e => e.id || e.entity_id).filter(Boolean), media = s.media.map(m => m.id).filter(Boolean);
   // "I'm leaving": the alarm too, when the settings say so and it is not armed yet
-  const alarm = going && p.config.leavingArm && p.home?.alarm && p.home.alarm.state === "disarmed" ? p.home.alarm : null;
+  const panel = p.home?.alarm;
+  const alarm = going && p.config.leavingArm && panel?.state === "disarmed" && !alarmStatusOnly(p, panel.entity_id) ? panel : null;
   p.openPopup({ type: "confirm", title: t("Alles dicht?"), big: going ? t("Ik ga weg") : t("Alles uit?"),
     sub: [lights.length ? t("{n} lampen uit", { n: lights.length }) : "", media.length ? t("{n} spelers stoppen", { n: media.length }) : "", alarm ? t("alarm aan (afwezig)") : ""].filter(Boolean).join(" · "),
     okLabel: going ? t("Ik ga weg") : t("Alles uit"),
     ok: async () => {
       // one that fails (call() shows why) must not keep the rest on, or the alarm off
       await Promise.allSettled([...(lights.length ? [p.call("light", "turn_off", { entity_id: lights })] : []), ...media.map(id => quiet(p, p.hass.states[id] || { entity_id: id }))]);
-      if (alarm) { try { await p.hass.callService("alarm_control_panel", "alarm_arm_away", { entity_id: alarm.entity_id }); } catch { p.showToast?.(t("Alarm vraagt een code: schakel het in via de beveiliging")); } }
+      if (alarm && !alarmStatusOnly(p, alarm.entity_id)) { try { await p.hass.callService("alarm_control_panel", "alarm_arm_away", { entity_id: alarm.entity_id }); } catch { p.showToast?.(t("Alarm vraagt een code: schakel het in via de beveiliging")); } }
     } });
 }
 
