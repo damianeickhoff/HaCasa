@@ -2202,4 +2202,8 @@ export default {
   "Aan de slag": "Los geht's",
   "HaCasa Nova {v} is geïnstalleerd, maar deze browser houdt de oude versie vast. Wis de cache van de browser of de app.": "HaCasa Nova {v} ist installiert, aber dieser Browser hält an der alten Version fest. Leere den Cache des Browsers oder der App.",
   "Bijgewerkt naar HaCasa Nova {v}": "Auf HaCasa Nova {v} aktualisiert",
+  "Het dashboard van deze persoon wissen en terug naar de standaard? De instellingen van het huis blijven staan.": "Das Dashboard dieser Person löschen und zum Standard zurückkehren? Die Einstellungen des Hauses bleiben.",
+  "Je dashboard wissen en terug naar de standaard? De instellingen van het huis (energie, agenda's, modi, templatekaarten) gaan ook weg, voor iedereen.": "Dein Dashboard löschen und zum Standard zurückkehren? Die Einstellungen des Hauses (Energie, Kalender, Modi, Template-Karten) werden auch gelöscht, für alle.",
+  "wist het dashboard van deze persoon, niet de instellingen van het huis": "löscht das Dashboard dieser Person, nicht die Einstellungen des Hauses",
+  "wist je dashboard en de instellingen van het huis": "löscht dein Dashboard und die Einstellungen des Hauses",
 };

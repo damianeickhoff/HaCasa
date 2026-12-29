@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.2.1
+
+Only fixes, mostly for screens that stay on all day.
+
+- **Fixed: *Start over* on someone else's dashboard cleared the settings of the house for everyone.** An administrator who had another person's dashboard open and used *Start over* also wiped the calendars, energy, modes and template cards. Now only that person's dashboard is cleared. For your own dashboard the question now says that the settings of the house go too.
+- **Fixed: a live camera could freeze after five minutes (#347, by Aiacos).** Home Assistant ends some camera streams (MJPEG, Frigate) after five minutes, and the card and the camera window stayed on the last picture. The stream is now renewed every minute, and it stops while the screensaver is on or the camera is out of view.
+- **Fixed: photos and Plex posters stopped loading after a day (#351, by Aiacos)** on a screen that is never reloaded.
+- **Fixed: "today" stood still (#352, by Aiacos).** How long a light was on, the heating time, the trends on the pages and the plugs on the energy page kept their first value until you reloaded.
+- **Fixed: slideshows and template cards kept running after you left the page (#349 and #350, by Aiacos)**, so a screen that's always on had more and more to do.
+- **Fixed: a black bar at the bottom when a theme hides Home Assistant's header (#342, by coasting24)**, with HaCasa as a dashboard card.
+
 ## 3.2.0
 
 Everything from the fourteen betas below, plus the changes since beta.14. Coming from 3.1, two things to know:

@@ -2068,4 +2068,8 @@ export default {
   "plak het rapport in het veld Diagnostics; er wordt niets vanzelf verstuurd": "collez le rapport dans le champ Diagnostics ; rien n'est envoyé automatiquement",
   "{n} camera": "{n} caméra",
   "{n} camera's": "{n} caméras",
+  "Het dashboard van deze persoon wissen en terug naar de standaard? De instellingen van het huis blijven staan.": "Effacer le tableau de bord de cette personne et revenir aux valeurs par défaut ? Les réglages de la maison restent.",
+  "Je dashboard wissen en terug naar de standaard? De instellingen van het huis (energie, agenda's, modi, templatekaarten) gaan ook weg, voor iedereen.": "Effacer ton tableau de bord et revenir aux valeurs par défaut ? Les réglages de la maison (énergie, agendas, modes, cartes template) sont effacés aussi, pour tout le monde.",
+  "wist het dashboard van deze persoon, niet de instellingen van het huis": "efface le tableau de bord de cette personne, pas les réglages de la maison",
+  "wist je dashboard en de instellingen van het huis": "efface ton tableau de bord et les réglages de la maison",
 };

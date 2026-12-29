@@ -1263,4 +1263,8 @@ export default {
   "plak het rapport in het veld Diagnostics; er wordt niets vanzelf verstuurd": "wklej raport w pole Diagnostics; nic nie jest wysyłane samo",
   "{n} camera": "Kamery: {n}",
   "{n} camera's": "Kamery: {n}",
+  "Het dashboard van deze persoon wissen en terug naar de standaard? De instellingen van het huis blijven staan.": "Wyczyścić pulpit tej osoby i wrócić do ustawień domyślnych? Ustawienia domu zostaną.",
+  "Je dashboard wissen en terug naar de standaard? De instellingen van het huis (energie, agenda's, modi, templatekaarten) gaan ook weg, voor iedereen.": "Wyczyścić swój pulpit i wrócić do ustawień domyślnych? Ustawienia domu (energia, kalendarze, tryby, karty szablonów) też zostaną usunięte, dla wszystkich.",
+  "wist het dashboard van deze persoon, niet de instellingen van het huis": "czyści pulpit tej osoby, nie ustawienia domu",
+  "wist je dashboard en de instellingen van het huis": "czyści twój pulpit i ustawienia domu",
 };
