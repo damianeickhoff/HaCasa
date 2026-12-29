@@ -115,7 +115,7 @@ function energy(p) {
     kpi({ icon: "mdi:fire", svg: "gas", em: t("Gas"), v: fmt(val(en.gas)), unit: "m³", n: t("vandaag"), tap: en.gas ? () => p.moreInfo(en.gas.entity_id) : null }),
     price && val(en.today) != null ? kpi({ icon: "mdi:counter", svg: "counter", em: t("Kosten"), v: "€ " + fmt(val(en.today) * price, 2), n: t("vandaag · € {p} / kWh", { p: fmt(price, 2) }) }) : null,
   ].filter(Boolean);
-  const plugs = p.rooms.flatMap(r => r.ents.appliances.filter(a => a.power && !a.op)).map(a => { const h = p.plugHist?.[a.id]; if (!h) p.loadPlug(a.id, a.power.id, energyOf(p, a.device)?.entity_id); return { a, h }; }).filter(x => x.h?.today != null).sort((x, y) => y.h.today - x.h.today);
+  const plugs = p.rooms.flatMap(r => r.ents.appliances.filter(a => a.power && !a.op)).map(a => { const h = p.plugHist?.[a.id]; if (!h || Date.now() - h.at > 5 * 60000) p.loadPlug(a.id, a.power.id, energyOf(p, a.device)?.entity_id); return { a, h }; }).filter(x => x.h?.today != null).sort((x, y) => y.h.today - x.h.today);
   return { sub: en.power ? t("{v} nu · {k} vandaag", { v: `${fmt(val(en.power), 0)} W`, k: `${fmt(val(en.today))} kWh` }) : t("Kies de energiesensoren bij HaCasa instellingen"),
     body: html`
       <div class="kpis">${kpis}</div>
@@ -260,7 +260,7 @@ function sensors(p) {
   const updates = pendingUpdates(p.hass).filter(update => pick || !hidden.has(update.id));
   const battIds = batteries.map(b => b.e.id); if (battIds.length && p._battKey !== battIds.join()) p.loadBatteryEta(battIds);
   const eta = p.battEta || {}, more = id => () => p.moreInfo(id);
-  const trend = e => { const h = p.lightHist?.[e.id]; if (!h) { p.loadLightHist(e.id); return html`<div class="tr"></div>`; } const g = Array.from({ length: 8 }, (_, i) => (h.bars[(new Date().getHours() + 1 + i * 3) % 24] + h.bars[(new Date().getHours() + 2 + i * 3) % 24] + h.bars[(new Date().getHours() + 3 + i * 3) % 24]) / 3); return html`<div class="tr">${g.map(v => html`<i class=${classMap({ on: v > 0 })} style="height:${Math.max(10, v * 100)}%"></i>`)}</div>`; };
+  const trend = e => { const h = p.lightHist?.[e.id]; p.loadLightHist(e.id); if (!h) return html`<div class="tr"></div>`; const g = Array.from({ length: 8 }, (_, i) => (h.bars[(new Date().getHours() + 1 + i * 3) % 24] + h.bars[(new Date().getHours() + 2 + i * 3) % 24] + h.bars[(new Date().getHours() + 3 + i * 3) % 24]) / 3); return html`<div class="tr">${g.map(v => html`<i class=${classMap({ on: v > 0 })} style="height:${Math.max(10, v * 100)}%"></i>`)}</div>`; };
   const R = {
     temp: (e, r, withRoom) => row(e.id, { icon: "mdi:thermometer", svg: "thermometer", name: label(p, e), sub: withRoom ? r.name : "", val: num(e.state?.state)?.toFixed(1) ?? "?", unit: "°", tap: more(e.id) }),
     hum: (e, r, withRoom) => row(e.id, { icon: "mdi:water-outline", svg: "water", name: label(p, e), sub: withRoom ? r.name : "", val: Math.round(num(e.state?.state) ?? 0), unit: "%", tap: more(e.id) }),
@@ -353,7 +353,7 @@ function security(p) {
   const eyeTxt = id => html`<ha-icon icon=${hide.has(id) ? "mdi:eye-off-outline" : "mdi:eye-outline"}></ha-icon>${hide.has(id) ? t("Verborgen") : t("Zichtbaar")}`;
   // how often it went on (opened, saw motion) in the last 24 hours: 12 bars of two hours, oldest left, and the total
   const hitBar = e => {
-    const hh = p.lightHist?.[e.id]; if (!hh?.hits) { p.loadLightHist(e.id); return html`<div class="sechits"></div>`; }
+    const hh = p.lightHist?.[e.id]; p.loadLightHist(e.id); if (!hh?.hits) return html`<div class="sechits"></div>`;
     const g = Array.from({ length: 12 }, (_, i) => hh.hits[2 * i] + hh.hits[2 * i + 1]), mx = Math.max(1, ...g);
     return html`<div class="sechits" title=${t("{n}× in 24 uur", { n: hh.count })}><span>${g.map(v => html`<i class=${classMap({ on: v > 0 })} style="height:${v ? Math.max(25, v / mx * 100) : 10}%"></i>`)}</span><b>${hh.count}×</b></div>`;
   };

@@ -45,7 +45,7 @@ function line(pts) {
 
 /** on/off history of a binary sensor as a stepped line in the graph band (uses lightHist, 96 quarter-hour steps) */
 export function stepGraph(p, id) {
-  const h = p.lightHist?.[id]; if (!h) { p.loadLightHist(id); return html`<div class="gl"></div>`; }
+  const h = p.lightHist?.[id]; p.loadLightHist(id); if (!h) return html`<div class="gl"></div>`;
   const st = h.steps || [], n = st.length, pad = 3;
   if (!n) return html`<div class="gl"></div>`;
   const y = v => (H - pad - v * (H - 2 * pad)).toFixed(1);

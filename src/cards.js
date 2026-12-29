@@ -181,7 +181,7 @@ const hex2rgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(h.trim()); return m ?
 export const lightCaps = s => { const m = s?.attributes?.supported_color_modes || []; return { rgb: m.some(x => ["hs", "rgb", "xy", "rgbw", "rgbww"].includes(x)), ct: m.includes("color_temp"), dim: m.some(x => x !== "onoff") }; };
 /** 24 hourly bars (or a text line) from the entity's on/off history; loads on first use */
 export function todayBottom(p, id, cfg) {
-  const h = p.lightHist?.[id]; if (!h) { p.loadLightHist(id); return html`<div class="lbl"><span>…</span></div>`; }
+  const h = p.lightHist?.[id]; p.loadLightHist(id); if (!h) return html`<div class="lbl"><span>…</span></div>`;   // the loader reads again after 10 minutes
   const dur = `${Math.floor(h.onMin / 60) ? `${Math.floor(h.onMin / 60)} ${t("u")} ` : ""}${h.onMin % 60} min`;
   if (cfg.todayStyle === "text") return html`<div class="lbl today"><span>${t("Vandaag")} <b>${dur}</b> ${t("aan")}${dot()}<b>${h.count}×</b></span></div>`;
   const nowH = new Date().getHours(), order = Array.from({ length: 24 }, (_, i) => (nowH + 1 + i) % 24);
@@ -361,7 +361,7 @@ const climateFoot = (p, s, target, mode) => {
   const a = s.attributes, hum = num(a.current_humidity), pm = a.preset_mode && a.preset_mode !== "none" ? a.preset_mode : null;
   const PL = { home: t("Thuis"), away: t("Weg"), sleep: t("Slaap"), eco: t("Eco"), boost: t("Boost"), comfort: t("Comfort") };
   let extra;
-  if (mode === "heating") { const h = p.climateHist?.[s.entity_id]; if (!h) { p.loadClimateHist(s.entity_id); extra = "…"; } else if (h.known) { const cool = h.cool > h.heat; extra = html`<ha-icon icon=${cool ? "mdi:snowflake" : "mdi:fire"}></ha-icon>${durText(cool ? h.cool : h.heat)}<span class="lng"> ${cool ? t("gekoeld vandaag") : t("verwarmd vandaag")}</span>`; } }
+  if (mode === "heating") { const h = p.climateHist?.[s.entity_id]; p.loadClimateHist(s.entity_id); if (!h) { extra = "…"; } else if (h.known) { const cool = h.cool > h.heat; extra = html`<ha-icon icon=${cool ? "mdi:snowflake" : "mdi:fire"}></ha-icon>${durText(cool ? h.cool : h.heat)}<span class="lng"> ${cool ? t("gekoeld vandaag") : t("verwarmd vandaag")}</span>`; } }
   else if (mode === "outside") { const v = num(p.home?.weather?.attributes?.temperature); if (v != null) extra = t("{v} buiten", { v: Math.round(v) + "°" }); }
   if (extra === undefined && mode !== "none") extra = hum != null ? t("{n}% vocht", { n: Math.round(hum) }) : pm ? (PL[pm] || Cap(pm)) : null;
   const bits = [target != null && s.state !== "off" ? html`<span class="tg">${t("Doel {v}", { v: target.toFixed(1) + "°" })}</span>` : null, extra].filter(Boolean);
