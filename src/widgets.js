@@ -297,7 +297,7 @@ export const WIDGETS = {
     view: (p, c, r, now, on) => {
       const s = camOf(p, c, r), e = p.rooms.flatMap(x => x.ents.cameras.map(y => ({ ...y, room: x }))).find(y => y.id === s.entity_id), mot = e?.room.motion, un = unavailable(s);
       return { cls: "cam", tap: () => p.openPopup({ type: "camera", s }), top: html`<div class="wdl">${join([label(p, e || { id: s.entity_id, state: s }), un ? t("Onbereikbaar") : mot ? isOn(mot) ? t("nu beweging") : t("beweging {t}", { t: relTime(mot.last_changed) }) : ""])}</div>
-        <div class="wdcam">${s.attributes.entity_picture && !un ? html`<hcn-cam-snap .src=${s.attributes.entity_picture} .stream=${camStream(s)} .live=${!!c.live && on}></hcn-cam-snap>` : html`<span class="noart">${inkIco("mdi:cctv", "camera")}</span>`}${c.live && on && !un ? html`<em>${t("Live")}</em>` : nothing}</div>` };
+        <div class="wdcam">${s.attributes.entity_picture && !un ? html`<hcn-cam-snap .src=${s.attributes.entity_picture} .stream=${camStream(s)} .live=${!!c.live && on} .paused=${!!p.idle}></hcn-cam-snap>` : html`<span class="noart">${inkIco("mdi:cctv", "camera")}</span>`}${c.live && on && !un ? html`<em>${t("Live")}</em>` : nothing}</div>` };
     },
   },
   sensor: {
