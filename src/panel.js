@@ -1208,6 +1208,15 @@ class HacasaNova extends LitElement {
 
   /** status pills under the greeting (see pills.js): built-in lights, doors & windows, attention plus the user's own */
   renderPills(h, key = "home") { return renderPills(this, key, h); }
+
+    /** the title of the home page: your own (Pages → Home → Title) or the greeting of the moment. Your own may hold
+   *  {greeting} (Good evening …) and {name} (the first name of whoever is signed in), e.g. "{greeting}, {name}". */
+  homeTitle() {
+    const own = t(this.pageCfg("home").title || this.config.home?.greeting || "");
+    if (!own) return festWish(this) || greeting();
+    const name = (this.hass.user?.name || "").trim().split(/\s+/)[0];
+    return own.replace(/\{greeting\}/g, festWish(this) || greeting()).replace(/\{name\}/g, name).replace(/^[\s,]+|[\s,]+$/g, "");
+  }
   /** weather block next to the greeting: animated icon + temperature, condition, high/low and wind, then one glass bar with the next hours and tomorrow */
   renderWx(w, phone = !!this.config.home?.wxMobile, bar = true, ico) {   // ico: the widget's own icon style, else the card's   // bar: the hours and tomorrow under it (the weather widget can switch it off)
     if (!w) return nothing;
@@ -1257,7 +1266,7 @@ class HacasaNova extends LitElement {
     this.classList.toggle("night", night); this.classList.toggle("nalert", night && nightAlert(this));
     const cards = editing ? editStrip(this, "home") : this.stripKeys("home", this.nowOrder("home", this.tempCards(this.applyPage("home", homeCards(this, h)))).filter(x => !night || nightShown(cardCfg(this, x.key), x.key)));
     return html`
-      ${this.renderTitle(h.temp, t(this.pageCfg("home").title || this.config.home?.greeting || "") || festWish(this) || greeting(), "", vpSmall() ? [] : this.tickerOn("home", items), html`${this.renderPills(h)}${quickRow(this)}`, "home", widgetSpot(this, "home"), h.hum, h.headerSensors)}
+      ${this.renderTitle(h.temp, this.homeTitle(), "", vpSmall() ? [] : this.tickerOn("home", items), html`${this.renderPills(h)}${quickRow(this)}`, "home", widgetSpot(this, "home"), h.hum, h.headerSensors)}
       ${editing ? editTools(this, "home") : nothing}
       <div class="strip" @pointerdown=${this._stripDown} @click=${e => { this._stripTap(e); this._stripClick(e, "home"); }} @wheel=${this._stripWheel} @scroll=${this._stripScroll}>${this.stripRows(cards, "home")}${festRow(this)}</div>${this.stripFades()}
       ${!cards.length ? html`<div class="empty">${t("Geen kaarten: wijs entiteiten toe aan ruimtes in Home Assistant.")}</div>` : nothing}
