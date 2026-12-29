@@ -5,6 +5,7 @@
 import { html, nothing } from "lit";
 import { t, locale, LANGUAGES } from "./i18n.js";
 import { field, text, check, pills, select, ofDomains } from "./settings.js";
+import { configuredAlarmId } from "./alarm.js";
 import { profilesOn, isAdmin } from "./profiles.js";
 import { themeChoice, builtIn, parseTheme } from "./themes.js";
 import { SCENES, isLand, landId, landOf } from "./saver-land.js";
@@ -24,7 +25,7 @@ export function setupDefaults(p) {
   const c = p.config, h = c.home || {};
   return { language: c.language, title: p.userConfig?.title, theme: c.theme || "", themeMode: c.themeMode, themeCss: c.themeCss, themeKeep: c.themeKeep, set: {},   // set: what was touched; the rest is only shown
     rooms: p.rooms.map(r => r.id).filter(id => p.hass.areas?.[id]), navMode: c.navMode, roomImage: c.roomImage === ROOM_PHOTO ? undefined : c.roomImage, pageBg: c.pageBg, homeImage: c.homeImage, pages: {},
-    home: { weather: p.home?.weather?.entity_id, climate: p.home?.climate?.entity_id, alarm: p.home?.alarm?.entity_id, energy: { power: h.energy?.power, today: h.energy?.today } },
+    home: { weather: p.home?.weather?.entity_id, climate: p.home?.climate?.entity_id, alarmPanel: configuredAlarmId(c), energy: { power: h.energy?.power, today: h.energy?.today } },
     player: !!h.nowPlaying?.on, bell: !!c.topbar?.notifications, assist: !!c.topbar?.assist, saver: saverHere(c), perf: !!c.perfMode, fest: !!(c.fest?.days || c.fest?.seasons) };
 }
 /** is the screensaver on for this kind of device? */
@@ -37,7 +38,7 @@ export function setupPatch(u, d) {
     rooms: was.rooms ? (d.rooms.length ? d.rooms : undefined) : u?.rooms,
     navMode: on(d.navMode), roomImage: d.roomImage || undefined, pageBg: d.pageBg, homeImage: d.homeImage && d.homeImage !== HOME_PHOTO ? d.homeImage : undefined,
     perfMode: on(d.perf) };
-  const home = { ...from(["weather", "climate", "alarm"], d.home), ...(was.power || was.today ? { energy: { ...(h.energy || {}), ...from(["power", "today"], d.home.energy) } } : {}), ...(was.player ? { nowPlaying: { ...(h.nowPlaying || {}), on: on(d.player) } } : {}) };
+  const home = { ...from(["weather", "climate"], d.home), ...(was.alarmPanel ? { alarmPanel: d.home.alarmPanel || null } : {}), ...(was.power || was.today ? { energy: { ...(h.energy || {}), ...from(["power", "today"], d.home.energy) } } : {}), ...(was.player ? { nowPlaying: { ...(h.nowPlaying || {}), on: on(d.player) } } : {}) };
   if (Object.keys(home).length) patch.home = { ...h, ...home };
   if (Object.keys(d.pages).length) patch.pages = { ...(u?.pages || {}), ...d.pages };
   if (was.bell || was.assist) patch.topbar = { ...(u?.topbar || {}), ...(was.bell ? { notifications: on(d.bell) } : {}), ...(was.assist ? { assist: on(d.assist) } : {}) };
@@ -124,7 +125,7 @@ export function setupPopup(p, pop) {
     return html`<div class="sub">${t("Dit heeft HaCasa gevonden voor je startpagina. Klopt er iets niet, kies dan de juiste.")}</div><div class="form">
       ${has("weather") ? field(t("Weer"), select(hass, "weather", d.home.weather, v => updHome("weather", v), auto)) : nothing}
       ${has("climate") ? field(t("Thermostaat"), select(hass, "climate", d.home.climate, v => updHome("climate", v), auto)) : nothing}
-      ${has("alarm_control_panel") ? field(t("Alarm"), select(hass, "alarm_control_panel", d.home.alarm, v => updHome("alarm", v), auto)) : nothing}
+      ${hass.user?.is_admin && has("alarm_control_panel") ? field(t("Alarm"), select(hass, "alarm_control_panel", d.home.alarmPanel, v => updHome("alarmPanel", v), { ...auto, keepMissing: true })) : nothing}
       ${house() ? html`${field(t("Vermogen nu"), select(hass, "sensor", d.home.energy?.power, v => updEnergy("power", v), { empty: t("geen"), filter: s => s.attributes.unit_of_measurement === "W" }), t("voor de energiekaart, in W"))}
       ${field(t("Verbruik vandaag"), select(hass, "sensor", d.home.energy?.today, v => updEnergy("today", v), { empty: t("geen"), filter: s => s.attributes.unit_of_measurement === "kWh" }), "kWh")}` : nothing}</div>
       ${libs.length ? html`<div class="note">${libs.length === 1 ? t("Ook gevonden: {list}. Die pagina staat er al voor je.", { list: libs[0] }) : t("Ook gevonden: {list}. Die pagina's staan er al voor je.", { list: libs.join(", ") })}</div>` : nothing}

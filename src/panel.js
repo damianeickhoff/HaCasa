@@ -37,6 +37,7 @@ import { keepDraft, draftOffer, forgetDraft, diffList } from "./unsaved.js";
 import { renderPage, PAGES, PAGE_ALIAS, PAGE_URL, pageKey, LIB_PAGES, OVERVIEW_PAGES, pageMode } from "./pages.js";
 import { slidesLayer } from "./integrations/photolib.js";
 import { nowPlaying } from "./nowplaying.js";
+import { alarmStatusOnly } from "./alarm.js";
 import { subscribeNotifications, hourlyToday } from "./extras.js";
 import { saverScreen, saverTick, saverWoke, saverWatch } from "./saver.js";
 import { sunAt, homeAt } from "./astro.js";
@@ -445,6 +446,11 @@ class HacasaNova extends LitElement {
    *  The returned promise still rejects for callers that await it (the alarm keypad stays open on a wrong code), but it
    *  is marked handled, so the many fire-and-forget calls from click handlers don't log an unhandled rejection on top of the toast */
   call(domain, service, data) {
+    if ((domain === "alarm_control_panel" || domain === "alarmo")
+      && [data?.entity_id].flat().some(id => alarmStatusOnly(this, id))) {
+      this.showToast(t("Alleen status"));
+      return Promise.resolve();
+    }
     const run = (async () => {
       try { return await this.hass.callService(domain, service, data); }
       catch (e) { const msg = e?.message || e?.error?.message || (typeof e === "string" ? e : t("Opdracht mislukt")); console.warn("[hacasa-nova] service failed", domain, service, data, e); noteError("action", e); this.showToast(msg); throw e; }
@@ -499,7 +505,10 @@ class HacasaNova extends LitElement {
   /** open Home Assistant's sidebar (useful when the user has it set to always hidden) */
   toggleSidebar() { this.drawer = false; this.popup = null; this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })); }
   /** open Home Assistant's own more-info dialog for an entity */
-  moreInfo(entityId) { this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId } })); }
+  moreInfo(entityId) {
+    if (alarmStatusOnly(this, entityId)) return this.openPopup({ type: "alarm", entity: entityId });
+    this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId } }));
+  }
   async saveCardSettings(id, cfg) {
     if (this.notLoaded()) return;
     const cards = { ...(this.userConfig?.cards || {}) };

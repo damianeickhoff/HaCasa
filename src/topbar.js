@@ -5,7 +5,7 @@ import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { t } from "./i18n.js";
 import { relTime, atHome, unavailable } from "./util.js";
-import { select, ofDomains } from "./settings.js";
+import { ofDomains } from "./settings.js";
 import { bellOn, bellItems, bellRows, bellStyles, kindOn, lineInBell } from "./bell.js";
 
 const tb = p => p.config.topbar || {};
@@ -23,8 +23,8 @@ function markRead(p, ids) {
 }
 /** the people the pill counts: its own choice, else the household card's */
 export const pillPersons = p => { const ids = tb(p).persons; return ids ? ids.map(id => p.hass.states[id]).filter(Boolean) : p.home.persons; };
-/** the alarm the pill shows: its own choice, else the one the security card uses */
-export const pillAlarm = p => { const id = tb(p).alarmEntity; return id ? p.hass.states[id] || null : p.home.alarm; };
+/** The top bar uses the same alarm as the security card. */
+export const pillAlarm = p => p.home.alarm;
 
 /** the pills, in one group so the bar keeps its layout whichever are on */
 const TB_KEYS = ["people", "alarm", "notif", "assist"];
@@ -63,8 +63,7 @@ export function topbarFields(p, tbc, setTb, row) {
     ${row(t("Wie is thuis"), box(tbc.people !== false, v => setTb("people", v ? undefined : false)), t("hoeveel mensen thuis zijn; tik voor wie waar is"))}
     ${tbc.people !== false && everyone.length ? row(t("Wie telt mee"), html`<div class="chips">${everyone.map(s => { const on = !chosen || chosen.includes(s.entity_id);
       return html`<button class=${on ? "on" : ""} @click=${() => { const c = chosen || everyone.map(x => x.entity_id), l = on ? c.filter(x => x !== s.entity_id) : [...c, s.entity_id]; setTb("persons", l.length === everyone.length ? undefined : l); }}>${s.attributes.friendly_name || s.entity_id}</button>`; })}</div>`, t("standaard iedereen")) : nothing}
-    ${row(t("Alarm"), box(tbc.alarm !== false, v => setTb("alarm", v ? undefined : false)), t("de stand van het alarm; tik voor de bediening"))}
-    ${tbc.alarm !== false ? row(t("Welk alarm"), select(hass, "alarm_control_panel", tbc.alarmEntity, v => setTb("alarmEntity", v || undefined), { empty: t("zoals de beveiligingskaart") })) : nothing}
+    ${row(t("Alarm"), box(tbc.alarm !== false, v => setTb("alarm", v ? undefined : false)), t("de stand van het alarm; tik voor details"))}
     ${row(t("Meldingen"), box(!!tbc.notifications, v => setTb("notifications", v || undefined)), t("de meldingen van Home Assistant, in een lijstje onder de knop. Op een telefoon staat de bel er altijd, want daar zit de meldingenregel in"))}
     ${row(t("Assist"), box(!!tbc.assist, v => setTb("assist", v || undefined)), t("praat met de assistent van Home Assistant, zoals in zijn eigen Assist-venster"))}
     ${row(t("Volgorde"), (() => { const o = tbOrder(tbc), on = { people: tbc.people !== false, alarm: tbc.alarm !== false, notif: !!tbc.notifications, assist: !!tbc.assist };

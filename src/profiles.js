@@ -8,12 +8,12 @@
 import { t } from "./i18n.js";
 
 /** settings of the house: one value for everyone, changed by an admin */
-const HOUSE = new Set(["title", "setupDone", "importedAt", "templates", "modes", "situations", "situationEntity", "nightDim", "leavingArm", "leavingDoor", "leavingHide",
+const HOUSE = new Set(["title", "setupDone", "importedAt", "templates", "modes", "situations", "situationEntity", "nightDim", "alarmStatusOnly", "leavingArm", "leavingDoor", "leavingHide",
   "media", "music", "photos", "outUv", "outAqi"]);
 /** inside "home": the connections and the doorbell are the house's, the rest of the start page is personal */
-const HOUSE_HOME = new Set(["energy", "calendars", "waste", "doorbell", "birthdays", "planes"]);
+const HOUSE_HOME = new Set(["energy", "calendars", "waste", "alarmPanel", "alarmReadOnly", "doorbell", "birthdays", "planes"]);
 /** groups of the settings page that only an admin sees (the whole Connections section too) */
-export const HOUSE_GROUPS = new Set(["Situatie", "Modi", "Deurbel / camera-popup", "Templatekaarten", "Instellingenbestand", "Opnieuw beginnen"]);
+export const HOUSE_GROUPS = new Set(["Alarm", "Situatie", "Modi", "Deurbel / camera-popup", "Templatekaarten", "Instellingenbestand", "Opnieuw beginnen"]);
 export const HOUSE_TABS = new Set(["conn"]);
 /** personal settings that say who you are: never passed on with "save for everyone" or "start from my dashboard" */
 const OWN = new Set(["jellyfin"]);

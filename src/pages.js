@@ -3,6 +3,7 @@
 import { t, tn, locale, timeOpts } from "./i18n.js";
 import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
+import { alarmStatusOnly } from "./alarm.js";
 import { domain, num, isOn, unavailable, isDown, relTime } from "./util.js";
 
 import { pressDir, label, cardCfg, camStream, ico, anyIco, energyOf } from "./cards.js";
@@ -360,9 +361,10 @@ function security(p) {
 
   // alarm: the modes it supports (supported_features: 1 home, 2 away, 4 night); a code opens the keypad in the security popup
   const needsCode = svc => !!alarm?.attributes.code_format && (svc === "alarm_disarm" || alarm.attributes.code_arm_required !== false);
-  const arm = svc => needsCode(svc) ? p.openPopup({ type: "security", pending: svc, code: "" }) : p.call("alarm_control_panel", svc, { entity_id: alarm.entity_id });
+  const arm = svc => needsCode(svc) ? p.openPopup({ type: "security", entity: alarm.entity_id, pending: svc, code: "" }) : p.call("alarm_control_panel", svc, { entity_id: alarm.entity_id });
   const feats = alarm?.attributes.supported_features ?? 7, modes = ALARM_MODES().filter(([, , , bit]) => !bit || feats & bit);
   const alarmTxt = alarm ? ALARM_STATE()[alarm.state] || alarm.state : "";
+  const statusOnly = alarmStatusOnly(p, alarm?.entity_id);
   const armed = alarm && !["disarmed", "unavailable", "unknown"].includes(alarm.state);
   // HaCasa's own popups (with history, battery, lock buttons), the room passed along for the title
   const sensorPop = (e, r, kind) => () => p.openPopup({ type: "sensor", e, kind, room: r });
@@ -374,7 +376,7 @@ function security(p) {
       <b>${alarm ? alarmTxt : open.length ? t("{n} open", { n: open.length }) : t("Veilig")}</b>
       <small>${alarm ? (alarm.attributes.changed_by ? t("door {by}, {t}", { by: alarm.attributes.changed_by, t: relTime(alarm.last_changed) }) : relTime(alarm.last_changed)) : [open.length ? tn(open.length, "{n} deur of raam open", "{n} deuren of ramen open") : t("alles dicht"), unlocked.length ? tn(unlocked.length, "{n} slot open", "{n} sloten open") : null].filter(Boolean).join(" · ")}</small>
     </div>
-    ${alarm ? html`<div class="secmodes">${modes.map(([svc, st, l]) => html`<button class=${classMap({ on: alarm.state === st })} @click=${() => arm(svc)}>${l}</button>`)}</div>` : nothing}
+    ${statusOnly ? html`<small>${t("Alleen status")}</small>` : alarm ? html`<div class="secmodes">${modes.map(([svc, st, l]) => html`<button class=${classMap({ on: alarm.state === st })} @click=${() => arm(svc)}>${l}</button>`)}</div>` : nothing}
   </div>`;
 
   const kpis = [

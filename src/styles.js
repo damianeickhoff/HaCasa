@@ -745,6 +745,7 @@ const nova = css`
   .popup .form select option{color:var(--hc-ink);background:#2b2b2b}
   .popup .form input[type=checkbox]{width:auto;justify-self:start;accent-color:var(--hc-ink)}
   .popup .sub{font-size:14px;opacity:.75;margin-bottom:18px}
+  .popup .alarm-popup-mode::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-inline-end:7px;vertical-align:.12em;background:var(--hc-ok)}
   .popup ul{list-style:none;display:flex;flex-direction:column;gap:4px;margin-top:18px}
   .sensor-page-settings .sensor-page-selection{max-height:42vh;overflow:auto;scrollbar-width:thin}
   .sensor-page-settings .sensor-page-selection li{display:flex;justify-content:space-between;gap:8px}
