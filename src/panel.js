@@ -154,8 +154,15 @@ class HacasaNova extends LitElement {
     const cals = this.home ? wantedCalendars(this) : [], def = new Set(this.home?.calendars || []), key = JSON.stringify([[...def], cals]);
     this._eventsAt = Date.now(); this._evCals = key;
     const from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - (from.getDay() + 6) % 7 - 7);
-    const events = await fetchEvents(this.hass, cals, 42, from);
-    if (this._evCals === key) { this.events = events.filter(ev => def.has(ev.cal)); this.cardEvents = events; }   // the default calendars; and with the ones a card adds (agenda-card.js)
+    let events = await fetchEvents(this.hass, cals, 42, from);
+    if (this._evCals === key) {
+      // a calendar that didn't answer keeps what it showed, and is asked again in a minute (five times, then at the normal pace)
+      const bad = new Set(events.failed || []);
+      if (bad.size) events = [...events, ...(this.cardEvents || []).filter(ev => bad.has(ev.cal))].sort((a, b) => a.start - b.start);
+      this._evRetry = bad.size ? (this._evRetry || 0) + 1 : 0;
+      if (bad.size && this._evRetry <= 5) this._eventsAt = Date.now() - 9 * 60000;
+      this.events = events.filter(ev => def.has(ev.cal)); this.cardEvents = events;   // the default calendars; and with the ones a card adds (agenda-card.js)
+    }
   }
   loadBirthdays() {
     const { calendars = [], days } = this.config.home?.birthdays || {};

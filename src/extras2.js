@@ -6,18 +6,26 @@ import { num, relTime, isOn, unavailable } from "./util.js";
 import { washDataState } from "./integrations/washdata.js";
 
 /* ---------- agenda (calendar.get_events with response) ---------- */
+/** the events of these calendars. One call for all of them; Home Assistant answers with nothing when a single one fails (a
+ *  calendar that is still syncing after a restart), so then each is asked by itself. The ones that didn't answer are in .failed */
 export async function fetchEvents(hass, calendars, days = 2, from = null) {
   if (!calendars?.length) return [];
   const start = from || new Date(); if (!from) start.setHours(0, 0, 0, 0);
   const end = new Date(start); end.setDate(end.getDate() + days);
+  const ask = ids => hass.callWS({ type: "call_service", domain: "calendar", service: "get_events", service_data: { start_date_time: start.toISOString(), end_date_time: end.toISOString() }, target: { entity_id: ids }, return_response: true });
+  const failed = [], fail = (id, e) => { failed.push(id); console.warn(`[hacasa-nova] calendar.get_events failed for ${id}`, e); noteError("reading calendars", e); };
   try {
-    const r = await hass.callWS({ type: "call_service", domain: "calendar", service: "get_events", service_data: { start_date_time: start.toISOString(), end_date_time: end.toISOString() }, target: { entity_id: calendars }, return_response: true });
+    const r = await ask(calendars).catch(async e => {
+      if (calendars.length < 2) { fail(calendars[0], e); return null; }
+      const all = await Promise.all(calendars.map(id => ask([id]).catch(err => { fail(id, err); return null; })));
+      return { response: Object.assign({}, ...all.map(x => x?.response)) };
+    });
     const out = [];
     // an all-day event comes as a date (no time); its end is the day after, which in local time means midnight
     const parse = v => v.includes("T") ? new Date(v) : new Date(+v.slice(0, 4), +v.slice(5, 7) - 1, +v.slice(8, 10));
     for (const [cal, v] of Object.entries(r?.response || {})) for (const ev of v.events || []) out.push({ ...ev, cal, start: parse(ev.start), end: parse(ev.end), allDay: !ev.start.includes("T") });
-    return out.sort((a, b) => a.start - b.start);
-  } catch (e) { console.warn("[hacasa-nova] calendar.get_events failed", e); noteError("reading calendars", e); return []; }
+    return Object.assign(out.sort((a, b) => a.start - b.start), { failed });
+  } catch (e) { console.warn("[hacasa-nova] calendar.get_events failed", e); noteError("reading calendars", e); return Object.assign([], { failed: [...calendars] }); }
 }
 export const birthdayDays = value => value == null ? 30 : Math.max(0, Math.min(365, Math.trunc(Number(value)) || 0));
 
