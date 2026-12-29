@@ -1,6 +1,7 @@
 import { phSheet, closeSheet } from "./studio.js";
 import { birthdayDays, tickerCalendars } from "./extras2.js";
 import { wasteFields } from "./waste-fields.js";
+import { wasteReminderFields } from "./waste-reminder-fields.js";
 import { dynSettings } from "./dyn-settings.js";
 import { saverSettings, saverSettingsStyles } from "./saver-settings.js";
 import { festSettings } from "./fest-settings.js";
@@ -195,13 +196,13 @@ export const ofDomains = (hass, doms) => {
 const _stripped = new WeakMap();
 /** how many settings differ between two configs, counted per value (a list counts as one) */
 const stripped = o => { if (!o || typeof o !== "object") return JSON.stringify(o); let v = _stripped.get(o); if (v === undefined) { v = JSON.stringify(o, (k, x) => x === undefined ? undefined : x); _stripped.set(o, v); } return v; };
-export const select = (hass, dom, v, on, { empty = t("automatisch"), filter = null, none = false, resetOnChange = false } = {}) => {
+export const select = (hass, dom, v, on, { empty = t("automatisch"), filter = null, none = false, resetOnChange = false, keepMissing = false } = {}) => {
   const all = ofDomains(hass, dom), opts = filter ? all.filter(filter) : all;
   return html`<select @change=${e => {
     const value = e.currentTarget.value || null;
     if (resetOnChange) e.currentTarget.value = "";
     on(value);
-  }}><option value="" ?selected=${!v}>${empty}</option>${none ? html`<option value="none" ?selected=${v === "none"}>${t("Geen")}</option>` : nothing}${opts.map(s => html`<option value=${s.entity_id} ?selected=${s.entity_id === v}>${s.attributes.friendly_name || s.entity_id}</option>`)}</select>`;
+  }}><option value="" ?selected=${!v}>${empty}</option>${none ? html`<option value="none" ?selected=${v === "none"}>${t("Geen")}</option>` : nothing}${keepMissing && v && !opts.some(s => s.entity_id === v) ? html`<option value=${v} selected>${v}</option>` : nothing}${opts.map(s => html`<option value=${s.entity_id} ?selected=${s.entity_id === v}>${s.attributes.friendly_name || s.entity_id}</option>`)}</select>`;
 };
 export const selectDoms = (hass, doms, v, on, empty = t("kies")) => {
   const opts = ofDomains(hass, doms);
@@ -439,7 +440,10 @@ export function renderSettings(p) {
       ${grp(t("Energie"), () => html`
         ${energyFields(p, d.home?.energy || {}, setEnergy, field)}`, { foot: t("de energiekaart verschijnt zodra Vermogen nu of Zonvermogen nu is gekozen") })}
       ${grp(t("Agenda's"), () => calendars.length ? chips(calendars, d.home?.calendars || null, calendars.map(c => c.entity_id), l => setHome("calendars", l)) : html`<div class="hint">${t("Geen agenda's gevonden")}</div>`, { foot: t("wat standaard aan staat op elke agendakaart en in de regel onder de begroeting; per kaart kun je hiervan afwijken, bij de instellingen van die kaart") })}
-      ${grp(t("Afval"), () => wasteFields(p, d.home?.waste, v => setHome("waste", v)), { foot: t("een sensor per soort afval; zonder keuze zoekt HaCasa ze zelf") })}
+      ${grp(t("Afval"), () => html`
+        ${wasteFields(p, d.home?.waste, v => setHome("waste", v), () => p.settings && p.draft === d)}
+        ${wasteReminderFields(p, d.home || {}, setHome, field, fdiv)}
+      `, { foot: t("een sensor per soort afval; zonder keuze zoekt HaCasa ze zelf") })}
       ${(() => { const cands = mediaCandidates(p).map(g => ({ entity_id: g.id, attributes: { friendly_name: g.name } })), md = d.media || {}, setMd = (k, v) => set("media", { ...md, [k]: v });
         return grp(t("Mediatheek"), () => html`
           ${cands.length ? field(t("Bronnen"), chips(cands, md.sensors, cands.map(s => s.entity_id), l => setMd("sensors", l.length === cands.length ? undefined : l)), t("sensoren in het formaat van de Upcoming Media Card (Emby, mediarr …), JellyHA voor Jellyfin, de Plex-integratie en de agenda's van Radarr en Sonarr; standaard alle"))
@@ -525,7 +529,11 @@ export function renderSettings(p) {
 
   const sp = side && p.spage && !results ? p.spage : null, ad = sp && addOpen(p) ? addSide(p, cat.label) : null;
   const leave = () => { if (!dirty || confirm(t("Wijzigingen niet opgeslagen. Toch sluiten?"))) { forgetDraft(p); p.chgOpen = false; p.leaveSettings(); } };
-  const done = async all => { p.doneMenu = false; if (!dirty || await p.saveSettings(all === true)) { p.chgOpen = false; p.leaveSettings(); } };
+  const done = async all => {
+    p.doneMenu = false;
+    const saved = dirty ? await p.saveSettings(all === true) : await p.applyWasteReminders(d.home);
+    if (saved) { p.chgOpen = false; p.leaveSettings(); }
+  };
   // an admin with settings per person: the arrow next to Done also saves this session's changes for everyone (profiles.js)
   if (split && admin && !p._people) { p._people = []; people(hass).then(l => { p._people = l; p.requestUpdate(); }); }
   const forAll = split && admin && dirty && (p._people?.length || 0) > 1;
