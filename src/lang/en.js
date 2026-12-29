@@ -2242,4 +2242,8 @@ export default {
   "Aan de slag": "Get started",
   "HaCasa Nova {v} is geïnstalleerd, maar deze browser houdt de oude versie vast. Wis de cache van de browser of de app.": "HaCasa Nova {v} is installed, but this browser holds on to the old version. Clear the cache of the browser or the app.",
   "Bijgewerkt naar HaCasa Nova {v}": "Updated to HaCasa Nova {v}",
+  "Het dashboard van deze persoon wissen en terug naar de standaard? De instellingen van het huis blijven staan.": "Clear this person's dashboard and go back to the default? The settings of the house stay.",
+  "Je dashboard wissen en terug naar de standaard? De instellingen van het huis (energie, agenda's, modi, templatekaarten) gaan ook weg, voor iedereen.": "Clear your dashboard and go back to the default? The settings of the house (energy, calendars, modes, template cards) go too, for everyone.",
+  "wist het dashboard van deze persoon, niet de instellingen van het huis": "clears this person's dashboard, not the settings of the house",
+  "wist je dashboard en de instellingen van het huis": "clears your dashboard and the settings of the house",
 };

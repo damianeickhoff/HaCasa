@@ -147,7 +147,8 @@ export async function saveProfile(hass, key, value, writeOwn, readOwn, whole = f
   const { house, mine } = value ? splitConfig(value) : { house: {}, mine: {} };
   const seen = whole || !value || !S.seen ? null : was ? splitConfig(was) : S.seen;
   let dropped = false;
-  if (!S.house || !same(house, (seen || splitConfig(S.house)).house)) {
+  if (!value && S.view) { /* starting someone else's dashboard over: the house's settings stay */ }
+  else if (!S.house || !same(house, (seen || splitConfig(S.house)).house)) {
     if (S.admin) { const now = seen && (await hass.callWS({ type: "frontend/get_system_data", key }))?.value, hv = value ? (now ? onto(splitConfig(now).house, seen.house, house) : house) : null; await hass.callWS({ type: "frontend/set_system_data", key, value: hv }); S.house = hv; }
     else dropped = true;
   }

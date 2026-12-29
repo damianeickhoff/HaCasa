@@ -937,4 +937,8 @@ export default {
   "plak het rapport in het veld Diagnostics; er wordt niets vanzelf verstuurd": "pega el informe en el campo Diagnostics; no se envía nada por sí solo",
   "{n} camera": "{n} cámara",
   "{n} camera's": "{n} cámaras",
+  "Het dashboard van deze persoon wissen en terug naar de standaard? De instellingen van het huis blijven staan.": "¿Borrar el panel de esta persona y volver a los valores predeterminados? Los ajustes de la casa se conservan.",
+  "Je dashboard wissen en terug naar de standaard? De instellingen van het huis (energie, agenda's, modi, templatekaarten) gaan ook weg, voor iedereen.": "¿Borrar tu panel y volver a los valores predeterminados? Los ajustes de la casa (energía, calendarios, modos, tarjetas de plantilla) también se borran, para todos.",
+  "wist het dashboard van deze persoon, niet de instellingen van het huis": "borra el panel de esta persona, no los ajustes de la casa",
+  "wist je dashboard en de instellingen van het huis": "borra tu panel y los ajustes de la casa",
 };

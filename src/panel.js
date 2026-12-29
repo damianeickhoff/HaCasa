@@ -312,7 +312,7 @@ class HacasaNova extends LitElement {
     await this.viewAs(viewing(), true);
     this.showToast(t("Je dashboard is gekopieerd"), 2500, "ok");
   }
-  async resetSettings() { await saveUserConfig(this.hass, null, "reset"); this.userConfig = null; this.applyConfig(); this._rebase(); this.draft = mergeConfig(DEFAULT_CONFIG, this.cardConfig); }
+  async resetSettings() { await saveUserConfig(this.hass, null, "reset"); if (viewing()) return this.viewAs(viewing(), true); /* someone else's: the settings of the house are still there */ this.userConfig = null; this.applyConfig(); this._rebase(); this.draft = mergeConfig(DEFAULT_CONFIG, this.cardConfig); }
 
   /* ---------- derived model ---------- */
   willUpdate(changed) {

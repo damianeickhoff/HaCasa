@@ -257,7 +257,7 @@ class Slides extends LitElement {
   async url(x) {
     const c = this._urls.get(x.id); if (c && Date.now() - c.at < RESIGN) return c.u;   // signed for 24 h: a slideshow left running signs again
     const u = (await resolve(this, x.id).catch(() => null))?.url || "";
-    this._urls.set(x.id, { u, at: Date.now() }); return u;
+    if (u) this._urls.set(x.id, { u, at: Date.now() }); return u;   // one that failed is asked for again the next time round
   }
   /** show the photo `step` places on (0 = the first), skipping ones that do not load */
   async go(step) {

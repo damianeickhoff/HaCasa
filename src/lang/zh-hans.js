@@ -2063,4 +2063,8 @@ export default {
   "plak het rapport in het veld Diagnostics; er wordt niets vanzelf verstuurd": "将报告粘贴到 Diagnostics 字段；不会自动发送任何内容",
   "{n} camera": "{n} 个摄像头",
   "{n} camera's": "{n} 个摄像头",
+  "Het dashboard van deze persoon wissen en terug naar de standaard? De instellingen van het huis blijven staan.": "清除此人的仪表板并恢复默认设置？家庭设置会保留。",
+  "Je dashboard wissen en terug naar de standaard? De instellingen van het huis (energie, agenda's, modi, templatekaarten) gaan ook weg, voor iedereen.": "清除你的仪表板并恢复默认设置？家庭设置（能源、日历、模式、模板卡片）也会对所有人一并清除。",
+  "wist het dashboard van deze persoon, niet de instellingen van het huis": "清除此人的仪表板，不清除家庭设置",
+  "wist je dashboard en de instellingen van het huis": "清除你的仪表板和家庭设置",
 };
