@@ -9,7 +9,7 @@ import { icon, isOn, unavailable, num, relTime, shortDate, domain, atHome, label
 import { name, deviceName } from "./model.js";
 import { mlibHelp } from "./integrations/medialib.js";
 import { muSpeakers, muPlaylists } from "./integrations/musiclib.js";
-import { PAGES, SENSOR_PAGE_SETTINGS, SENSOR_PAGE_DOMAINS, sensorPageDefaultIds, libHidden } from "./pages.js";
+import { PAGES, SENSOR_PAGE_SETTINGS, SENSOR_PAGE_DOMAINS, sensorPageDefaultIds, libHidden, alarmModes } from "./pages.js";
 import { bgEditor, bgLookFields, bgMoveField, washFields, liveEditor } from "./livephoto.js";
 import { BG_KEYS, pageBg, pageMode, toKind, defaultBg, defaultList } from "./pagebg.js";
 import { isAbstract } from "./abstract.js";
@@ -481,7 +481,7 @@ export function renderPopup(p, pop) {
       const call = svc => needsCode(svc) ? p.openPopup({ ...pop, pending: svc, code: "" }) : p.call("alarm_control_panel", svc, { entity_id: s.entity_id });
       const blockers = [...home.doorsOpen, ...home.windowsOpen];
       return wrap(t("Alarm"), lbl[s.state] || s.state, s.attributes.changed_by ? t("Laatst gewijzigd door {by}, {t}", { by: s.attributes.changed_by, t: relTime(s.last_changed) }) : relTime(s.last_changed), pop.pending ? keypad(p, pop) : html`
-        ${modes([{ label: t("Uit"), on: s.state === "disarmed", go: () => call("alarm_disarm") }, { label: t("Thuis"), on: s.state === "armed_home", go: () => call("alarm_arm_home") }, { label: t("Weg"), on: s.state === "armed_away", go: () => call("alarm_arm_away") }, { label: t("Nacht"), on: s.state === "armed_night", go: () => call("alarm_arm_night") }])}
+        ${modes(alarmModes(s).map(([svc, st, label]) => ({ label, on: s.state === st, go: () => call(svc) })))}
         ${blockers.length ? html`<ul>${blockers.map(e => li("mdi:door-open", name(hass, e), t("Open"), { sub: e.room?.name, svg: "door" }))}</ul>` : nothing}`);
     }
     case "attention":

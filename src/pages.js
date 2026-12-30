@@ -338,6 +338,8 @@ function sensors(p) {
 /* ---------- security: the alarm, cameras, doors & windows, locks and motion on one page (was the camera page, #179).
    "Kiezen" switches to picking: tap a camera or sensor to leave it off the page (config.security.hide) ---------- */
 export const ALARM_MODES = () => [["alarm_disarm", "disarmed", t("Uit"), 0], ["alarm_arm_home", "armed_home", t("Thuis"), 1], ["alarm_arm_away", "armed_away", t("Weg"), 2], ["alarm_arm_night", "armed_night", t("Nacht"), 4]];
+/** the modes this alarm supports (supported_features: 1 home, 2 away, 4 night); off is always there */
+export const alarmModes = s => { const feats = s?.attributes.supported_features ?? 7; return ALARM_MODES().filter(([, , , bit]) => !bit || feats & bit); };
 export const ALARM_STATE = () => ({ disarmed: t("Uit"), armed_home: t("Thuis"), armed_away: t("Weg"), armed_night: t("Nacht"), triggered: t("Alarm!"), arming: t("Inschakelen…"), pending: t("Inschakelen…") });
 function security(p) {
   const h = p.home, hass = p.hass, alarm = h.alarm, pick = !!p.pageFilter?.secPick, hide = new Set(p.config.security?.hide || []);
@@ -358,10 +360,10 @@ function security(p) {
     return html`<div class="sechits" title=${t("{n}× in 24 uur", { n: hh.count })}><span>${g.map(v => html`<i class=${classMap({ on: v > 0 })} style="height:${v ? Math.max(25, v / mx * 100) : 10}%"></i>`)}</span><b>${hh.count}×</b></div>`;
   };
 
-  // alarm: the modes it supports (supported_features: 1 home, 2 away, 4 night); a code opens the keypad in the security popup
+  // alarm: the modes it supports; a code opens the keypad in the security popup
   const needsCode = svc => !!alarm?.attributes.code_format && (svc === "alarm_disarm" || alarm.attributes.code_arm_required !== false);
   const arm = svc => needsCode(svc) ? p.openPopup({ type: "security", pending: svc, code: "" }) : p.call("alarm_control_panel", svc, { entity_id: alarm.entity_id });
-  const feats = alarm?.attributes.supported_features ?? 7, modes = ALARM_MODES().filter(([, , , bit]) => !bit || feats & bit);
+  const modes = alarmModes(alarm);
   const alarmTxt = alarm ? ALARM_STATE()[alarm.state] || alarm.state : "";
   const armed = alarm && !["disarmed", "unavailable", "unknown"].includes(alarm.state);
   // HaCasa's own popups (with history, battery, lock buttons), the room passed along for the title
