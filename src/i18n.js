@@ -19,6 +19,12 @@ let lang = "nl", dict = null;
 export const setLang = l => { lang = LANGS[l] ? l : "en"; dict = LANGS[lang].dict || null; };
 export const getLang = () => lang;
 export const locale = () => LANGS[lang].locale;
+/** the symbol of the currency set in Home Assistant (€, £, $, R$ …), for the cost lines */
+export const money = hass => {
+  const currency = hass?.config?.currency || "EUR";
+  try { return new Intl.NumberFormat(locale(), { style: "currency", currency, currencyDisplay: "narrowSymbol" }).formatToParts(0).find(x => x.type === "currency").value; }
+  catch { return currency; }
+};
 
 // 12 or 24-hour clock, as set in the Home Assistant profile (Profile → Time format), unless HaCasa's own setting
 // (Settings → Appearance → Time format: "12" or "24") says otherwise. null = whatever the locale uses.

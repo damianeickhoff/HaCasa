@@ -662,7 +662,7 @@ export default {
   "{n} automatiseringen": "{n} automatisations",
   "teruggeleverd": "réinjecté",
   "Kosten": "Coût",
-  "vandaag · € {p} / kWh": "aujourd’hui · {p} € / kWh",
+  "vandaag · {c} {p} / kWh": "aujourd’hui · {p} {c} / kWh",
   "piek vandaag {w} W om {t}": "pic du jour de {w} W à {t}",
   "Per uur": "Par heure",
   "verbruik": "consommation",
