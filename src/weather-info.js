@@ -76,20 +76,15 @@ export function warnBlock(p, src) {
 }
 
 export const weatherInfoStyles = `
-  .popup .wkpi.kc{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:20px;grid-auto-rows:96px}   /* with Kleenex pollen cards: every tile one height, the species scroll inside */
-  .popup .wkpi.kc>div{box-sizing:border-box;padding:10px 12px;border-radius:var(--r-sm);background:var(--hc-fill-1);min-width:0;min-height:0}
-  .popup .pollen-card{display:flex;gap:8px;overflow:hidden}
-  .popup .pollen-summary{flex:1;min-width:0;overflow:hidden}
-  .popup .wkpi .pollen-title{display:block;font-size:9px;letter-spacing:.4px;line-height:1.4;overflow-wrap:anywhere}
-  .popup .pollen-details{flex:1;min-width:0;min-height:0;border-left:1px solid var(--line);padding-left:8px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}
-  .popup .pollen-details:focus-visible{outline:1px solid var(--fg-2);outline-offset:-1px}
-  .popup .pollen-days{display:block;font-size:9px;line-height:1.3;color:var(--fg-3)}
-  .popup .pollen-card .hot{color:color-mix(in srgb, var(--hc-warn) 64%, var(--hc-ink))}
-  .popup .pollen-card p{margin:6px 0 0;font-size:11px;color:var(--fg-3)}
-  .popup .pollen-card .pollen-forecast{margin-top:4px;font-size:9px;line-height:1.25}
-  .popup .pollen-card em{font-style:normal}
-  .popup .pollen-detail strong{display:block;color:var(--fg-2);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .popup .pollen-detail small{display:block;margin-top:2px;line-height:1.4;font-size:9px}
+  .popup .wx-pollen{margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}
+  .popup .wx-pollen .prow{margin-top:0}
+  .popup .wx-pollen .wkpi{margin-top:10px;padding-top:0;border-top:0}
+  .popup .wx-pollen .wkpi>div{overflow-wrap:anywhere}
+  .popup .wx-pollen .wkpi b{white-space:normal}
+  .popup .wx-pollen .pollen-forecast{font-size:11px;color:var(--fg-3)}
+  .popup .wx-pollen .pollen-hot{color:color-mix(in srgb,var(--hc-warn) 64%,var(--hc-ink))}
+  .popup .wx-pollen details{margin-top:14px;font-size:13px;color:var(--fg-2)}
+  .popup .wx-pollen summary{cursor:pointer;width:fit-content}
   .popup .pwarns{display:flex;flex-direction:column;gap:6px;margin:4px 0 14px}
   .popup .pwarn{display:flex;gap:10px;align-items:flex-start;text-align:left;width:100%;padding:10px 12px;border-radius:var(--r-sm);font:inherit;cursor:pointer;
     color:color-mix(in srgb,var(--wc) 80%,var(--hc-ink));background:color-mix(in srgb,var(--wc) 14%,transparent);border:1px solid color-mix(in srgb,var(--wc) 30%,transparent)}
@@ -97,12 +92,6 @@ export const weatherInfoStyles = `
   .popup .pwarn b{font-size:15px;font-weight:700}
   .popup .pwarn em{font-style:normal;font-size:13px;font-weight:500;opacity:.9}
   .popup .pwarn small{display:block;margin-top:3px;font-size:13px;font-weight:500;line-height:1.35;color:var(--fg-2);white-space:pre-line}
-  .popup .pollen{display:grid;grid-template-columns:1fr auto auto;gap:6px 16px;font-size:14px;margin-top:8px}
-  .popup .pollen span{color:var(--fg-2)}
-  .popup .pollen b,.popup .pollen em{font-weight:600;font-style:normal;text-align:right}
-  .popup .pollen em{color:var(--fg-3)}
-  .popup .pollen .hot{color:color-mix(in srgb, var(--hc-warn) 64%, var(--hc-ink))}
   .popup [data-sec].secflash{animation:secFlash 1.6s ease}
-  @media (max-width:900px){ .popup .wkpi.kc{grid-template-columns:1fr 1fr} }
   @keyframes secFlash{0%,100%{box-shadow:none}20%,60%{box-shadow:0 0 0 2px color-mix(in srgb, color-mix(in srgb, var(--hc-warn) 64%, white) 70%, transparent)}}
 `;

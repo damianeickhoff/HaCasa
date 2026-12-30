@@ -73,8 +73,20 @@ export function weatherPopup(p, pop, ui) {
   const lo = Math.min(...dfc.map(f => num(f.templow) ?? num(f.temperature) ?? 0)), hi = Math.max(...dfc.map(f => num(f.temperature) ?? 0)), span = Math.max(1, hi - lo);
   const bearing = b => typeof b === "number" ? [t("N"), t("NO"), t("O"), t("ZO"), t("Z"), t("ZW"), t("W"), t("NW")][Math.round(b / 45) % 8] : b;
   const sun = home.sun, feels = feelsLike(a);
-  // warnings on top, pollen below the week, UV and air quality among the figures (weather-info.js)
-  const src = outsideSources(p), pollen = pollenToday(p, src), kpollen = kleenexPollen(p, src), { uv, aqi } = uvAqi(p, src, w);
+  const src = outsideSources(p), { uv, aqi } = uvAqi(p, src, w);
+  const kleenex = kleenexPollen(p, src);
+  const pollen = [...kleenex, ...pollenToday(p, src).map(row => ({ ...row, today: row.today || null, tomorrow: row.tomorrow || null }))];
+  const pollenDetails = kleenex.flatMap(group => group.details.map(row => ({ ...row, name: `${group.name} · ${row.name}` })));
+  const pollenMetrics = rows => rows.map(row => ({
+    n: row.name, v: POLLEN_WORD(row.today), hot: row.today >= 1.5,
+    forecast: POLLEN_WORD(row.tomorrow), forecastHot: row.tomorrow >= 1.5,
+  }));
+  const metrics = rows => html`<div class=${`wkpi n${rows.length}`}>${rows.map(k => html`
+    <div data-sec=${k.k ? `kpi-${k.k}` : nothing}>
+      <span>${k.n}</span>
+      <b class=${k.hot ? "pollen-hot" : ""}>${k.v}${k.u ? html`<small>${k.u}</small>` : nothing}</b>
+      ${k.forecast ? html`<small class="pollen-forecast">${t("morgen")}: <strong class=${k.forecastHot ? "pollen-hot" : ""}>${k.forecast}</strong></small>` : nothing}
+    </div>`)}</div>`;
   const kpis = [
     feels != null ? { k: "feels", v: Math.round(feels) + "°", u: "", n: t("Voelt als") } : null,
     a.wind_speed != null ? { v: Math.round(a.wind_speed), u: `${a.wind_speed_unit || t("km/u")}${a.wind_bearing != null ? " " + bearing(a.wind_bearing) : ""}`, n: t("Wind") } : null,
@@ -101,18 +113,12 @@ export function weatherPopup(p, pop, ui) {
       <div class="wk">${dfc.map(f => { const d = new Date(f.datetime), isT = d.toDateString() === todayKey, l = num(f.templow), h = num(f.temperature);
         return html`<div class=${classMap({ wd: true, today: isT })}><span>${isT ? t("Vandaag") : d.toLocaleDateString(locale(), { weekday: "short" }).replace(".", "")}</span>${wxIcon(f.condition, 22)}<span class="lo">${l != null ? Math.round(l) + "°" : ""}</span><div class="range"><i style=${`left:${((l ?? h) - lo) / span * 100}%;width:${Math.max(4, ((h ?? l) - (l ?? h)) / span * 100)}%`}></i></div><span class="hi">${h != null ? Math.round(h) + "°" : ""}</span>${wet(f)}</div>`; })}</div>` : nothing}
     ${!hourly.length && !dfc.length ? html`<div class="sub">${pop.loading ? t("Laden…") : t("Geen verwachting beschikbaar")}</div>` : nothing}
-    ${pollen.length ? html`<div class="prow"><span>${t("Pollen")}</span><b>${t("vandaag")} · ${t("morgen")}</b></div>
-      <div class="pollen" data-sec="pollen">${pollen.map(x => html`<span>${x.name}</span><b class=${x.today >= 1.5 ? "hot" : ""}>${x.today > 0 ? POLLEN_WORD(x.today) : "–"}</b><em>${x.tomorrow > 0 ? POLLEN_WORD(x.tomorrow) : "–"}</em>`)}</div>` : nothing}
-    ${kpollen.length ? html`<div class="wkpi kc">${kpollen.map((card, index) => html`<div class="pollen-card" data-sec=${index === 0 && !pollen.length ? "pollen" : `pollen-k${index}`}>
-        <div class="pollen-summary"><b class=${card.today >= 1.5 ? "hot" : ""}>${POLLEN_WORD(card.today)}</b><span class="pollen-title">${t("Pollen")} · ${card.name}</span>
-          <p class="pollen-forecast">${t("morgen")}: <em class=${card.tomorrow >= 1.5 ? "hot" : ""}>${POLLEN_WORD(card.tomorrow)}</em></p>
-        </div>
-        ${card.details.length ? html`<div class="pollen-details" tabindex="0" role="region" aria-label=${`${t("Pollen")} · ${card.name}`}>
-          <small class="pollen-days">${t("vandaag")} · ${t("morgen")}</small>
-          ${card.details.map(detail => html`<p class="pollen-detail"><strong title=${detail.name}>${detail.name}</strong><small aria-label=${`${detail.name}: ${t("vandaag")} ${POLLEN_WORD(detail.today)}, ${t("morgen")} ${POLLEN_WORD(detail.tomorrow)}`}><em class=${detail.today >= 1.5 ? "hot" : ""}>${POLLEN_WORD(detail.today)}</em> · <em class=${detail.tomorrow >= 1.5 ? "hot" : ""}>${POLLEN_WORD(detail.tomorrow)}</em></small></p>`)}
-        </div>` : nothing}
-      </div>`)}</div>` : nothing}
-    ${kpis.length ? html`<div class=${`wkpi n${kpis.length}`}>${kpis.map(k => html`<div data-sec=${`kpi-${k.k}`}><b>${k.v}<small>${k.u}</small></b><span>${k.n}</span></div>`)}</div>` : nothing}`, "wxsky");
+    ${kpis.length ? metrics(kpis) : nothing}
+    ${pollen.length ? html`<section class="wx-pollen" data-sec="pollen" aria-label=${t("Pollen")}>
+      <div class="prow"><span>${t("Pollen")}</span></div>
+      ${metrics(pollenMetrics(pollen))}
+      ${pollenDetails.length ? html`<details><summary>${t("Details")}</summary>${metrics(pollenMetrics(pollenDetails))}</details>` : nothing}
+    </section>` : nothing}`, "wxsky");
 }
 
 /* =========================================================== energy =========================================================== */
@@ -264,12 +270,12 @@ export const popup2Styles = `
   .popup .wd .range i{position:absolute;top:0;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--hc-open),var(--hc-warn))}
   .popup .wd em{font-style:normal;font-size:11px;font-weight:600;color:color-mix(in srgb, var(--hc-open) 77%, white);text-align:right}
   .popup :is(.fc.hours.h8,.wd) em.no{opacity:.55}
-  .popup .wkpi:not(.kc){--n:4;display:flex;flex-wrap:wrap;justify-content:center;gap:20px 0;margin-top:26px;padding-top:24px;border-top:1px solid var(--line)}   /* the figures: equal columns, a shorter last row in the middle */
+  .popup .wkpi{--n:4;display:flex;flex-wrap:wrap;justify-content:center;gap:20px 0;margin-top:26px;padding-top:24px;border-top:1px solid var(--line)}   /* the figures: equal columns, a shorter last row in the middle */
   .popup .wkpi:is(.n3,.n5,.n6,.n9){--n:3}
-  .popup .wkpi:not(.kc)>div{box-sizing:border-box;flex:none;width:calc(100% / var(--n));min-width:0;padding:0 4px;display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:4px;text-align:center;border-radius:var(--hc-radius-sm)}
+  .popup .wkpi>div{box-sizing:border-box;flex:none;width:calc(100% / var(--n));min-width:0;padding:0 4px;display:flex;flex-direction:column;gap:4px;text-align:center;border-radius:var(--hc-radius-sm)}
   .popup .wkpi b{display:block;font-size:18px;font-weight:700;letter-spacing:-.3px;white-space:nowrap}
   .popup .wkpi b small{font-size:11px;font-weight:600;color:var(--fg-3);margin-left:4px;letter-spacing:0}
-  .popup .wkpi:not(.kc) span{font-size:13px;font-weight:500;color:var(--fg-3)}
+  .popup .wkpi span{font-size:13px;font-weight:500;color:var(--fg-3)}
   /* energy: the flow block and bars with the solar share */
   .popup .flow{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:6px 8px;margin-top:16px;align-items:center}
   .popup .node{border-radius:var(--r-sm);background:var(--hc-fill-2);border:1px solid var(--line);padding:12px 8px;text-align:center;min-width:0}
@@ -308,7 +314,7 @@ export const popup2Styles = `
     .popup .wt{gap:11px}
     .popup .wt strong{font-size:64px}
     .popup .wt b{font-size:19px}
-    .popup .wkpi:not(.kc){--n:3}
+    .popup .wkpi{--n:3}
     .popup .wkpi:is(.n2,.n4){--n:2}
     .popup .wkpi b{font-size:17px}
     .popup .wd{grid-template-columns:52px 22px 30px 1fr 30px 36px;gap:6px;font-size:14px}
