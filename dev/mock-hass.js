@@ -320,7 +320,7 @@ export function makeHass(onChange) {
       if (msg.type === "call_service" && msg.domain === "music_assistant") {
         const cover = (n, h) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='hsl(${h} 60% 55%)'/><stop offset='1' stop-color='hsl(${h + 60} 50% 22%)'/></linearGradient></defs><rect width='300' height='300' fill='url(#g)'/><circle cx='150' cy='150' r='70' fill='none' stroke='rgba(255,255,255,.35)' stroke-width='14'/><text x='24' y='270' font-family='Helvetica' font-size='30' font-weight='700' fill='white'>${n}</text></svg>`);
         const al = [["Neon Harbour", "The Quiet Engines", 2026], ["Paper Satellites", "Mira Holt", 2025], ["Slow Weather", "Lake Atlas", 2026], ["Glasshouse Nights", "Velvet Static", 2024], ["Northern Lines", "Ada Ferrow", 2025], ["Copper Sun", "The Quiet Engines", 2023], ["Small Hours", "June Okafor", 2026], ["Afterglow FM", "Pilot Season", 2022]]
-          .map(([n, a, y], i) => ({ media_type: "album", uri: `library://album/${i + 1}`, name: n, image: i === 3 ? "/images/gone-cover.jpg" : cover(n.split(" ")[0], i * 45), favorite: i % 3 === 0, year: y, artists: [{ name: a }] }));
+          .map(([n, a, y], i) => ({ media_type: "album", uri: `library://album/${i + 1}`, name: n, image: i === 3 ? "/images/gone-cover.jpg" : i === 1 && /[?&]ingress\b/.test(location.search) ? "http://mock-music-assistant:8095/imageproxy/paper?size=0" : cover(n.split(" ")[0], i * 45), favorite: i % 3 === 0, year: y, artists: [{ name: a }] }));
         const pl = ["Sunday Morning", "Focus", "Dinner"].map((n, i) => ({ media_type: "playlist", uri: `library://playlist/${i + 1}`, name: n, image: cover(n.split(" ")[0], 200 + i * 40), favorite: i === 0 }));
         const ar = [...new Set(al.map(x => x.artists[0].name))].map((n, i) => ({ media_type: "artist", uri: `library://artist/${i + 1}`, name: n, image: i % 2 ? null : cover(n.split(" ")[1] || n, 120 + i * 30) }));
         const ra = [{ media_type: "radio", uri: "library://radio/1", name: "Radio Lighthouse", image: cover("FM", 10), favorite: true }];
@@ -338,10 +338,14 @@ export function makeHass(onChange) {
           return Promise.resolve({ response: { artists: ar.filter(m), albums: al.filter(m), playlists: pl.filter(m), tracks: [], radio: ra.filter(m) } }); }
       }
       // Music Assistant Queue Items (mass_queue): playlist tracks with lengths; "Dinner" (playlist 3) is an own, editable one
-      // the Music Assistant add-on's ingress (covers through its image proxy); only with ?ingress in the address
-      if (msg.type === "supervisor/api" && /[?&]ingress\b/.test(location.search)) { const e = msg.endpoint;
-        if (e === "/addons") return Promise.resolve({ addons: [{ slug: "mock_music_assistant", state: "started" }] });
-        if (e.endsWith("/info")) return Promise.resolve({ ingress_url: "/mock-ingress/" });
+      // the Music Assistant add-on's ingress (covers through its image proxy); only with ?ingress in the address. ?ingress=old:
+      // a Home Assistant before 2026.11, without the supervisor/ingress commands. Who isn't an administrator gets no list of apps
+      if (/^supervisor\//.test(msg.type) && /[?&]ingress\b/.test(location.search)) { const e = msg.endpoint, slug = "d5369777_music_assistant", old = /[?&]ingress=old\b/.test(location.search), adm = hass.user.is_admin, no = code => Promise.reject({ code, message: code });
+        const info = { slug, state: "started", ingress_url: "/mock-ingress/" };
+        if (msg.type !== "supervisor/api") return old ? no("unknown_command") : msg.type.endsWith("/info") && msg.slug !== slug ? no("unauthorized") : Promise.resolve(msg.type.endsWith("/info") ? info : { session: "mock" });
+        if (!adm && (!old || !/^\/(ingress\/(session|validate_session)|addons\/[^/]+\/info)$/.test(e))) return no("unauthorized");
+        if (e === "/addons") return Promise.resolve({ addons: [info] });
+        if (e.endsWith("/info")) return e.includes(`/${slug}/`) ? Promise.resolve(info) : no("unknown_error");
         return Promise.resolve({ session: "mock" }); }
       if (msg.type === "config_entries/get" && msg.domain === "mass_queue") return Promise.resolve([{ entry_id: "mock_mq", domain: "mass_queue", state: "loaded" }]);
       if (msg.type === "call_service" && msg.domain === "mass_queue") {

@@ -755,7 +755,7 @@ export default {
   "Muziek als laatste kamer in de balk met de kamers; anders via Meer": "die Musik als letzter Raum in der Leiste mit den Räumen; sonst über Mehr",
   "Hoezen": "Cover",
   "rechtstreeks van Music Assistant en de diensten": "direkt von Music Assistant und den Diensten",
-  "hoezen die Music Assistant zelf levert, komen via de Music Assistant-app in Home Assistant, zoals in het Music Assistant-paneel (alleen voor beheerders); voor anderen alleen als Music Assistant een https-adres heeft (Webserver → Basis-URL)": "Cover, die Music Assistant selbst liefert, kommen über die Music-Assistant-App in Home Assistant, wie im Music-Assistant-Panel (nur für Admins); für andere nur, wenn Music Assistant eine https-Adresse hat (Webserver → Basis-URL)",
+  "hoezen die Music Assistant zelf levert, komen via de Music Assistant-app in Home Assistant; werkt dat niet, geef Music Assistant dan een https-adres (Webserver → Basis-URL)": "Cover, die Music Assistant selbst liefert, kommen über die Music-Assistant-App in Home Assistant; klappt das nicht, gib Music Assistant eine https-Adresse (Webserver → Basis-URL)",
   "Music Assistant-ID": "Music-Assistant-ID",
   "alleen nodig als de bibliotheek leeg blijft: de ID uit het adres van de integratie in Home Assistant": "nur nötig, wenn die Bibliothek leer bleibt: die ID aus der Adresse der Integration in Home Assistant",
   "Laatst gehoord": "Zuletzt gehört",

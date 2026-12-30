@@ -46,7 +46,7 @@ Your music library, and a player for everything that plays in the house. It need
 The player also shows music that wasn't started from Music Assistant, such as Spotify Connect.
 
 !!! note "Covers stay empty?"
-    Covers that Music Assistant serves itself come through its app in Home Assistant, which only works for administrators. For everyone else, give Music Assistant an https address (*Web server → Base URL*).
+    Covers that Music Assistant serves itself come through its app in Home Assistant. If you run Music Assistant somewhere else, give it an https address (*Web server → Base URL*).
 
 ## Photos
 
