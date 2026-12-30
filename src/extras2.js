@@ -7,7 +7,8 @@ import { washDataState } from "./integrations/washdata.js";
 
 /* ---------- agenda (calendar.get_events with response) ---------- */
 /** the events of these calendars. One call for all of them; Home Assistant answers with nothing when a single one fails (a
- *  calendar that is still syncing after a restart), so then each is asked by itself. The ones that didn't answer are in .failed */
+ *  calendar that is still syncing after a restart), so then each is asked by itself. The ones that didn't answer are in .failed,
+ *  also an unavailable one: Home Assistant leaves that out of the answer without an error */
 export async function fetchEvents(hass, calendars, days = 2, from = null) {
   if (!calendars?.length) return [];
   const start = from || new Date(); if (!from) start.setHours(0, 0, 0, 0);
@@ -20,6 +21,7 @@ export async function fetchEvents(hass, calendars, days = 2, from = null) {
       const all = await Promise.all(calendars.map(id => ask([id]).catch(err => { fail(id, err); return null; })));
       return { response: Object.assign({}, ...all.map(x => x?.response)) };
     });
+    for (const id of calendars) if (!r?.response?.[id] && !failed.includes(id)) failed.push(id);
     const out = [];
     // an all-day event comes as a date (no time); its end is the day after, which in local time means midnight
     const parse = v => v.includes("T") ? new Date(v) : new Date(+v.slice(0, 4), +v.slice(5, 7) - 1, +v.slice(8, 10));
