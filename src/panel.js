@@ -152,10 +152,22 @@ class HacasaNova extends LitElement {
   // and an older, slower answer never overwrites a newer one (#269)
   async loadEvents() {
     const cals = this.home ? wantedCalendars(this) : [], def = new Set(this.home?.calendars || []), key = JSON.stringify([[...def], cals]);
+    if (this._evCals !== key) this._evRetry = 0;
     this._eventsAt = Date.now(); this._evCals = key;
     const from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - (from.getDay() + 6) % 7 - 7);
-    const events = await fetchEvents(this.hass, cals, 42, from);
-    if (this._evCals === key) { this.events = events.filter(ev => def.has(ev.cal)); this.cardEvents = events; }   // the default calendars; and with the ones a card adds (agenda-card.js)
+    const got = await fetchEvents(this.hass, cals, 42, from);
+    if (this._evCals === key) {
+      // a calendar that didn't answer keeps what it showed, and is asked again in a minute (five times, then at the normal pace)
+      const events = this.keepEvents(got, this.cardEvents);
+      this._evRetry = got.failed?.length ? (this._evRetry || 0) + 1 : 0;
+      if (this._evRetry && this._evRetry <= 5) this._eventsAt = Date.now() - 9 * 60000;
+      this.events = events.filter(ev => def.has(ev.cal)); this.cardEvents = events;   // the default calendars; and with the ones a card adds (agenda-card.js)
+    }
+  }
+  /** the new events, plus what the calendars that didn't answer showed before (not of one that is gone from Home Assistant) */
+  keepEvents(got, before) {
+    const bad = new Set((got.failed || []).filter(id => this.hass.states[id]));
+    return bad.size ? [...got, ...(before || []).filter(ev => bad.has(ev.cal))].sort((a, b) => a.start - b.start) : got;
   }
   loadBirthdays() {
     const { calendars = [], days } = this.config.home?.birthdays || {};
@@ -165,12 +177,15 @@ class HacasaNova extends LitElement {
     const key = JSON.stringify([ids, start.getTime(), count]);
     const previous = this._birthdayQuery;
     if (previous?.key === key && Date.now() - previous.at < 10 * 60000) return;
-    const query = this._birthdayQuery = { key, at: Date.now() };
+    const query = this._birthdayQuery = { key, at: Date.now(), tries: previous?.key === key ? previous.tries : 0 };
     if (previous?.key !== key) this.birthdayEvents = [];
     if (!ids.length) return;
     const end = new Date(start); end.setDate(end.getDate() + count);
-    fetchEvents(this.hass, ids, count, start).then(events => {
-      if (this._birthdayQuery === query) this.birthdayEvents = events.filter(ev => ev.start >= start && ev.start < end);
+    fetchEvents(this.hass, ids, count, start).then(got => {
+      if (this._birthdayQuery !== query) return;
+      query.tries = got.failed?.length ? query.tries + 1 : 0;   // the same pace as the calendars above
+      if (query.tries && query.tries <= 5) query.at = Date.now() - 9 * 60000;
+      this.birthdayEvents = this.keepEvents(got, this.birthdayEvents).filter(ev => ev.start >= start && ev.start < end);
     });
   }
   async loadHistory(pop) { this.popup = { ...pop, history: null }; const rows = await fetchHistory(this.hass, pop.e.id); if (this.popup?.type === "sensor" && this.popup.e?.id === pop.e.id) this.popup = { ...this.popup, history: rows, loaded: true }; }
