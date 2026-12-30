@@ -14,3 +14,7 @@ REDDIT_POST.md
 dev/build/
 dist-dev/
 deploy.local.json
+
+# Playwright (npm test)
+test-results/
+playwright-report/

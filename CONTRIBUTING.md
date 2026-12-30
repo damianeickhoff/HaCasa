@@ -16,6 +16,7 @@ npm run watch            # rebuilds dev/build/hacasa-nova.js on every change (or
 npx http-server .. -p 8097 -c-1
 # open http://localhost:8097/<this folder>/dev/index.html
 npm run deploy:dev       # a dev panel in your own Home Assistant, next to the installed one
+npm test                 # builds, then opens the mock home in Chromium (once: npx playwright install chromium)
 ```
 
 `dev/index.html` runs the panel against a mock home; add `?lang=nl` for Dutch. More in the [development guide](https://damianeickhoff.github.io/HaCasa/development/).
@@ -24,6 +25,7 @@ npm run deploy:dev       # a dev panel in your own Home Assistant, next to the i
 
 - Branch from `main`, keep one change per pull request.
 - Don't commit `dist/hacasa-nova.js`: it is rebuilt with each release. Use `npm run dev` or `npm run watch` to test; they build into `dev/build/` (git-ignored). If `dist/` changed anyway, `git restore dist` before you commit.
+- `npm test` (also run by CI) opens the mock home, every room, every overview page and the settings, and fails on any error the page throws. A fix can bring its own test in `tests/`: `tests/fixtures.js` already fails a test on a page error.
 - All user-visible text goes through `t()` from `src/i18n.js`, with the Dutch text as the key and an English translation in `src/lang/en.js`. `npm run i18n:check` (also run by CI) tells you when one is missing.
 - Styling uses the theme tokens, never hard-coded values: colours, corner radius, glass blur and shadows come from the `--hc-*` custom properties (see [Styling](https://damianeickhoff.github.io/HaCasa/development/#styling)), so every theme restyles your card or page too. `npm run tokens:check` (also run by CI) fails when a file gains a hard-coded colour, radius or blur. Renamed a class? If it is in `src/parts.js` (the stable part names themes use), point that row at the new class.
 - Match the style of the surrounding code; no new runtime dependencies without discussing it first.
