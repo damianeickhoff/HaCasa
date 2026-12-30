@@ -40,7 +40,7 @@ import { actionCardEditor, addPopup, hiddenPopup, canEdit, isBuiltin, TPL_ASK, g
 import { wasteList } from "./waste.js";
 import { binColor } from "./waste-art.js";
 import { wasteOutItems } from "./waste-card.js";
-import { homeCards, templateOf, pressDir, lightState, addedCard, climateCard, climateModeLabel, coverText } from "./cards.js";
+import { homeCards, templateOf, pressDir, lightState, addedCard, climateCard, climateModeLabel, coverText, binText } from "./cards.js";
 import { GRAPH_HOURS, graphCard } from "./graph.js";
 import { topbarPopup } from "./topbar.js";
 import { iconInput } from "./iconpicker.js";
@@ -437,13 +437,13 @@ export function renderPopup(p, pop) {
         ${rooms.length ? html`<ul>${rooms.map(r => li("mdi:thermometer", r.name, `${r.temp.toFixed(1)}°`, { svg: "heating", onclick: () => p.go(r) }))}</ul>` : nothing}`, "climate-popup");
     }
     case "sensor": {
-      const s = hass.states[pop.e.id], on = isOn(s);
+      const s = hass.states[pop.e.id], dc = s?.attributes?.device_class, kind = ["door", "window", "motion"].includes(pop.kind) ? pop.kind : ["door", "garage_door", "opening", "garage", "window"].includes(dc) ? "door" : "";
       const batt = (pop.room || p.room)?.ents.battery.find(b => b.reg.device_id && b.reg.device_id === pop.e.reg.device_id);
       if (pop.history === undefined) p.loadHistory(pop);
-      return wrap(roomName, label(p, pop.e), pop.kind === "motion" ? (on ? t("Beweging") : t("Geen beweging")) : on ? t("Open") : t("Dicht"), html`
+      return wrap(roomName, label(p, pop.e), binText(p, s, kind), html`
         <ul>${li("mdi:history", t("Laatst gewijzigd"), relTime(s.last_changed))}${batt ? li("mdi:battery", t("Batterij"), `${batt.state.state}%`) : nothing}</ul>
         <div class="prow" style="margin-top:18px"><span>${t("Laatste 24 uur")}</span><b>${pop.history?.filter?.(r => r.s === "on").length ?? "…"}×</b></div>
-        ${pop.history === undefined || pop.history === null && !pop.loaded ? html`<div class="skel" aria-label=${t("Laden…")}><i class="tl"></i></div>` : timeline(pop.history, pop.kind)}`);
+        ${pop.history === undefined || pop.history === null && !pop.loaded ? html`<div class="skel" aria-label=${t("Laden…")}><i class="tl"></i></div>` : timeline(pop.history, binText(p, s, kind, "on"))}`);
     }
     case "agenda": return agendaPopup(p, pop, UI());
     case "leaving": return leavingPopup(p, pop, UI());
@@ -605,7 +605,7 @@ export function renderPopup(p, pop) {
         : pop.form ? cardForm(p, pop)
         : html`${haPlayer ? html`<ha-camera-stream class="stream" .hass=${hass} .stateObj=${s} controls muted></ha-camera-stream>` : live ? html`<div class="stream camlive"><hcn-cam-snap .live=${true} .stream=${live} @hcn-frame=${e => { const { w, h } = e.detail; if (w && h) e.currentTarget.parentElement.style.aspectRatio = `${w} / ${h}`; }} @hcn-stream-error=${() => { if (!pop.imgErr && p.popup === pop) p.popup = { ...pop, imgErr: true }; }}></hcn-cam-snap></div>` : html`<div class="sub">${t("Geen beeld beschikbaar")}</div>`}
           <div class="sub" style="margin-top:10px">${s.state === "recording" ? t("Neemt op") : s.state === "streaming" ? t("Live") : t("Inactief")} · ${relTime(s.last_changed)}${pop.by ? " · " + t("geopend door {by}", { by: pop.by }) : ""}</div>
-          ${evIds.length ? html`<div class="prow" style="margin-top:18px"><span>${t("Beweging laatste 24 uur")}</span><b>${pop.events ? pop.events.length + "×" : "…"}</b></div>${pop.events ? timeline(pop.events, "motion") : nothing}` : nothing}`;
+          ${evIds.length ? html`<div class="prow" style="margin-top:18px"><span>${t("Beweging laatste 24 uur")}</span><b>${pop.events ? pop.events.length + "×" : "…"}</b></div>${pop.events ? timeline(pop.events, t("Beweging")) : nothing}` : nothing}`;
       return html`<div class="popup wide"><h2>${label(p, { id: s.entity_id, state: s })} ${hbtns(p, pop)}</h2>${body}</div>`;
     }
     case "tpl": {

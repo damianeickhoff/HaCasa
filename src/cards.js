@@ -28,6 +28,11 @@ import { timerLeft } from "./plugtimer.js";
 
 const HOLD_MS = 500;
 
+/** after a hold the window opens under the finger: letting go is no tap on what is there now */
+function eatClick() {
+  const off = () => { removeEventListener("click", eat, true); removeEventListener("pointerdown", off, true); }, eat = e => { off(); if (e.detail) { e.stopPropagation(); e.preventDefault(); } };
+  addEventListener("click", eat, true); addEventListener("pointerdown", off, true);
+}
 /** Tap/hold wiring for a card. tap(): toggle or open, hold(): open details. */
 export function press(p, opts) {
   let timer = null, held = false, x0 = 0, y0 = 0;
@@ -37,7 +42,7 @@ export function press(p, opts) {
     "@pointerdown": e => {
       if (e.target.closest(".ctl, .slider, .vslider, .seg") || (e.target.closest("button") && e.target.closest("button") !== e.currentTarget)) return;
       held = false; x0 = e.clientX; y0 = e.clientY;
-      timer = setTimeout(() => { held = true; if (h.opts.hold) { h.opts.hold(); try { navigator.vibrate?.(10); } catch {} } }, HOLD_MS);
+      timer = setTimeout(() => { held = true; if (h.opts.hold) { eatClick(); h.opts.hold(); try { navigator.vibrate?.(10); } catch {} } }, HOLD_MS);
     },
     "@pointermove": e => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 8) cancel(); },
     "@pointerup": cancel, "@pointerleave": cancel, "@pointercancel": cancel,
@@ -372,6 +377,20 @@ export function climateModeLabel(mode) {
   return labels[mode] || mode;
 }
 
+/** the − and + of a thermostat: a few taps count together and go out as one. What you asked for stands on the card at once and stays
+ *  until the thermostat says the same (one on a battery can take a while), or 8 seconds have passed */
+const ASKED = new Map();
+function askTemp(p, id, v, send) {
+  clearTimeout(ASKED.get(id)?.timer);
+  const drop = () => { ASKED.delete(id); p.requestUpdate(); };
+  const go = () => { clearTimeout(ASKED.get(id)?.timer); const a = { v, sent: true, timer: setTimeout(drop, 8000) }; ASKED.set(id, a); Promise.resolve(send(v)).catch(() => { if (ASKED.get(id) === a) { clearTimeout(a.timer); drop(); } }); };   // refused: back to what the thermostat says
+  ASKED.set(id, { v, go, timer: setTimeout(go, 450) });
+  p.requestUpdate();
+}
+/** a mode or preset is picked while a temperature still waits: that goes first, or not at all when the thermostat is switched off */
+export function settleTemp(id, off) { const a = ASKED.get(id); if (!a || a.sent) return; if (off) { clearTimeout(a.timer); ASKED.delete(id); } else a.go(); }
+function askedTemp(id, now) { const a = ASKED.get(id); if (!a) return now; if (a.sent && a.v === now) { clearTimeout(a.timer); ASKED.delete(id); } return a.v; }
+
 export function climateCard(p, s, title = t("Verwarming"), detail = false) {
   if (!s) return nothing;
   const cfg = cardCfg(p, s.entity_id);
@@ -379,10 +398,10 @@ export function climateCard(p, s, title = t("Verwarming"), detail = false) {
   const sensor = p.hass.states[cfg.roomTemperatureSensor];
   const roomTemperature = unavailable(sensor) ? null : num(sensor.state);
   const unit = roomTemperature != null && sensor.attributes.unit_of_measurement === "°F" ? "°F" : "°";
-  const un = unavailable(s), target = num(s.attributes.temperature);
+  const un = unavailable(s), told = num(s.attributes.temperature), target = un || told == null ? told : askedTemp(s.entity_id, told);
   const cur = roomTemperature ?? num(s.attributes.current_temperature);
   const on = s.state !== "off" && !un, step = s.attributes.target_temp_step || 0.5;
-  const set = (d) => ev => { ev.stopPropagation(); if (target != null) p.call("climate", "set_temperature", { entity_id: s.entity_id, temperature: +Math.max(lo, Math.min(hi, target + d)).toFixed(1) }); };
+  const set = (d) => ev => { ev.stopPropagation(); if (target != null) askTemp(p, s.entity_id, +Math.max(lo, Math.min(hi, (ASKED.get(s.entity_id)?.v ?? target) + d)).toFixed(2), send); };
   const modes = (s.attributes.hvac_modes || []).filter(mode => detail || (!cfg.noMode && !cfg.hiddenClimateModes?.includes(mode)));
   const hasRail = !un && target != null;
   const hasModes = !un && modes.length > 0;
@@ -392,7 +411,7 @@ export function climateCard(p, s, title = t("Verwarming"), detail = false) {
   const PL = { home: t("Thuis"), away: t("Weg"), sleep: t("Slaap"), eco: t("Eco"), boost: t("Boost"), comfort: t("Comfort"), none: t("Geen") };
   const action = s.attributes.hvac_action ? ({ heating: t("Verwarmt"), cooling: t("Koelt"), idle: t("Rust"), off: t("Uit"), drying: t("Droogt"), fan: t("Ventileert") }[s.attributes.hvac_action] || s.attributes.hvac_action) : on ? ({ heat: t("Verwarmen"), cool: t("Koelen"), auto: t("Auto"), heat_cool: t("Auto"), dry: t("Drogen"), fan_only: t("Ventileren") }[s.state] || s.state) : t("Uit");
   const lo = num(s.attributes.min_temp) ?? 7, hi = num(s.attributes.max_temp) ?? 35, v = target != null ? Math.max(0, Math.min(100, (target - lo) / (hi - lo) * 100)) : 0;
-  const setTo = val => p.call("climate", "set_temperature", { entity_id: s.entity_id, temperature: val });
+  const send = val => p.call("climate", "set_temperature", { entity_id: s.entity_id, temperature: val }), setTo = val => { clearTimeout(ASKED.get(s.entity_id)?.timer); ASKED.delete(s.entity_id); send(val); };
   const modeButtons = hasModes ? html`<div class=${detail ? "climate-mode-row" : "ctl row climate-mode-row"} @click=${ev => ev.stopPropagation()}>
       ${modes.map(m => html`<button class=${classMap({ mode: true, on: s.state === m })} data-mode=${m} title=${climateModeLabel(m)} aria-label=${climateModeLabel(m)} aria-pressed=${s.state === m} @click=${() => p.call("climate", "set_hvac_mode", { entity_id: s.entity_id, hvac_mode: m })}><ha-icon icon=${MI[m] || "mdi:thermostat"}></ha-icon></button>`)}
     </div>` : nothing;
@@ -411,6 +430,9 @@ export function climateCard(p, s, title = t("Verwarming"), detail = false) {
   </div>${detail ? modeButtons : nothing}`;
 }
 
+/** a binary sensor's state in words: a door is open or closed, a smoke detector and the like as Home Assistant says it (Clear, Detected, Wet …) */
+export const binText = (p, s, kind, state = s?.state) => state == null || state === "unavailable" || state === "unknown" ? t("Onbereikbaar") : kind === "motion" ? (state === "on" ? t("Beweging") : t("Geen beweging")) : kind === "door" || kind === "window" ? (state === "on" ? t("Open") : t("Dicht"))
+  : p.hass.formatEntityState?.(s, state) || (state === "on" ? t("Aan") : t("Uit"));
 export function sensorCard(p, e, kind) {
   const s = e.state, on = isOn(s), un = unavailable(s), dc = s?.attributes?.device_class;
   const txt = un ? t("Onbereikbaar") : kind === "door" ? (on ? t("Open") : t("Dicht")) : kind === "window" ? (on ? t("Open") : t("Dicht"))
@@ -837,7 +859,7 @@ function outsideNow(p, w, cfg, src) {
   return bits.length ? html`<div class="wxq">${bits.map(([l, v, col, word]) => html`<span title=${word}>${l}</span><b>${v}</b><i style=${"--qc:" + col}></i>`)}</div>` : nothing;
 }
 export function weatherCard(p, w) {
-  const a = w.attributes, { today, tomorrow } = wxDays(p), feels = feelsLike(a), temp = Math.round(num(a.temperature) ?? 0), cfg = cardCfg(p, "weather"), src = outsideSources(p), cond = condText(condNow(p, w)) || "";
+  const a = w.attributes, { today, tomorrow } = wxDays(p), feels = feelsLike(a), temp = num(a.temperature) == null ? "–" : Math.round(num(a.temperature)), cfg = cardCfg(p, "weather"), src = outsideSources(p), cond = condText(condNow(p, w)) || "";
   const snow = snowy(w.state) || snowy(today?.condition), wind = a.wind_speed != null ? `${t("wind")} ${Math.round(a.wind_speed)} ${a.wind_speed_unit || t("km/u")}` : "", warn = cfg.hideWarn ? null : warnings(p.hass.states[src.warn])[0];
   return html`<div class="card wxsky" ${pressDir(p, { tap: () => p.openPopup({ type: "weather", ...(warn ? { focus: "warn" } : {}) }) })}>
     ${sky(p, w.state)}${cardIcon(condNow(p, w))}

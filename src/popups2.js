@@ -86,7 +86,7 @@ export function weatherPopup(p, pop, ui) {
     sun ? { v: hm(sun.attributes.next_setting), u: "", n: t("Zonsondergang") } : null,
     a.visibility != null ? { v: a.visibility, u: a.visibility_unit || "km", n: t("Zicht") } : null,
   ].filter(Boolean).slice(0, 9);
-  const head = html`<div class="wxhd">${popIcon(condNow(p, w))}<div class="wt"><strong>${Math.round(num(a.temperature) ?? 0)}<sup>°</sup></strong><div><b>${condText(condNow(p, w))}</b>${feels != null ? html`<span>${t("Voelt als {v}", { v: Math.round(feels) + "°" })}</span>` : nothing}</div></div>${rainLine(rain) ? html`<p>${rainLine(rain)}</p>` : pop.loading ? html`<p>${t("Laden…")}</p>` : nothing}</div>`;
+  const head = html`<div class="wxhd">${popIcon(condNow(p, w))}<div class="wt"><strong>${num(a.temperature) == null ? "–" : Math.round(num(a.temperature))}<sup>°</sup></strong><div><b>${condText(condNow(p, w))}</b>${feels != null ? html`<span>${t("Voelt als {v}", { v: Math.round(feels) + "°" })}</span>` : nothing}</div></div>${rainLine(rain) ? html`<p>${rainLine(rain)}</p>` : pop.loading ? html`<p>${t("Laden…")}</p>` : nothing}</div>`;
   const chance = list => list.some(f => f.precipitation_probability != null), wet = f => prob(f) ? html`<em class=${parseFloat(prob(f)) ? "" : "no"}>${prob(f)}</em>` : html`<em></em>`;
   // opened from the warning line: scroll to that part once and let it light up
   if (pop.focus && !SCROLLED.has(pop)) { SCROLLED.add(pop); setTimeout(() => { const el = p.renderRoot.querySelector(`.popup [data-sec="${pop.focus}"]`); if (!el) return; el.scrollIntoView({ block: "center", behavior: "smooth" }); el.classList.add("secflash"); setTimeout(() => el.classList.remove("secflash"), 1600); }, 350); }

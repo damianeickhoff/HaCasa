@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: one calendar that doesn't answer emptied all of them (#362, by hprutsman).** After a restart of Home Assistant a calendar can still be starting up. The others now keep showing their events, the one that doesn't answer keeps what it showed, and it's asked again after a minute. The same goes for birthdays.
+- **Fixed: letting go after a long press could tap on the window that had just opened**, on a touch screen, and switch a lamp or a socket in it.
+- **Fixed: quick taps on a thermostat's + or − didn't add up.** Three taps now give one new temperature, three steps further. Switch it off right after and the temperature that was still waiting is dropped.
+- **Fixed: a change that couldn't be saved didn't say so.** HaCasa now tells you, and puts the change back.
+- **Fixed: a smoke or leak detector said *Open* in its window.** It now uses the words of Home Assistant, such as *Detected* and *Clear*.
+- **Fixed: when the weather can't be reached, it said 0°.** It now shows a dash.
+
 ## 3.2.1
 
 Only fixes, mostly for screens that stay on all day.

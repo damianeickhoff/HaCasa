@@ -43,7 +43,7 @@ import { sunAt, homeAt } from "./astro.js";
 /** is the sun up? sun.sun, else worked out from the home's location */
 const sunUp = p => { const s = p.hass.states["sun.sun"]; return s ? s.state === "above_horizon" : sunAt(new Date(), ...homeAt(p)).alt > -0.83; };
 import { fetchEvents, fetchHistory, nextEvent, birthdayDays, applianceState, applianceEnd, tickerCalendars, eventTime } from "./extras2.js";
-import { isHidden, pressDir, label, cardCfg, APPLIANCE_ACTIVE, applianceIcon, condHiddenBy, deviceHidden, anyIco, inkIco, wxDays } from "./cards.js";
+import { settleTemp, isHidden, pressDir, label, cardCfg, APPLIANCE_ACTIVE, applianceIcon, condHiddenBy, deviceHidden, anyIco, inkIco, wxDays } from "./cards.js";
 import { wxIcon, wxDefs, sky, nightAt, nightCond, condNow } from "./sky.js";
 import { attentionTimed } from "./attention.js";
 import { renderPills, pillTemplates } from "./pills.js";
@@ -460,6 +460,7 @@ class HacasaNova extends LitElement {
    *  The returned promise still rejects for callers that await it (the alarm keypad stays open on a wrong code), but it
    *  is marked handled, so the many fire-and-forget calls from click handlers don't log an unhandled rejection on top of the toast */
   call(domain, service, data) {
+    if (domain === "climate" && service !== "set_temperature") for (const id of [data?.entity_id].flat()) settleTemp(id, service === "turn_off" || data?.hvac_mode === "off");   // a temperature that still waits (cards.js askTemp)
     const run = (async () => {
       try { return await this.hass.callService(domain, service, data); }
       catch (e) { const msg = e?.message || e?.error?.message || (typeof e === "string" ? e : t("Opdracht mislukt")); console.warn("[hacasa-nova] service failed", domain, service, data, e); noteError("action", e); this.showToast(msg); throw e; }
@@ -529,7 +530,11 @@ class HacasaNova extends LitElement {
   async saveGlobal(g) { if (this.notLoaded()) return; await this.saveUser(applyGlobal(this.userConfig, g)); if (this.draft) this.draft = applyGlobal(this.draft, g); }
   async saveUser(patch) { if (this.notLoaded()) return;
     if (this._studioLive) { const u = { ...(this.userConfig || {}), ...patch }; this.sundo = [...(this.sundo || []), this.draft].slice(-60); this.userConfig = u; this.draft = this.config = mergeConfig(DEFAULT_CONFIG, this.cardConfig, u); this.subscribeTemplates(); return; }   // studio: saved with Done
-    this.userConfig = { ...(this.userConfig || {}), ...patch }; await saveUserConfig(this.hass, this.userConfig); this.applyConfig();
+    const was = this.userConfig, now = this.userConfig = { ...(was || {}), ...patch };
+    // not stored (no connection, say): the change goes back and it says so, or the next save would quietly take it along. Thrown on, so a form stays open
+    try { await saveUserConfig(this.hass, now); }
+    catch (e) { if (this.userConfig === now) { this.userConfig = was; if (!this._studioLive) this.applyConfig(); } console.warn("[hacasa-nova] save failed", e); noteError("saving a change", e); this.showToast(t("Opslaan mislukt")); throw e; }
+    this.applyConfig();
     if (this.draft) { const fix = o => { const n = { ...o }; for (const k of Object.keys(patch)) n[k] = this.rawConfig[k] === undefined ? undefined : JSON.parse(JSON.stringify(this.rawConfig[k])); return n; }; this.draft = fix(this.draft); if (this.sundo?.length) this.sundo = this.sundo.map(fix); } }
   /** wizard result -> user settings (null = skipped: only remember that it ran) */
   async finishWizard(d) {
@@ -1232,7 +1237,7 @@ class HacasaNova extends LitElement {
     const line = [hi != null && lo != null ? `H ${Math.round(hi)}° · L ${Math.round(lo)}°` : "", a.wind_speed != null ? t("Wind {n}", { n: `${Math.round(a.wind_speed)} ${a.wind_speed_unit || t("km/u")}` }) : ""].filter(Boolean).join(" · ");
     const th = num(tomorrow?.temperature), tl = num(tomorrow?.templow);
     return html`<div class=${classMap({ wx: true, wxm: phone })} @click=${ev => { ev.stopPropagation(); this.openPopup({ type: "weather" }); }}>
-      <div class="big">${wxIcon(condNow(this, w), 58, ico)}<div class="t">${tw(String(Math.round(num(a.temperature) ?? 0)))}<sup>°</sup></div></div>
+      <div class="big">${wxIcon(condNow(this, w), 58, ico)}<div class="t">${tw(num(a.temperature) == null ? "–" : String(Math.round(num(a.temperature))))}<sup>°</sup></div></div>
       <div class="cnd">${condText(condNow(this, w))}${wxExpect(this) ? html`<i class="dt"></i>${wxExpect(this)}` : nothing}</div>
       ${line ? html`<div class="hl">${line}</div>` : nothing}
       ${bar && (hours.length || tomorrow) ? html`<div class="wbar">${hours.map(f => html`<div>${hourLabel(new Date(f.datetime), t("{h}u", { h: new Date(f.datetime).getHours() }))}${wxIcon(nightCond(f.condition, nightAt(this.hass, f.datetime, f.is_daytime)), 24, ico)}<b>${Math.round(num(f.temperature) ?? 0)}°</b></div>`)}

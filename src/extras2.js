@@ -129,11 +129,11 @@ export async function fetchHistory(hass, entityId, hours = 24) {
     return (r?.[entityId] || []).map(x => ({ s: x.s, t: new Date((x.lu || x.lc) * 1000) })).reverse();
   } catch (e) { console.warn("[hacasa-nova] history failed", e); noteError("reading history", e); return null; }
 }
-export const timeline = (rows, kind) => {
+/** word: what "on" is called for this sensor */
+export const timeline = (rows, word) => {
   if (rows == null) return html`<div class="sub">${t("Geen geschiedenis beschikbaar")}</div>`;
   const ons = rows.filter(r => r.s === "on").slice(0, 20);
   if (!ons.length) return html`<div class="sub">${t("Niets gebeurd in de laatste 24 uur")}</div>`;
-  const word = kind === "motion" ? t("Beweging") : t("Open");
   return html`<ul class="tl">${ons.map(r => html`<li><span>${r.t.toLocaleTimeString(locale(), timeOpts())}</span><b>${word}</b><small>${relTime(r.t.toISOString())}</small></li>`)}</ul>`;
 };
 
