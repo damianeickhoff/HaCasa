@@ -9,6 +9,7 @@ import { headerReadings } from "./header-sensors.js";
 import { sortRoomsActive, activeCount } from "./active.js";
 import { dyn } from "./dynamic.js";
 import { wasteList } from "./waste.js";
+import { roomCarTrackers } from "./car-background.js";
 /** an area picture as HA stores it is its 512 px preview (/api/image/serve/<id>/512x512): stretched over a whole screen it is
  *  blurred and blocky, so the background takes the uploaded original from the same place (#194, coasting24) */
 const fullPic = u => u ? u.replace(/^(\/api\/image\/serve\/[^/]+\/)\d+x\d+$/, "$1original") : u;
@@ -184,8 +185,8 @@ export function buildRooms(hass, config) {
   } else {
     const ex = new Set(config.excludeAreas || []);
     // a room is listed when it has something to show by default (a reachable light, plug or motion sensor) or something the user put there (or chose to keep its unavailable devices in sight)
-    const own = r => { const e = r.ents, ok = x => !isDown(x); return e.lights.some(ok) || e.switches.some(ok) || e.motion.some(ok) || e.strips.some(st => st.switches.some(ok)) || e.appliances.some(a => a.power && !a.op && !isDown(a.power)); };
-    const made = r => r.ents.all.some(e => e.added) || (config.pages?.[r.id]?.add || []).length > 0 || (config.pages?.[r.id]?.keep || []).length > 0 || !!config.pages?.[r.id]?.showDown || [...(config.groups || []), ...(config.graphs || []), ...(config.templates || [])].some(g => g.room === r.id || g.room === r.slug);
+    const own = r => { const e = r.ents, ok = x => !isDown(x); return roomCarTrackers(hass, r).length > 0 || e.lights.some(ok) || e.switches.some(ok) || e.motion.some(ok) || e.strips.some(st => st.switches.some(ok)) || e.appliances.some(a => a.power && !a.op && !isDown(a.power)); };
+    const made = r => config.pages?.[r.id]?.bgMode === "car" || r.ents.all.some(e => e.added) || (config.pages?.[r.id]?.add || []).length > 0 || (config.pages?.[r.id]?.keep || []).length > 0 || !!config.pages?.[r.id]?.showDown || [...(config.groups || []), ...(config.graphs || []), ...(config.templates || [])].some(g => g.room === r.id || g.room === r.slug);
     rooms = rooms.filter(r => !ex.has(r.id) && !ex.has(r.slug) && (own(r) || made(r)))
       .sort((a, b) => a.name.localeCompare(b.name, locale()));
     if (config.maxRooms) rooms = rooms.slice(0, config.maxRooms);

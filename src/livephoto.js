@@ -9,7 +9,8 @@
 import { html, svg, nothing } from "lit";
 import { t, locale, timeOpts } from "./i18n.js";
 import { cardCfg } from "./cards.js";
-import { labelClick } from "./util.js";
+import { labelClick, atHome } from "./util.js";
+import { carTrackerState } from "./car-background.js";
 import { photoField, imageSrc } from "./photopick.js";
 import { isAbstract } from "./abstract.js";
 import { landOf, landId } from "./saver-land.js";
@@ -60,6 +61,7 @@ function effect(kind) {
    - "time": a different photo per time of day (pc.times: [{ from: "07:00", image }]); the latest start before now wins,
      and before the first start of the day the last one of the evening still holds
    - "live": the lights-on photo and the effects above
+   - "car": the room's normal photo and a second photo while its selected vehicle is home
    Pages saved before the modes existed, with a lights-on photo or effects, count as "live". */
 export const bgMode = pc => pc?.bgMode || (pc?.imageLit || pc?.fx?.length ? "live" : "one");
 const mins = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(s || ""); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
@@ -80,12 +82,12 @@ const timeSelect = (v, on) => html`<input type="time" class="ltime" aria-label=$
  *  called, placeholder: what is shown then, clear: what removing the one photo changes, def: the tile of the default,
  *  live: the editor for lights and effects, abs: the photo is a background from HaCasa, tryAt: which page the preview
  *  tries a landscape on (land-settings.js) */
-export function bgEditor(p, { d, upd, pick, mode, modes, setMode = k => upd({ bgMode: k }), none, placeholder = "", clear = { image: undefined }, def, live, abs = false, tryAt }) {
+export function bgEditor(p, { d, upd, pick, mode, modes, setMode = k => upd({ bgMode: k }), none, placeholder = "", clear = { image: undefined }, def, live, carTrackers = [], abs = false, tryAt }) {
   const times = d.times || [];
   const setTimes = list => upd({ times: list.length ? list : undefined }), patch = (i, k, v) => setTimes(times.map((x, j) => j === i ? { ...x, [k]: v || undefined } : x));
-  const names = { default: t("Standaard"), one: t("Eén foto"), land: t("Landschap"), daynight: t("Dag en nacht"), time: t("Per tijdstip"), live: t("Licht en effecten") };
+  const names = { default: t("Standaard"), one: t("Eén foto"), land: t("Landschap"), daynight: t("Dag en nacht"), time: t("Per tijdstip"), live: t("Licht en effecten"), car: t("Auto aanwezig") };
   const sub = { default: t("volgt de standaardachtergrond uit Instellingen → Pagina's"), one: t("altijd dezelfde foto"), land: t("een levend landschap: de zon, de maan en het weer zijn die van bij jou thuis"), daynight: t("twee foto's: overdag en 's nachts, of licht en donker"),
-    time: t("een andere foto per moment van de dag"), live: t("de foto komt tot leven: een tweede foto met de lampen aan en effecten bij apparaten") }[mode];
+    time: t("een andere foto per moment van de dag"), live: t("de foto komt tot leven: een tweede foto met de lampen aan en effecten bij apparaten"), car: t("een andere foto wanneer de auto thuis is") }[mode];
   const ph = (k, hint = placeholder, rm = { [k]: undefined }) => photoField(p, d[k], () => upd(rm), hint, () => pick(d[k], id => ({ [k]: id })), none);
   const sun = p.hass?.states["sun.sun"];
   return html`
@@ -94,6 +96,14 @@ export function bgEditor(p, { d, upd, pick, mode, modes, setMode = k => upd({ bg
         return html`<button class=${mode === k ? "on" : ""} ?disabled=${off} title=${off ? t("niet bij een achtergrond van HaCasa: kies eerst een eigen foto") : ""} @click=${() => { if (k !== mode) setMode(k); }}>${names[k]}</button>`; })}</div></div>
       ${mode === "default" ? html`<div class="f"><span>${t("Nu te zien")}</span>${def}</div>` : nothing}
       ${mode === "one" || mode === "live" ? html`<div class="f"><span>${t("Foto")}${mode === "live" && abs ? html`<small>${t("licht en effecten werken niet op een achtergrond van HaCasa; kies een eigen foto van de kamer")}</small>` : nothing}</span>${ph("image", placeholder, mode === "one" ? clear : undefined)}</div>` : nothing}
+      ${mode === "car" ? html`<label class="f" @click=${labelClick}><span>${t("Locatie van de auto")}<small>${t("kies de locatie-entiteit van de auto die aan deze kamer is toegewezen")}</small></span>
+          <select @change=${e => upd({ carTracker: e.target.value || undefined })}>
+            <option value="" ?selected=${!d.carTracker}>${t("kies")}</option>
+            ${d.carTracker && !carTrackers.includes(d.carTracker) ? html`<option value=${d.carTracker} selected>${d.carTracker} · ${t("niet in deze kamer")}</option>` : nothing}
+            ${carTrackers.map(id => html`<option value=${id} ?selected=${id === d.carTracker}>${p.hass.states[id]?.attributes?.friendly_name || p.hass.entities?.[id]?.name || id}</option>`)}
+          </select></label>
+        <div class="f"><span>${t("Foto zonder auto")}</span>${ph("image")}</div>
+        <div class="f"><span>${t("Foto met auto")}<small>${t("dezelfde foto met de auto; vervaagt erin zolang de auto thuis is")}</small></span>${ph("imageCar")}</div>` : nothing}
       ${mode === "land" ? landFields(p, landOf(d.image), x => upd({ image: landId({ ...landOf(d.image), ...x }) }), { where: tryAt }) : nothing}
       ${mode === "daynight" ? (() => { const dk = d.nightBy === "dark", dark = p.isDark;
         return html`<div class="f"><span>${t("Wisselen bij")}<small>${dk ? t("de donkere modus van Classic of van Home Assistant; nu: {now}", { now: dark ? t("donker") : t("licht") })
@@ -164,6 +174,14 @@ export function bgMoveField(p, d, upd, inherited, land) {
 /** what goes inside the room's .bg: the lit photo and the effects */
 export function liveLayer(p, room, baseUrl) {
   const pc = p.pageCfg(room ? room.id : "home") || {};
+  if (bgMode(pc) === "car") {
+    if (!room || p.config.perfMode || !pc.imageCar || isAbstract(p.bgRaw(room))) return nothing;
+    const { url } = p.pickBg([pc.imageCar]);
+    // Use the lights-on layer's fade and keep the base photo visible until the second photo has decoded.
+    if (!url || !p.bgOk(url)) return nothing;
+    const show = atHome(carTrackerState(p.hass, room, pc.carTracker)) && p.bgReady(url);
+    return html`<div class="bglit bgcar" style=${`--bgl:url("${url}");opacity:${show ? 1 : 0}`}></div>`;
+  }
   if (bgMode(pc) !== "live") return nothing;
   if (isAbstract(room ? (room.images || [room.image])[0] : p.homeImage)) return nothing;   // a background from HaCasa: the lights-on photo and effects belong to the photo that was here before
   const lit = room ? room.lightsOn > 0 : (p.home?.lightsOn?.length || 0) > 0;
@@ -205,6 +223,7 @@ export function liveEditor(p, pop, d, upd, baseUrl) {
 export const liveStyles = `
   .bg .bglit{position:absolute;inset:0;background:var(--bgl) center center / cover no-repeat;transition:opacity 1.4s cubic-bezier(.4,0,.2,1)}
   .bg .bgsoft{position:absolute;inset:0;backdrop-filter:var(--bgs);-webkit-backdrop-filter:var(--bgs)}   /* the page's own blur, over everything the background is made of. Not a filter on .bg: that fades out along the edges, so .bg had to grow with the blur, and a photo or landscape of another size is another picture */
+  .bg .bglit.bgcar{background-position:var(--bgpos,center center)}
   .bg .bgfx{position:absolute;inset:0;width:100%;height:100%;z-index:1;filter:var(--bgfxf,none)}   /* above the dark wash (.bg::after), the lit photo stays under it */
   .bgfx .lfx{transition:opacity .8s}
   .bgfx .lwave{animation:lwave 2.8s ease-out infinite;opacity:0}

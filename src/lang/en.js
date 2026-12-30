@@ -1,6 +1,14 @@
 // English. Keys are the Dutch text used in the source; see src/i18n.js for how to add a language.
 export const meta = { name: "English", locale: "en-GB" };
 export default {
+  "Auto aanwezig": "Car present",
+  "een andere foto wanneer de auto thuis is": "a different photo when the car is at home",
+  "Locatie van de auto": "Car location",
+  "kies de locatie-entiteit van de auto die aan deze kamer is toegewezen": "choose the location entity of the car assigned to this room",
+  "niet in deze kamer": "not in this room",
+  "Foto zonder auto": "Photo without car",
+  "Foto met auto": "Photo with car",
+  "dezelfde foto met de auto; vervaagt erin zolang de auto thuis is": "the same photo with the car; fades in while the car is at home",
   "komt terug als het weer gebeurt": "comes back when it happens again",
   "Deze verbergen": "Hide this one",
   "Niet meer tonen: {what}": "Stop showing: {what}",

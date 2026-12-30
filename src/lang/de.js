@@ -2,6 +2,14 @@
 // keepCase: room names inside a sentence keep their capital ("Bewegung in Küche"), as German nouns do.
 export const meta = { name: "Deutsch", locale: "de-DE", keepCase: true };
 export default {
+  "Auto aanwezig": "Auto anwesend",
+  "een andere foto wanneer de auto thuis is": "ein anderes Foto, wenn das Auto zu Hause ist",
+  "Locatie van de auto": "Standort des Autos",
+  "kies de locatie-entiteit van de auto die aan deze kamer is toegewezen": "wähle die Standort-Entität des Autos, die diesem Raum zugewiesen ist",
+  "niet in deze kamer": "nicht in diesem Raum",
+  "Foto zonder auto": "Foto ohne Auto",
+  "Foto met auto": "Foto mit Auto",
+  "dezelfde foto met de auto; vervaagt erin zolang de auto thuis is": "das gleiche Foto mit dem Auto; wird eingeblendet, solange das Auto zu Hause ist",
   "komt terug als het weer gebeurt": "kommt wieder, wenn es erneut passiert",
   "Deze verbergen": "Diese ausblenden",
   "Niet meer tonen: {what}": "Nicht mehr anzeigen: {what}",
