@@ -73,6 +73,20 @@ export function makeHass(onChange) {
   add("todo.shopping_list", null, "4", { friendly_name: "Shopping list", supported_features: 15 });
   add("timer.eggs", null, "active", { friendly_name: "Eggs", duration: "0:07:00", finishes_at: new Date(Date.now() + 252000).toISOString(), remaining: "0:04:12" });
   add("timer.laundry", null, "idle", { friendly_name: "Laundry reminder", duration: "0:45:00" });
+  // plants (HACS "Plant"): the entity ids follow the language of Home Assistant when each was made, the device classes do not
+  for (const [key, label, v, de] of [["lily_hall", "Peace lily hall", [40, 700, 224, 20]], ["lily_red", "Peace lily red", [41, 1074, 147, 19.8]], ["lily_gym", "Peace lily gym", [48, 1884, 117, 18.6], true], ["lily_white", "Peace lily white", [8, 550, 242, 20.1]]]) {
+    const d = dev("dev_plant_" + key, { lily_hall: "hallway", lily_red: "living_room", lily_white: "living_room" }[key] || null), cfgReg = { reg: { entity_category: "config" }, device: d };
+    add("plant." + key, null, v[0] < 15 ? "problem" : "ok", { friendly_name: label, device_class: "plant", species: "Spathiphyllum kochii", entity_picture: "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='#dfe8d8'/><path d='M50 78C20 60 24 30 50 14c26 16 30 46 0 64z' fill='#5f9a4c'/><path d='M34 76h32l-5 18H39z' fill='#b9714a'/></svg>") }, { device: d });
+    const K = [["moisture", de ? "bodenfeuchtigkeit" : "soil_moisture", "%", 15, 65], ["conductivity", de ? "leitfahigkeit" : "conductivity", "μS/cm", 350, 2000], ["illuminance", de ? "beleuchtungsstarke" : "illuminance", "lx", 1000, 22500], ["temperature", de ? "temperatur" : "temperature", "°C", 15, 32]];
+    K.forEach(([dc, id, unit, lo, hi], i) => {
+      add(`sensor.${key}_${id}`, null, String(v[i]), { friendly_name: `${label} ${id}`, device_class: dc, unit_of_measurement: unit }, { device: d });
+      add(`number.${key}_min_${id}`, null, String(lo), { device_class: dc === "moisture" || dc === "conductivity" ? dc + " threshold" : dc, unit_of_measurement: unit }, cfgReg);
+      add(`number.${key}_max_${id}`, null, String(hi), { device_class: dc === "temperature" ? dc : dc + " threshold", unit_of_measurement: unit }, cfgReg);
+    });
+    add(`sensor.${key}_dli_24h`, null, "0.14", { friendly_name: `${label} DLI 24h`, unit_of_measurement: "mol/d⋅m²" }, { device: d });
+    add(`sensor.${key}_dli`, null, "0.05", { friendly_name: `${label} DLI`, unit_of_measurement: "mol/d⋅m²", last_period: "0.13" }, { device: d });
+    for (const [lim, x] of [["min", 6], ["max", 12]]) add(`number.${key}_${lim}_dli`, null, String(x), { device_class: "dli threshold", unit_of_measurement: "mol/d⋅m²" }, cfgReg);
+  }
   add("sensor.polestar_battery", null, "72", { friendly_name: "Polestar Battery", device_class: "battery", unit_of_measurement: "%" }, { reg: { entity_category: "diagnostic" } });
   add("sensor.polestar_range", null, "310", { friendly_name: "Polestar Range", unit_of_measurement: "km" });
   add("sensor.polestar_charging_power", null, "7.2", { friendly_name: "Polestar Charging power", unit_of_measurement: "kW", device_class: "power" });
@@ -310,7 +324,7 @@ export function makeHass(onChange) {
         if (msg.service_data.type === "hourly") return Promise.resolve({ response: { "weather.home": { forecast: Array.from({ length: 24 }, (_, i) => ({ datetime: new Date(h.getTime() + i * 36e5).toISOString(), condition: conds[i % conds.length], temperature: 14 - i * .4, precipitation_probability: [10, 80, 70, 40, 20, 0, 0, 0][i] ?? 0, precipitation: [0, 1.2, 0.8, 0.2, 0, 0, 0, 0][i] ?? 0 })) } } });
         return Promise.resolve({ response: { "weather.home": { forecast: Array.from({ length: 7 }, (_, i) => { const d = new Date(h); d.setDate(d.getDate() + i); return { datetime: d.toISOString(), condition: ["partlycloudy", "rainy", "partlycloudy", "sunny", "sunny", "rainy", "cloudy"][i], temperature: [14, 12, 14, 16, 19, 16, 11][i], templow: [9, 8, 7, 6, 8, 9, 5][i], precipitation_probability: [80, 90, 20, 0, 0, 40, 70][i] }; }) } } }); }
       if (msg.type === "history/history_during_period" && msg.entity_ids[0].startsWith("sensor.")) { const now = Date.now(), hrs = (now - Date.parse(msg.start_time)) / 3600000, id = msg.entity_ids[0], base = parseFloat(hass.states[id]?.state) || 20;
-        return Promise.resolve({ [id]: Array.from({ length: Math.round(hrs * 4) + 1 }, (_, i) => { const h = i / 4 - hrs; return { s: String(base + Math.sin((h + 9) / 3.8) * 1.3 + Math.sin(h * 1.7) * .25 - .4), lu: (now + h * 3600000) / 1000 }; }) }); }
+        return Promise.resolve({ [id]: Array.from({ length: Math.round(hrs * 4) + 1 }, (_, i) => { const h = i / 4 - hrs; return { s: String(base + (Math.sin((h + 9) / 3.8) * 1.3 + Math.sin(h * 1.7) * .25 - .4) * (base < 1 ? base / 4 : 1)), lu: (now + h * 3600000) / 1000 }; }) }); }
       if (msg.type === "history/history_during_period" && msg.entity_ids[0].startsWith("climate.")) { const id = msg.entity_ids[0], st = Date.parse(msg.start_time), now = Date.now();
         return Promise.resolve({ [id]: [0, 1.5, 3, 4.2, 6, 7.1, 9, 9.8].map((h, i) => ({ s: "heat", a: { hvac_action: i % 2 ? "idle" : "heating" }, lu: (st + h * 3600000) / 1000 })).filter(x => x.lu * 1000 < now) }); }
       if (msg.type === "history/history_during_period") { const now = Date.now(); return Promise.resolve({ [msg.entity_ids[0]]: [3, 5, 8, 13].flatMap(h => [{ s: "on", lu: (now - h * 3600000) / 1000 }, { s: "off", lu: (now - h * 3600000 + (h === 8 ? 150 : 35) * 60000) / 1000 }]) }); }

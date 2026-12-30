@@ -12,6 +12,7 @@ import { cardFor, homeCards, findCard, anyIco, cardCfg, actionCard, showsByItsel
 import { GRAPH_HOURS } from "./graph.js";
 import { newAgendaKey, allCalendars } from "./agenda-card.js";
 import { iconInput } from "./iconpicker.js";
+import { plantsKey } from "./plants.js";
 import { options, entityIds, numericIds, serviceNames } from "./lists.js";
 import { inSide, peek, commitAdd } from "./addpanel.js";
 
@@ -222,6 +223,7 @@ export const CARD_TYPES = [
   { id: "musiclib", group: "panel", label: "Nieuw in de muziek", sub: "nieuwste albums uit Music Assistant", icon: "mdi:music-box-multiple-outline", key: "musiclib" },
   { id: "photolib", group: "panel", label: "Foto's", sub: "een foto uit je verzameling, wisselt vanzelf", icon: "mdi:image-multiple-outline", key: "photolib" },
   { id: "garden", group: "panel", label: "Tuin", sub: "sproeizones", icon: "mdi:sprinkler-variant", key: "garden" },
+  { id: "plants", group: "panel", label: "Planten", sub: "bodemvocht, de dorstigste bovenaan", icon: "mdi:flower-outline", key: "plants" },
   { id: "air", group: "panel", label: "Luchtkwaliteit", sub: "CO₂, fijnstof, vocht van een ruimte", icon: "mdi:air-filter", roomKey: "air" },
   { id: "scenes", group: "panel", label: "Scènes", sub: "scèneknoppen van een ruimte", icon: "mdi:palette-outline", roomKey: "scenes" },
   { id: "presets", group: "panel", label: "Lichtscènes", sub: "opgeslagen lichtstanden van een ruimte", icon: "mdi:lightbulb-group-outline", roomKey: "presets" },
@@ -272,7 +274,7 @@ export function addPopup(p, pop) {
 
   if (step === 1) {
     const q = (pop.q || "").toLowerCase().trim(), hit = x => !q || t(x.label).toLowerCase().includes(q) || t(x.sub).toLowerCase().includes(q);
-    const pick = x => x.key ? addPanel(x.key, t(x.label)) : x.id === "actions" ? p.openPopup({ type: "actionCard", pageKey: key, back: { ...pop } }) : x.id === "group" ? newMade(p, key, "groups", { kind: "light", style: "tiles", members: [] }, t("Nieuwe groep"), { ...pop }) : x.id === "graph" ? newMade(p, key, "graphs", { hours: 24 }, t("Nieuwe grafiek"), { ...pop }) : upd({ step: 2, kind: x.id, q: "" });
+    const pick = x => x.key ? addPanel(x.key === "plants" ? plantsKey(room?.id) : x.key, t(x.label)) : x.id === "actions" ? p.openPopup({ type: "actionCard", pageKey: key, back: { ...pop } }) : x.id === "group" ? newMade(p, key, "groups", { kind: "light", style: "tiles", members: [] }, t("Nieuwe groep"), { ...pop }) : x.id === "graph" ? newMade(p, key, "graphs", { hours: 24 }, t("Nieuwe grafiek"), { ...pop }) : upd({ step: 2, kind: x.id, q: "" });
     const ents = q.length < 2 ? [] : Object.values(p.hass.states).map(s => ({ s, ty: CARD_TYPES.find(x => x.match?.(s)) }))
       .filter(x => x.ty && !p.hass.entities?.[x.s.entity_id]?.hidden && ((x.s.attributes.friendly_name || "").toLowerCase().includes(q) || x.s.entity_id.includes(q)))
       .sort((a, b) => (a.s.attributes.friendly_name || "").localeCompare(b.s.attributes.friendly_name || "", locale())).slice(0, 8);
