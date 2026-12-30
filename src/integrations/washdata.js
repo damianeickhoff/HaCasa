@@ -4,7 +4,7 @@
 // operation state, and the program, progress, time left, phase, maintenance and WashData's own buttons are added.
 // Everything WashData-specific lives in this file; the core only asks `a.wd` and calls the functions below.
 import { html, nothing } from "lit";
-import { t, locale } from "../i18n.js";
+import { t, locale, money } from "../i18n.js";
 import { num, relTime, unavailable } from "../util.js";
 
 /** an entity of the WashData integration */
@@ -63,6 +63,6 @@ export function washDataRows(p, a, st, li) {
   const due = mt?.state === "on" ? (mt.attributes.due_tasks || []).map(x => x.name).filter(Boolean) : [];
   const kwh = num(pr.projected_energy_kwh), cost = num(pr.projected_cost);
   return html`${ph && !unavailable(ph) && ph.state !== "unknown" ? li("mdi:water-sync", t("Fase"), ph.state, { onclick: () => p.moreInfo(a.phase.id) }) : nothing}
-    ${kwh != null && ["running", "waiting"].includes(st.st) ? li("mdi:lightning-bolt-outline", t("Verwacht verbruik"), `${kwh.toLocaleString(locale(), { maximumFractionDigits: 2 })} kWh${cost != null ? ` · € ${cost.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ""}`) : nothing}
+    ${kwh != null && ["running", "waiting"].includes(st.st) ? li("mdi:lightning-bolt-outline", t("Verwacht verbruik"), `${kwh.toLocaleString(locale(), { maximumFractionDigits: 2 })} kWh${cost != null ? ` · ${money(p.hass)} ${cost.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ""}`) : nothing}
     ${due.length ? li("mdi:wrench-clock", t("Onderhoud nodig"), due.join(", "), { on: true, onclick: () => p.moreInfo(a.maint.id) }) : nothing}`;
 }

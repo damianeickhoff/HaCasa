@@ -8,6 +8,10 @@
 - **Fixed: a change that couldn't be saved didn't say so.** HaCasa now tells you, and puts the change back.
 - **Fixed: a smoke or leak detector said *Open* in its window.** It now uses the words of Home Assistant, such as *Detected* and *Clear*.
 - **Fixed: when the weather can't be reached, it said 0°.** It now shows a dash.
+- **Fixed: costs always showed a euro sign (#344, by MarkingCarlos).** They now use the currency set in Home Assistant, on plug cards, the Energy page and in the energy and washing machine windows.
+- **Fixed: covers from the Music Assistant app only loaded for administrators (#337, by coasting24).** Everyone in the house now sees them.
+- **Fixed: a page photo could disappear for a moment while switching (#336, by coasting24).** The old photo now stays until the new one has loaded.
+- **Fixed: the moving background kept going behind the screensaver (#348, by Aiacos).** It now stops, together with the weather over the page photo and the holiday decorations in the bar.
 
 ## 3.2.1
 
