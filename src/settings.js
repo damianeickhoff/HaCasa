@@ -10,6 +10,8 @@ import { situationOf, SITUATION_LABEL } from "./situation.js";
 // The page is split into eight categories (left) so each topic stays small.
 import { t, locale, LANGUAGES, timeOpts } from "./i18n.js";
 import { attentionSettings } from "./attention-settings.js";
+import { selectedDetectionTypes, detectionType } from "./detections.js";
+import { detectionTypeFields, detectionSensorFields } from "./detection-settings.js";
 import { html, nothing } from "lit";
 import { labLook } from "./lab.js";
 import { LOOK_KINDS, lookKind, withLook, lookPatch, lookReset, hasOwn } from "./looks.js";
@@ -275,7 +277,10 @@ export function renderSettings(p) {
   const more = d.more || [], setMore = (i, k, v) => set("more", more.map((x, j) => j === i ? { ...x, [k]: v } : x));
   const quick = d.home?.quick || [], setQuick = (i, k, v) => setHome("quick", quick.map((x, j) => j === i ? { ...x, [k]: v } : x));
   const calendars = ofDomains(hass, "calendar");
-  const motion = p.rooms.flatMap(r => r.ents.motion.map(e => ({ ...e.state, entity_id: e.id, room: r })));
+  const motion = p.rooms.flatMap(r => {
+    const extra = selectedDetectionTypes(d, r.id) !== null ? r.ents.all.filter(e => detectionType(e, d)) : [];
+    return [...new Map([...r.ents.motion, ...extra].map(e => [e.id, e])).values()].map(e => ({ ...e.state, attributes: e.state?.attributes || {}, entity_id: e.id, room: r }));
+  });
 
   const base = p.baseConfig || p.config, dirty = stripped(d) !== stripped(base), side = !!p.studio, nChg = dirty ? Math.max(1, diffList(d, base).length) : 0;
   /** a group: a small heading over one rounded list of rows. The body is a function so the search can tell which group a row is in */
@@ -425,6 +430,7 @@ export function renderSettings(p) {
           : html`<button @click=${async () => { try { await installTimerScript(p); p.showToast(t("Script toegevoegd: plug-timers lopen nu in Home Assistant"), 4000, "ok"); } catch (e) { p.showToast(e?.body?.message || e?.message || t("Opslaan mislukt")); } }}>${t("Laat ze in Home Assistant lopen")}</button>`,
           t("zonder dit loopt een timer in de browser en stopt hij als je het paneel sluit. Plugs met een eigen countdown gebruiken die altijd")) : nothing}`)}
       ${grp(t("Bewegingsbalk"), () => motion.length ? chips(motion, d.home?.bannerSensors || null, motion.map(m => m.entity_id), l => setHome("bannerSensors", l), s => html`<small style="opacity:.6"> · ${s.room.name}</small>`) : html`<div class="hint">${t("Geen bewegingssensoren in de kamers")}</div>`, { foot: t("welke sensoren de balk onderaan tonen") })}
+      ${grp(t("Detectietypes"), () => html`${detectionTypeFields(d.home?.detectionTypes, undefined, types => setHome("detectionTypes", types))}${detectionSensorFields(p, d, kinds => setHome("detectionKinds", kinds))}`)}
       ${grp(t("Deurbel / camera-popup"), () => html`
         ${field(t("Camera"), select(hass, "camera", d.home?.doorbell?.camera, v => setBell("camera", v), { empty: t("uit") }))}
         ${field(t("Seconden"), number(d.home?.doorbell?.seconds ?? 30, v => setBell("seconds", v)), t("daarna sluit de popup vanzelf"))}
@@ -663,6 +669,18 @@ export const settingsStyles = `
   .settings .list>.row{padding:9px 16px;margin:0}
   .settings .list>.chips{padding:13px 16px}
   .settings .list>.hint{padding:13px 16px;margin:0}
+  .settings .detection-mapping summary.f{display:grid;grid-template-columns:minmax(0,1fr) auto;list-style:none;cursor:pointer}
+  .settings .detection-mapping summary::-webkit-details-marker{display:none}
+  .settings .detection-mapping summary>ha-icon{color:var(--fg-2);--mdc-icon-size:18px}
+  .settings .detection-mapping details[open]>summary>ha-icon,.settings .detection-mapping[open]>summary>ha-icon{transform:rotate(180deg)}
+  .settings .detection-map-rows{border-top:1px solid var(--sep)}
+  .settings .detection-map-rows>*+*{border-top:1px solid var(--sep)}
+  .settings .detection-map-rows label.f{grid-template-columns:minmax(0,1fr) minmax(0,42%);gap:10px;min-height:0}
+  .settings .detection-map-rows label.f>span{min-width:0;overflow-wrap:anywhere}
+  .settings .detection-map-rows label.f>select{width:100%;min-width:0}
+  .settings .detection-map-rows .hint{padding:12px 16px;margin:0}
+  .settings .detection-manual label.f{grid-template-columns:minmax(0,1fr);border-top:1px solid var(--sep)}
+
   .settings .list>.add{margin:9px 16px 11px;border-top:0}
   .settings .list>.rooms{margin:0}
   .settings .dsec{margin-top:0}

@@ -2,6 +2,22 @@
 // keepCase: room names inside a sentence keep their capital ("Bewegung in Küche"), as German nouns do.
 export const meta = { name: "Deutsch", locale: "de-DE", keepCase: true };
 export default {
+  "Handmatig": "Manuell",
+  "Bewegingssensor handmatig toevoegen": "Bewegungssensor manuell hinzufügen",
+  "Toevoegen als beweging": "Als Bewegung hinzufügen",
+  "kies alleen een sensor die beweging of aanwezigheid detecteert": "wähle nur einen Sensor, der Bewegung oder Anwesenheit erkennt",
+  "Aanwezigheid": "Anwesenheit",
+  "Voertuigen": "Fahrzeuge",
+  "{types} in {room}": "{types} in {room}",
+  "Afzonderlijke detectietypes": "Separate Erkennungstypen",
+  "uit = de gewone bewegingsmelding": "aus = die normale Bewegungsmeldung",
+  "Kies de detectietypes voor de balk en de bewegingsstatus. Een lege selectie verbergt alle types.": "Wähle die Erkennungstypen für die Leiste und den Bewegungsstatus. Eine leere Auswahl blendet alle Typen aus.",
+  "Standaard detectietypes herstellen": "Standard-Erkennungstypen wiederherstellen",
+  "Detectietypes per sensor": "Erkennungstypen pro Sensor",
+  "Automatische herkenning gebruikt bewegings- en aanwezigheidssensoren en bekende cameradetecties. Kies zo nodig zelf een type.": "Die automatische Erkennung nutzt Bewegungs- und Anwesenheitssensoren sowie bekannte Kameraerkennungen. Wähle bei Bedarf selbst einen Typ.",
+  "Automatisch": "Automatisch",
+  "Geen detectietype": "Kein Erkennungstyp",
+  "Detectietypes": "Erkennungstypen",
   "komt terug als het weer gebeurt": "kommt wieder, wenn es erneut passiert",
   "Deze verbergen": "Diese ausblenden",
   "Niet meer tonen: {what}": "Nicht mehr anzeigen: {what}",

@@ -3,6 +3,7 @@
 import { labFill, labRooms, labHome } from "./lab.js";
 import { slug, roomSlug, domain, num, isOn, unavailable, isDown, atHome } from "./util.js";
 import { attentionVisible, batteryNeedsAttention } from "./attention.js";
+import { roomDetections } from "./detections.js";
 import { t, locale } from "./i18n.js";
 import { isWashDataState, washDataParts } from "./integrations/washdata.js";
 import { headerReadings } from "./header-sensors.js";
@@ -167,6 +168,7 @@ export function buildRooms(hass, config) {
       tempId, humId,
       hum: humId ? num(hass.states[humId]?.state) : avg(ents.hum),
       headerSensors: headerReadings(hass, pg.headerSensors),
+      bannerDetections: roomDetections(ents.all, config, a.area_id),
       motion: latest(ents.motion),
       motionOn: ents.motion.filter(e => !config.home?.bannerSensors || config.home.bannerSensors.includes(e.id)).some(e => isOn(e.state)),
       lights, lightsOn: lights.filter(e => isOn(e.state)).length,
