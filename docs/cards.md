@@ -241,6 +241,8 @@ Each has its own switch in the card's settings, and you can pick another source 
 
 Tap the card for the [forecast](extras.md#weather).
 
+To display a rain radar, select a Home Assistant camera under **Rain radar** in the weather card settings. Then expand **Rain radar** in the forecast popup. The default is **None**.
+
 ### Calendar
 
 Each calendar card chooses **its own calendars**, in its card settings. **Settings → Connections → Calendars** is the default for all of them: a card can hide one of those, or show one you left out there.

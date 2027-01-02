@@ -26,6 +26,6 @@ export function cameraView(p, s, { liveFailed = false, onError, snapshotFallback
       @hcn-frame=${e => { const { w, h } = e.detail; if (w && h) e.currentTarget.parentElement.style.aspectRatio = `${w} / ${h}`; }}
       @hcn-stream-error=${onError}></hcn-cam-snap></div>`;
   }
-  if (snapshotFallback && picture) return html`<img class="stream" src=${picture} alt=${t("Regenradar")}>`;
+  if (snapshotFallback && picture) return html`<div class="stream camlive" role="img" aria-label=${t("Regenradar")}><hcn-cam-snap .src=${picture}></hcn-cam-snap></div>`;
   return html`<div class="sub">${t("Geen beeld beschikbaar")}</div>`;
 }
