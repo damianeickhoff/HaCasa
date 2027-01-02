@@ -104,7 +104,7 @@ export function weatherPopup(p, pop, ui) {
     ${radarId && !pop.form ? html`<section class="wradar">
       <button type="button" class="prow" aria-expanded=${String(radarOpen)}
         @click=${() => p.openPopup({ ...p.popup, radarOpen: !radarOpen, radarFailed: undefined })}>
-        <span>${t("Regenradar")}</span><ha-icon icon=${radarOpen ? "mdi:chevron-up" : "mdi:chevron-down"}></ha-icon>
+        <span>${t("Neerslagradar")}</span><ha-icon icon=${radarOpen ? "mdi:chevron-up" : "mdi:chevron-down"}></ha-icon>
       </button>
       ${radarOpen ? cameraView(p, radar, {
         snapshotFallback: true,
