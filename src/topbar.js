@@ -30,7 +30,7 @@ export const pillAlarm = p => { const id = tb(p).alarmEntity; return id ? p.hass
 const TB_KEYS = ["people", "alarm", "notif", "assist"];
 /** the buttons left to right: the saved order, then any key it doesn't list yet */
 const tbOrder = c => { const o = (c.order || []).filter(k => TB_KEYS.includes(k)); return [...o, ...TB_KEYS.filter(k => !o.includes(k))]; };
-export function topPills(p) {
+export function topPills(p, more = nothing) {
   const c = tb(p), persons = c.people === false ? [] : pillPersons(p), alarm = c.alarm === false ? null : pillAlarm(p);
   const armed = alarm && alarm.state !== "disarmed" && !unavailable(alarm);
   const alarmLbl = alarm ? ({ disarmed: t("Uit"), armed_home: t("Thuis"), armed_away: t("Weg"), armed_night: t("Nacht"), armed_vacation: t("Vakantie"), arming: t("Inschakelen"), pending: t("Wachten"), triggered: t("Alarm"), unavailable: "?" }[alarm.state] || alarm.state) : null;
@@ -45,7 +45,7 @@ export function topPills(p) {
     notif: bell ? html`<button class=${classMap({ npill: true, pill: true, on: drop === "notif", has: fresh > 0 })} title=${t("Meldingen")} aria-expanded=${drop === "notif"} @click=${toggle("notif")}><ha-icon icon=${fresh ? "mdi:bell-badge-outline" : "mdi:bell-outline"}></ha-icon>${fresh ? html`<b>${fresh}</b>` : notes.length ? html`<b class="rd">${notes.length}</b>` : nothing}</button>` : nothing,
     assist: c.assist ? html`<button class=${classMap({ npill: true, pill: true, on: drop === "assist" })} title=${t("Assist")} aria-expanded=${drop === "assist"} @click=${toggle("assist")}><ha-icon icon="mdi:comment-processing-outline"></ha-icon></button>` : nothing,
   };
-  return html`<div class=${editing ? "npills editable" : "npills"}>${tbOrder(c).map(k => parts[k])}</div>`;
+  return html`<div class=${editing ? "npills editable" : "npills"}>${tbOrder(c).map(k => parts[k])}${more}</div>`;
 }
 
 /** room the centred room links have to leave on each side of the bar, so the pills never run into them */

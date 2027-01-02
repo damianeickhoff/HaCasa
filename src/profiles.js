@@ -16,7 +16,7 @@ const HOUSE_HOME = new Set(["energy", "calendars", "waste", "doorbell", "birthda
 export const HOUSE_GROUPS = new Set(["Situatie", "Modi", "Deurbel / camera-popup", "Templatekaarten", "Instellingenbestand", "Opnieuw beginnen"]);
 export const HOUSE_TABS = new Set(["conn"]);
 /** personal settings that say who you are: never passed on with "save for everyone" or "start from my dashboard" */
-const OWN = new Set(["jellyfin"]);
+const OWN = new Set(["jellyfin", "startRoom", "homeOpensStartRoom", "hideRoomNavigation"]);
 /** is this setting (a path of keys) the house's? */
 export const isHouse = path => HOUSE.has(path[0]) || (path[0] === "home" && HOUSE_HOME.has(path[1]));
 

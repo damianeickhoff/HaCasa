@@ -335,6 +335,7 @@ function haCamPlayer(p) {
 
 /** what the More menu offers: edit this page, the overview pages, the user's own links, Home Assistant and settings (popup and phone drawer) */
 export const moreItems = p => [
+  ...(p.startRoom ? [{ label: t("Startoverzicht"), icon: "mdi:home-outline", path: "__home__" }] : []),
   ...(canEdit(p) && p.page === "sensoren" ? [{ label: t("Sensoren bewerken"), sub: t("sensoren toevoegen of verbergen"), icon: "mdi:pencil-outline", wide: true, action: () => p.openPopup({ type: "sensorPageSettings" }) }] : []),
   ...(canEdit(p) && !p.page && !p.settings ? [{ label: p.room ? t("Kamer bewerken") : t("Startpagina bewerken"), sub: t("kaarten toevoegen, verbergen en ordenen"), icon: "mdi:pencil-outline", wide: true, action: () => p.startEdit(p.room?.id || "home") }] : []), ...Object.entries(PAGES).filter(([k]) => !libHidden(p, k)).map(([k, v]) => ({ key: k, label: t(v.label), sub: t(v.sub), icon: v.icon, path: "__" + k + "__" })), ...(p.config.more || []), { label: t("Home Assistant"), sub: t("Instellingen"), icon: "mdi:cog-outline", path: "/config" }, { label: t("Profiel"), sub: t("gebruiker en thema"), icon: "mdi:account-circle-outline", path: "/profile" }, { key: "settings", label: t("HaCasa instellingen"), sub: t("kamers, kaarten, foto's"), icon: "mdi:tune", path: "__settings__" }];
 

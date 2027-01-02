@@ -2246,4 +2246,12 @@ export default {
   "Je dashboard wissen en terug naar de standaard? De instellingen van het huis (energie, agenda's, modi, templatekaarten) gaan ook weg, voor iedereen.": "Clear your dashboard and go back to the default? The settings of the house (energy, calendars, modes, template cards) go too, for everyone.",
   "wist het dashboard van deze persoon, niet de instellingen van het huis": "clears this person's dashboard, not the settings of the house",
   "wist je dashboard en de instellingen van het huis": "clears your dashboard and the settings of the house",
+  "Bij openen": "On opening",
+  "Startkamer": "Start room",
+  "Startoverzicht": "Home overview",
+  "kies wat jij als eerste ziet wanneer je HaCasa opent": "choose what you see first when you open HaCasa",
+  "Thuisknop opent de startkamer": "Home opens the start room",
+  "standaard openen het HaCasa-logo en de thuisknop het startoverzicht": "the HaCasa logo and Home button open the home overview by default",
+  "Kamernavigatie verbergen": "Hide room navigation",
+  "toont alleen Meer naast Thuis en verbergt de kamers en sneltoetsen": "keeps More alongside Home and hides rooms and shortcuts",
 };

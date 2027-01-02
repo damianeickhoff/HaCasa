@@ -390,6 +390,14 @@ export function renderSettings(p) {
 
     home: () => html`
       <div class="sbanner"><ha-icon icon="mdi:arrow-decision-outline"></ha-icon><div><b>${t("Kaartinstellingen staan nu op de kaart.")}</b> ${t("Weer, thermostaat, alarm, scènes, verjaardagen en foto's stel je in op de kaart zelf; de kop van de startpagina in de pagina-instellingen.")}</div><button @click=${() => { p.stab = "cards"; }}>${t("Naar de kaarten")}</button></div>
+      ${grp(t("Bij openen"), () => html`${field(t("Startkamer"), html`<select @change=${e => set("startRoom", e.currentTarget.value || null)}>
+        <option value="" ?selected=${!d.startRoom}>${t("Startoverzicht")}</option>
+        ${d.startRoom && !p.rooms.some(r => r.id === d.startRoom) ? html`<option value=${d.startRoom} selected>${d.startRoom} · ${t("Onbereikbaar")}</option>` : nothing}
+        ${p.rooms.map(r => html`<option value=${r.id} ?selected=${r.id === d.startRoom}>${r.name}</option>`)}
+      </select>`, t("kies wat jij als eerste ziet wanneer je HaCasa opent"))}
+        ${field(t("Thuisknop opent de startkamer"), check(d.homeOpensStartRoom, on => set("homeOpensStartRoom", on), !p.rooms.some(r => r.id === d.startRoom)), t("standaard openen het HaCasa-logo en de thuisknop het startoverzicht"))}
+        ${field(t("Kamernavigatie verbergen"), check(d.hideRoomNavigation, on => set("hideRoomNavigation", on)), t("toont alleen Meer naast Thuis en verbergt de kamers en sneltoetsen"))}
+      `)}
       ${grp(t("Regel onder de begroeting"), () => html`
         ${calendars.length ? (() => { const sel = calendars.filter(c => !d.home?.calendars || d.home.calendars.includes(c.entity_id)), ids = sel.map(c => c.entity_id);
           return field(t("Agenda's"), html`${chips(sel, tickerCalendars(hass, d.home, ids), ids, l => setHome("tickerCalendars", l))}${d.home?.tickerCalendars ? html`<button class="add" @click=${() => setHome("tickerCalendars", undefined)}>${t("standaard")}</button>` : nothing}`, t("standaard alle behalve afvalkalenders, want ophaaldagen hebben hun eigen regel")); })() : nothing}
