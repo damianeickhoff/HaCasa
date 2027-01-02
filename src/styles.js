@@ -127,7 +127,7 @@ const nova = css`
 
   /* ===== navigation ===== */
   .nav{position:absolute;top:calc(40px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));left:var(--pad);right:var(--pad);height:46px;z-index:5;display:flex;--navgap:clamp(10px,1.4vw,18px);gap:var(--navgap);align-items:center;animation:downT .5s var(--ease) both}
-  .nav .links + *{margin-left:auto}
+  .nav .links + *,.nav.minimal>.npills{margin-left:auto}
   .nav>*{height:46px;display:flex;align-items:center}
   .brand{gap:10px}
   .logo{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:800;letter-spacing:-.4px;cursor:pointer;white-space:nowrap;min-width:0}
@@ -949,6 +949,7 @@ const nova = css`
   /* phone bar at the top (config.phoneNav "top"): search + menu buttons in the top bar, the room list as a left drawer, as in 3.0 */
   @media (max-width:900px){
     .nav.topnav{grid-template-columns:minmax(0,1fr) max-content max-content max-content}
+    .nav.topnav.minimal{grid-template-columns:minmax(0,1fr) max-content}
     .nav.topnav .sbtn,.nav.topnav .menu{display:grid}
     .nav.topnav .searchbar{position:absolute;top:calc(100% + 8px);left:0;right:0;transform:none;width:auto;animation:none;z-index:8}
     .nav.topnav.open .links{position:fixed;top:0;left:0;right:auto;bottom:0;width:260px;max-height:none;padding:calc(90px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) 20px 30px;border-radius:0;gap:4px;background:rgba(var(--hc-pane-rgb),.55);backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.3);-webkit-backdrop-filter:blur(var(--hc-blur-strong)) saturate(1.3);border:0;border-right:1px solid var(--line);box-shadow:20px 0 60px rgba(var(--hc-shadow-rgb),calc(.35 * var(--hc-shadow-k)));animation:none}
@@ -1011,6 +1012,8 @@ const nova = css`
     .nav.open .links a.home img.ico{width:18px;height:18px}
     .btabs a.active{flex:3;padding:0 10px;background:var(--hc-accent-soft);color:var(--hc-ink);font-weight:700}
     .btabs a.active span{display:inline}
+    .btabs.minimal{justify-content:space-between}
+    .btabs.minimal a{flex:0 1 auto;padding:0 12px}
     .btabs a img.ico{width:20px;height:20px;flex:none;opacity:.9}
     .btabs a ha-icon{--mdc-icon-size:21px;width:21px;height:21px;opacity:.9;flex:none}
     .btabs a.active ha-icon{opacity:1}

@@ -146,7 +146,12 @@ class HacasaNova extends LitElement {
   /** wake from the screensaver: by touch (nothing), or by "motion" (with its room), "arrive" or "alert" (saver.js) */
   wake(by, room) { const was = this.idle; this.idle = false; this._lastActivity = Date.now(); if (was) saverWoke(this, by, room); }
   /** go to the previous/next room in nav order (home is before the first room) */
-  swipe(dir) { const order = [null, ...this.rooms]; const i = order.findIndex(r => (r?.id || null) === (this.room?.id || null)); const n = order[i + dir]; if (n !== undefined) this.go(n); }
+  swipe(dir) {
+    if (this.config.hideRoomNavigation) return;
+    const order = [null, ...this.rooms];
+    const i = order.findIndex(r => (r?.id || null) === (this.room?.id || null));
+    const n = order[i + dir]; if (n !== undefined) this.go(n);
+  }
   /** a window from last week to five weeks ahead: enough for the week view to page through without refetching */
   // remembers which calendars it fetched for, so a change (the saved settings arriving after the fallback "every calendar") refetches,
   // and an older, slower answer never overwrites a newer one (#269)
@@ -402,7 +407,8 @@ class HacasaNova extends LitElement {
       if (this._studioLive) { this._studioLive = false; this.config = this._saved.config; this.userConfig = this._saved.user; this._saved = null; this.rooms = buildRooms(this.hass, this.config); this.home = buildHome(this.hass, this.config, this.rooms, this.notifications); this.subscribeTemplates(); }   // Cancel or away: back to what is saved
       this.draft = null; this.sundo = []; this.pvPage = null; this._cardFrom = null;
     }
-    this.room = !pg && segs[0] !== "-" ? roomAt(segs[0]) || null : null;
+    this.room = !segs.length && !this.preview ? this.startRoom
+      : !pg && segs[0] !== "-" ? roomAt(segs[0]) || null : null;
     if (!this.settings) this._backKey = this.room ? this.room.id : "home";   // the page the settings show next to them (studio.js)
     if (this.popup?.type === "weather" && !this.popup.forecast && !this.popup.loading) this.loadForecast();
     const key = this.settings ? "settings" : this.page || (this.room ? this.room.id : "home");
@@ -496,7 +502,14 @@ class HacasaNova extends LitElement {
     this.updateComplete.then(() => this.shadowRoot?.querySelector(".ipick input")?.focus()); }
   /** navigate inside the panel: hash in card mode, history otherwise */
   nav(path) { if (this.hashMode) location.hash = "#" + (path || "/"); else navigate(path); }
-  go(room) { this.drawer = false; this.nav(`${this.basePath()}/${room ? encodeURIComponent(room.slug) : ""}`); this.scrollStrip(0); }
+  get startRoom() { return this.rooms?.find(r => r.id === this.config.startRoom) || null; }
+  get homeRoom() { return this.config.homeOpensStartRoom ? this.startRoom : null; }
+  goHome() { this.go(this.homeRoom); }
+  go(room) {
+    this.drawer = false;
+    const path = room ? encodeURIComponent(room.slug) : this.startRoom ? "-/home" : "";
+    this.nav(`${this.basePath()}/${path}`); this.scrollStrip(0);
+  }
   goPath(path) {
     this.popup = null; this.drawer = false;
     const m = /^__(\w+)__$/.exec(path || "");
@@ -1021,24 +1034,26 @@ class HacasaNova extends LitElement {
       ${this.popup ? html`<div class=${this.popup.type === "wizard" ? "overlay wzov" : "overlay"} @click=${e => { if ((e.target.classList.contains("overlay") && this.popup?.type !== "wizard") || e.target.closest?.("[data-close]")) this.popup = this.popupBack(); }}>${this.safePopup()}</div>` : nothing}
       ${iconPicker(this)}`;   // a layout of your own in a local build (lab.js), with the panel's popups on top
     const phone = vpPhone(), pk = room ? room.id : "home", look = this.bgOk(bg) ? this.bgLook(pk) : "", wash = isPage ? "" : this.bgWash(pk);
+    const minimal = this.config.hideRoomNavigation, topNav = this.config.phoneNav === "top";
+    const morePill = minimal && (!phone || topNav) ? html`<button class=${classMap({ npill: true, pill: true, on: !!isPage })} type="button" title=${t("Meer")} aria-label=${t("Meer")} @click=${() => { this.drawer = false; this.openPopup({ type: "more" }); }}><ha-icon icon="mdi:dots-horizontal"></ha-icon></button>` : nothing;
     return html`${wxDefs}
       ${this._bgOuts || nothing}
       ${!ready ? nothing : keyed(bgKey, isPage && !bg ? html`<div class=${PAGE_BG.includes(this.page) ? `bg plain pk pk-${this.page}` : "bg plain"}></div>` : html`<div class=${classMap({ bg: true, abs: !!this._bgTone, land: isLand(raw), grad: !this.bgOk(bg), ow: !!wash, [lib?.bgClass || "x"]: !!lib?.bgClass })} style=${this.bgStyle(bg, room?.slug) + look + wash}>${!isPage && this.bgOk(bg) ? html`${abstractLayer(this, raw, lookOf(this, room ? room.id : "home"))}${liveLayer(this, room, bg)}` : nothing}${look.includes("--bgs") ? html`<i class="bgsoft"></i>` : nothing}</div>`)}
       ${!isPage && ready && !this.idle && !this.edit && isLand(raw) && this.bgOk(bg) ? planesLayer(this, "page") : nothing}
       ${ready && !lib && !this.idle && !isLand(raw) ? festLayer(this, isPage || lookOf(this, pk)?.bgMove !== "off") : nothing}${ready && !lib && !this.idle ? festTop(this) : nothing}
       ${!isPage && ready && !this.idle ? this.pageWeather(room ? room.id : "home") : nothing}
-      <nav class=${classMap({ nav: true, open: this.drawer, srch: !!this.searchOpen, topnav: this.config.phoneNav === "top" })} style=${"--side:" + sideRoom(this) + "px"}>
-        <a class="logo" @click=${() => this.go(null)}><span class="mark"><img class="ico logo" src=${icon("hacasa")} alt="HaCasa">${this.idle ? nothing : festHat(this)}</span>${brandTitle(this.config.title || t("Thuis") + ".")}</a>
-        ${this.renderLinks(room, isPage)}
-        ${topPills(this)}
+      <nav class=${classMap({ nav: true, open: this.drawer && !minimal, srch: !!this.searchOpen, topnav: topNav, minimal })} style=${"--side:" + sideRoom(this) + "px"}>
+        <a class="logo" @click=${() => this.goHome()}><span class="mark"><img class="ico logo" src=${icon("hacasa")} alt="HaCasa">${this.idle ? nothing : festHat(this)}</span>${brandTitle(this.config.title || t("Thuis") + ".")}</a>
+        ${minimal ? nothing : this.renderLinks(room, isPage)}
+        ${topPills(this, morePill)}
         <div class="time"><b>${this.now}</b></div>
-        ${phone && this.config.phoneNav === "top" ? html`
+        ${phone && topNav && !minimal ? html`
           <button class=${classMap({ sbtn: true, on: !!this.searchOpen })} title=${t("Zoeken")} @click=${() => { this.searchOpen = !this.searchOpen; if (!this.searchOpen) this.search = ""; this.drawer = false; }}><img src=${icon(this.searchOpen ? "close" : "search")} alt=""></button>
           <button class="menu" title=${t("Menu")} @click=${() => { this.drawer = !this.drawer; this.navFloor = this.drawer ? this.floorOf(room) : null; }}><img src=${icon(this.drawer ? "close" : "menu")} alt="menu"></button>
           ${this.searchOpen && !this.settings ? searchBar(this) : nothing}` : nothing}
       </nav>
       ${topDrop(this)}
-      ${phone && (this.config.phoneNav !== "top" || this.edit) ? this.renderBottomNav(room, isPage) : nothing}
+      ${phone && (!topNav || this.edit) ? this.renderBottomNav(room, isPage) : nothing}
       ${nowPlaying(this, phone)}
       ${keyed(this.settings ? "settings" : this.page || (room ? room.id : "home"), this.settings ? renderSettings(this) : lib ? this.renderLib(lib) : this.page ? renderPage(this, this.page) : room ? this.renderRoom(room) : this.renderHome(h))}
       ${this.hass.connected === false ? html`<div class="offline"><ha-icon icon="mdi:lan-disconnect"></ha-icon>${t("Geen verbinding met Home Assistant")}</div>` : nothing}
@@ -1071,18 +1086,21 @@ class HacasaNova extends LitElement {
   floorOf(room) { return room ? (this.floorGroups.find(g => g.rooms.includes(room))?.id ?? null) : null; }
   /** phones and tablets: glass pill at the bottom (home · rooms · more) plus a detached search button; the rooms tab opens the room sheet (renderLinks) above it */
   renderBottomNav(room, isPage) {
-    const srch = this.searchOpen && !this.settings, shortcuts = (this.config.bottomTabs || ["sensoren", "energie"]).map(k => PAGE_ALIAS[k] || k).filter(k => PAGES[k]);
+    const minimal = this.config.hideRoomNavigation;
+    const srch = !minimal && this.searchOpen && !this.settings;
+    const shortcuts = minimal ? [] : (this.config.bottomTabs || ["sensoren", "energie"]).map(k => PAGE_ALIAS[k] || k).filter(k => PAGES[k]);
+    const isHome = !isPage && (room?.id ?? null) === (this.homeRoom?.id ?? null);
     const toggleSearch = () => { this.searchOpen = !this.searchOpen; if (!this.searchOpen) this.search = ""; this.drawer = false; };
     if (this.edit && !this.settings && !this.preview) return html`<div class="bnav"><div class="btabs pill edit"><span class="lbl"><ha-icon icon="mdi:pencil-outline"></ha-icon>${this.editKey === "home" ? t("Startpagina bewerken") : t("Kamer bewerken")}</span><a class="done" @click=${() => this.stopEdit()}>${t("Klaar")}</a></div></div>`;
     return html`<div class=${classMap({ bnav: true, srch })}>
-      ${srch ? searchBar(this) : html`<div class="btabs pill">
-        <a class=${classMap({ active: !room && !isPage })} title=${t("Thuis")} @click=${() => this.go(null)}><img class="ico" src=${icon("home")} alt=""><span>${t("Thuis")}</span></a>
-        <a class=${classMap({ rtab: true, active: !!room })} title=${t("Kamers")} @click=${() => { this.drawer = !this.drawer; this.navFloor = this.drawer ? this.floorOf(room) : null; }}><img class="ico" src=${icon("floorplan")} alt=""><span>${room ? room.name : t("Kamers")}</span></a>
+      ${srch ? searchBar(this) : html`<div class=${classMap({ btabs: true, pill: true, minimal })}>
+        <a class=${classMap({ active: isHome })} title=${t("Thuis")} @click=${() => this.goHome()}><img class="ico" src=${icon("home")} alt=""><span>${t("Thuis")}</span></a>
+        ${minimal ? nothing : html`<a class=${classMap({ rtab: true, active: !!room && !isHome })} title=${t("Kamers")} @click=${() => { this.drawer = !this.drawer; this.navFloor = this.drawer ? this.floorOf(room) : null; }}><img class="ico" src=${icon("floorplan")} alt=""><span>${room ? room.name : t("Kamers")}</span></a>`}
         ${shortcuts.map(k => html`<a class=${classMap({ active: this.page === k })} title=${t(PAGES[k].label)} @click=${() => { this.drawer = false; this.goPath("__" + k + "__"); }}>${ico(PAGES[k].icon)}<span>${t(PAGES[k].label)}</span></a>`)}
-        <span class="sep"></span>
-        <a class=${classMap({ more: true, active: !!isPage && !shortcuts.includes(this.page) && !this.libNav().some(m => m.active) })} title=${t("Meer")} @click=${() => this.openPopup({ type: "more" })}><img class="ico" src=${icon("dots")} alt=""><span>${t("Meer")}</span></a>
+        ${minimal ? nothing : html`<span class="sep"></span>`}
+        <a class=${classMap({ more: true, active: !!isPage && (minimal || !shortcuts.includes(this.page) && !this.libNav().some(m => m.active)) })} title=${t("Meer")} @click=${() => this.openPopup({ type: "more" })}><img class="ico" src=${icon("dots")} alt=""><span>${t("Meer")}</span></a>
       </div>`}
-      <button class=${classMap({ sbtn: true, on: srch })} title=${t("Zoeken")} @click=${toggleSearch}><img src=${icon(srch ? "close" : "search")} alt=""></button>
+      ${minimal ? nothing : html`<button class=${classMap({ sbtn: true, on: srch })} title=${t("Zoeken")} @click=${toggleSearch}><img src=${icon(srch ? "close" : "search")} alt=""></button>`}
     </div>`;
   }
     /** rooms that don't fit in the bar go under the "+N" pill (#195); the open room always stays in the bar.
@@ -1172,7 +1190,7 @@ class HacasaNova extends LitElement {
     let homeLink = nothing;   // (the bar has its own home tab)
     if (this.drawer && this.config.phoneNav === "top" && vpPhone()) {
       // menu at the top: no bottom bar, so the drawer holds everything More has, with the logo above and the version below
-      homeLink = html`<a class="dhead" @click=${() => this.go(null)}><span class="mark"><img class="ico" src=${icon("hacasa")} alt=""></span>${brandTitle(this.config.title || t("Thuis") + ".")}</a>`;
+      homeLink = html`<a class="dhead" @click=${() => this.goHome()}><span class="mark"><img class="ico" src=${icon("hacasa")} alt=""></span>${brandTitle(this.config.title || t("Thuis") + ".")}</a>`;
       const modes = modeList(this);
       more = html`<span class="sep"></span>
         ${modes.map(m => html`<a class=${classMap({ mi: true, mode: true, on: m.on })} @click=${() => toggleMode(this, m)}>${anyIco(m.icon || "mdi:account-switch-outline")}<span>${m.label}</span><i></i></a>`)}

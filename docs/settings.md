@@ -55,6 +55,8 @@ Only an administrator can change the settings of the house; they are marked **Wh
 
 This needs **Home Assistant 2025.12 or newer**. On an older version every user simply has a full set of settings of their own.
 
+Under **Settings → Home → On opening**, choose a **Start room** for your dashboard. The Home button and HaCasa logo open the home overview by default. Turn on **Home opens the start room** to send them to the selected room. **Hide room navigation** keeps Home and More available. Direct links to other rooms and pages still work.
+
 !!! note "Coming from 3.1"
     The first time an administrator opens 3.2, the settings of that administrator become the settings of the house. Their own dashboard stays as it was, and so do the dashboards of the others, except for what now belongs to the house.
 
