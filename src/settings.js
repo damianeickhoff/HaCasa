@@ -195,13 +195,13 @@ export const ofDomains = (hass, doms) => {
 const _stripped = new WeakMap();
 /** how many settings differ between two configs, counted per value (a list counts as one) */
 const stripped = o => { if (!o || typeof o !== "object") return JSON.stringify(o); let v = _stripped.get(o); if (v === undefined) { v = JSON.stringify(o, (k, x) => x === undefined ? undefined : x); _stripped.set(o, v); } return v; };
-export const select = (hass, dom, v, on, { empty = t("automatisch"), filter = null, none = false, resetOnChange = false } = {}) => {
+export const select = (hass, dom, v, on, { empty = t("automatisch"), filter = null, none = false, resetOnChange = false, keepMissing = false } = {}) => {
   const all = ofDomains(hass, dom), opts = filter ? all.filter(filter) : all;
   return html`<select @change=${e => {
     const value = e.currentTarget.value || null;
     if (resetOnChange) e.currentTarget.value = "";
     on(value);
-  }}><option value="" ?selected=${!v}>${empty}</option>${none ? html`<option value="none" ?selected=${v === "none"}>${t("Geen")}</option>` : nothing}${opts.map(s => html`<option value=${s.entity_id} ?selected=${s.entity_id === v}>${s.attributes.friendly_name || s.entity_id}</option>`)}</select>`;
+  }}><option value="" ?selected=${!v}>${empty}</option>${none ? html`<option value="none" ?selected=${v === "none"}>${t("Geen")}</option>` : nothing}${keepMissing && v && !opts.some(s => s.entity_id === v) ? html`<option value=${v} selected>${v}</option>` : nothing}${opts.map(s => html`<option value=${s.entity_id} ?selected=${s.entity_id === v}>${s.attributes.friendly_name || s.entity_id}</option>`)}</select>`;
 };
 export const selectDoms = (hass, doms, v, on, empty = t("kies")) => {
   const opts = ofDomains(hass, doms);

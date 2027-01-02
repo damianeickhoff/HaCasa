@@ -3,6 +3,7 @@
 // `ui` carries the popup helpers from popups.js: wrap(title, big, sub, body, cls), li(...), modes(...), range(...).
 import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
+import { cameraView } from "./camera-view.js";
 import { t, tn, locale, timeOpts, hourLabel, money } from "./i18n.js";
 import { domain, num, isOn, unavailable, relTime, sinceText, icon } from "./util.js";
 import { name, deviceName } from "./model.js";
@@ -65,6 +66,9 @@ const rainLine = r => { if (!r) return ""; const step = r.minutes / r.pts.length
 const SCROLLED = new WeakSet();   // popups already scrolled to their focus
 export function weatherPopup(p, pop, ui) {
   const home = p.home, w = home.weather, a = w.attributes, fc = pop.forecast || [], dfc = (pop.dailyForecast || []).slice(0, 7);
+  const radarId = p.config.home?.weatherRadar;
+  const radar = radarId && p.hass.states[radarId];
+  const radarOpen = !!pop.radarOpen;
   const hourly = fc.filter(f => f.datetime && (new Date(f.datetime) - Date.now()) < 36e5 * 30 && new Date(f.datetime) > Date.now() - 36e5).slice(0, 8);
   const rain = rainSoon(p, fc), rmax = rain ? Math.max(1, ...rain.pts) : 1;
   const wxi = c => wxIcon(c, 26);
@@ -97,6 +101,17 @@ export function weatherPopup(p, pop, ui) {
       <div class="bars-x">${[0, .25, .5, .75, 1].map(f => html`<span>${f ? hm(Date.now() + f * rain.minutes * 60000) : t("nu")}</span>`)}</div>` : nothing}
     ${hourly.length ? html`<div class="prow"><span>${t("Per uur")}</span><b>${chance(hourly) ? t("kans op neerslag") : ""}</b></div>
       <div class="fc hours h8">${hourly.map((f, i) => html`<div class=${i === 0 ? "now" : ""}>${i === 0 ? t("Nu") : new Date(f.datetime).toLocaleTimeString(locale(), timeOpts({ hour: "2-digit" }))}${wxi(nightCond(f.condition, nightAt(p.hass, f.datetime, f.is_daytime)))}<b>${Math.round(f.temperature)}°</b>${wet(f)}</div>`)}</div>` : nothing}
+    ${radarId && !pop.form ? html`<section class="wradar">
+      <button type="button" class="prow" aria-expanded=${String(radarOpen)}
+        @click=${() => p.openPopup({ ...p.popup, radarOpen: !radarOpen, radarFailed: undefined })}>
+        <span>${t("Regenradar")}</span><ha-icon icon=${radarOpen ? "mdi:chevron-up" : "mdi:chevron-down"}></ha-icon>
+      </button>
+      ${radarOpen ? cameraView(p, radar, {
+        snapshotFallback: true,
+        liveFailed: pop.radarFailed === radarId,
+        onError: () => { if (p.popup?.type === "weather" && p.popup.radarOpen) p.popup = { ...p.popup, radarFailed: radarId }; },
+      }) : nothing}
+    </section>` : nothing}
     ${dfc.length ? html`<div class="prow"><span>${t("Deze week")}</span><b>${chance(dfc) ? t("kans op neerslag") : `${Math.round(lo)}° … ${Math.round(hi)}°`}</b></div>
       <div class="wk">${dfc.map(f => { const d = new Date(f.datetime), isT = d.toDateString() === todayKey, l = num(f.templow), h = num(f.temperature);
         return html`<div class=${classMap({ wd: true, today: isT })}><span>${isT ? t("Vandaag") : d.toLocaleDateString(locale(), { weekday: "short" }).replace(".", "")}</span>${wxIcon(f.condition, 22)}<span class="lo">${l != null ? Math.round(l) + "°" : ""}</span><div class="range"><i style=${`left:${((l ?? h) - lo) / span * 100}%;width:${Math.max(4, ((h ?? l) - (l ?? h)) / span * 100)}%`}></i></div><span class="hi">${h != null ? Math.round(h) + "°" : ""}</span>${wet(f)}</div>`; })}</div>` : nothing}
@@ -197,6 +212,9 @@ export function agendaPopup(p, pop, ui) {
 }
 
 export const popup2Styles = `
+  .popup .wradar button.prow{width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer;text-align:start}
+  .popup .wradar button.prow ha-icon{--mdc-icon-size:20px}
+  .popup .wradar .stream{margin-top:8px;max-height:65vh;object-fit:contain;--hcn-mjpeg-fit:contain}
   /* lights: a room header with its own on/off, rows with a slider */
   .popup .prow.lr{margin-top:16px}
   .popup .prow.lr span b{font-weight:600;color:var(--fg-3)}

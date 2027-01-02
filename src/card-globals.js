@@ -47,6 +47,7 @@ export function globalCardFields(p, key, draft, upd, row) {
       ${wx.back === "drawn" ? row(t("Weerlucht"), seg([["colour", t("kleur")], ["soft", t("zacht")]], wx.sky, v => put("wxSky", null, v === "soft" ? v : undefined)), t("kleur: de weerkaart en de kop van het weervenster worden een lucht met witte tekst; zacht: de kaart houdt haar eigen kleur met een lichte tint")) : nothing}
       ${row(t("Weericonen"), seg([["real", t("realistisch")], ["simple", t("eenvoudig")], ["drawn", t("getekend")]], wx.icon, v => put("wxIcon", null, v)), t("op de kaart, in het weervenster en op de schermbeveiliging; een weerwidget kan in zijn eigen instellingen andere kiezen"))}
       ${row(t("Weer"), select(hass, "weather", cur("home", "weather"), v => put("home", "weather", v || undefined)), t("voor deze kaart, het weer naast de begroeting en de weerpopup"))}
+      ${row(t("Regenradar"), select(hass, "camera", cur("home", "weatherRadar"), v => put("home", "weatherRadar", v), { empty: t("Geen"), keepMissing: true }), t("kies een camera voor de regenradar in de weerpopup"))}
       ${row(t("Weer op telefoon"), box(cur("home", "wxMobile") === true, v => put("home", "wxMobile", v ? true : undefined)), t("het weerblok naast de begroeting ook op kleine schermen"))}
       ${sh(t("Op de kaart"))}
       ${show("hideWarn", t("Weerwaarschuwing"), src.warn, t("zolang ze geldt, in plaats van de regel over regen"))}

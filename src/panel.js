@@ -787,14 +787,18 @@ class HacasaNova extends LitElement {
   }
   async loadForecast() {
     const w = this.home.weather; if (!w) return;
-    this.popup = { ...this.popup, loading: true };
+    const request = {};
+    this.popup = { ...this.popup, loading: true, forecastRequest: request };
+    const finish = (forecast, dailyForecast) => {
+      if (this.popup?.forecastRequest === request) this.popup = { ...this.popup, loading: false, forecastRequest: undefined, forecast, dailyForecast };
+    };
     try {
       const r = await this.hass.callWS({ type: "call_service", domain: "weather", service: "get_forecasts", service_data: { type: "hourly" }, target: { entity_id: w.entity_id }, return_response: true });
       const hourly = r?.response?.[w.entity_id]?.forecast || [];
       let daily = [];
       try { const d = await this.hass.callWS({ type: "call_service", domain: "weather", service: "get_forecasts", service_data: { type: "daily" }, target: { entity_id: w.entity_id }, return_response: true }); daily = d?.response?.[w.entity_id]?.forecast || []; } catch {}
-      this.popup = { type: "weather", forecast: hourly, dailyForecast: daily };
-    } catch (e) { this.popup = { type: "weather", forecast: [], dailyForecast: w.attributes.forecast || [] }; }
+      finish(hourly, daily);
+    } catch (e) { finish([], w.attributes.forecast || []); }
   }
 
   /* ---------- strip: wheel + mouse drag ---------- */
